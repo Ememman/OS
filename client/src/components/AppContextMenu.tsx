@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { useOS } from "../store/useOS";
 import { useDesktopStore } from "../store/useDesktopStore";
 import { APP_REGISTRY } from "../types/desktop";
@@ -37,6 +37,7 @@ export default function AppContextMenu() {
     focusWindow,
     windows,
     osMode,
+    dockPosition,
     pinAppToDock,
     unpinAppFromDock,
     isAppPinnedToDock,
@@ -46,7 +47,14 @@ export default function AppContextMenu() {
   } = useOS();
 
   const menuRef = useRef<HTMLDivElement | null>(null);
+  const [measuredH, setMeasuredH] = useState<number>(280);
   const isWin = osMode === "win";
+
+  useLayoutEffect(() => {
+    if (!appContextMenu || !menuRef.current) return;
+    const h = menuRef.current.offsetHeight;
+    if (h > 0 && h !== measuredH) setMeasuredH(h);
+  }, [appContextMenu, measuredH]);
 
   // Dismiss on outside click or Escape
   useEffect(() => {
@@ -105,11 +113,45 @@ export default function AppContextMenu() {
   const isMinimized = existingWin?.minimized ?? false;
   const isPinned = isAppPinnedToDock(app);
 
-  // Position clamping
+  // Smart positioning anchored cleanly next to the clicked taskbar/dock icon or cursor
   const menuW = 230;
-  const menuH = isWin ? 390 : 360;
-  const clampedX = Math.max(10, Math.min(x, (typeof window !== "undefined" ? window.innerWidth : 800) - menuW - 10));
-  const clampedY = Math.max(10, Math.min(y, (typeof window !== "undefined" ? window.innerHeight : 600) - menuH - 10));
+  const vw = typeof window !== "undefined" ? window.innerWidth : 800;
+  const vh = typeof window !== "undefined" ? window.innerHeight : 600;
+  const isBottomTaskbar = source === "taskbar";
+  const isBottomDock = source === "dock" && dockPosition !== "left" && dockPosition !== "right";
+  const isLeftDock = source === "dock" && dockPosition === "left";
+  const isRightDock = source === "dock" && dockPosition === "right";
+
+  const positionStyle: CSSProperties = (() => {
+    if (isBottomTaskbar) {
+      return {
+        left: Math.max(10, Math.min(x - menuW / 2, vw - menuW - 10)),
+        bottom: 54,
+      };
+    }
+    if (isBottomDock) {
+      return {
+        left: Math.max(10, Math.min(x - menuW / 2, vw - menuW - 10)),
+        bottom: 72,
+      };
+    }
+    if (isLeftDock) {
+      return {
+        left: Math.max(72, x + 12),
+        top: Math.max(36, Math.min(y - measuredH / 2, vh - measuredH - 12)),
+      };
+    }
+    if (isRightDock) {
+      return {
+        right: 72,
+        top: Math.max(36, Math.min(y - measuredH / 2, vh - measuredH - 12)),
+      };
+    }
+    return {
+      left: Math.max(10, Math.min(x, vw - menuW - 10)),
+      top: Math.max(10, Math.min(y, vh - measuredH - 12)),
+    };
+  })();
 
   const handleOpen = () => {
     if (systemSounds) soundFx.playClick();
@@ -422,9 +464,13 @@ export default function AppContextMenu() {
   return (
     <div
       ref={menuRef}
-      onContextMenu={(e) => e.preventDefault()}
-      style={{ left: clampedX, top: clampedY }}
-      className={`fixed z-[9999] w-[230px] max-h-[calc(100vh-20px)] overflow-y-auto thin-scroll p-1.5 select-none text-xs ${
+      data-app-context-menu="true"
+      onContextMenu={(e) => {
+        e.preventDefault();
+        e.stopPropagation();
+      }}
+      style={positionStyle}
+      className={`fixed z-[9999] w-[230px] max-h-[calc(100vh-84px)] overflow-y-auto thin-scroll p-1.5 select-none text-xs ${
         isWin
           ? "rounded-xl bg-[#1c2230]/95 backdrop-blur-2xl border border-white/12 shadow-[0_20px_50px_rgba(0,0,0,0.7)] text-white/90"
           : "rounded-2xl bg-[#181a20]/95 backdrop-blur-3xl border border-white/15 shadow-[0_24px_70px_rgba(0,0,0,0.8)] text-white/95"
