@@ -62,7 +62,11 @@ export default function WinTaskbarContextMenu() {
   return (
     <div
       ref={menuRef}
-      onContextMenu={(e) => e.preventDefault()}
+      data-taskbar-context-menu="true"
+      onContextMenu={(e) => {
+        e.preventDefault();
+        e.stopPropagation();
+      }}
       style={{ left: clampedX, top: clampedY }}
       className="fixed z-[9999] w-[210px] rounded-xl bg-[#1c2230]/95 backdrop-blur-2xl border border-white/12 p-1.5 shadow-[0_20px_50px_rgba(0,0,0,0.7)] text-xs text-white/90 select-none font-sans"
     >
