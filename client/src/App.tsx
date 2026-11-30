@@ -105,6 +105,10 @@ export default function App() {
     startLiveShow,
     stopLiveShow,
     showDesktopApps,
+    taskbarContextMenu,
+    closeTaskbarContextMenu,
+    appContextMenu,
+    closeAppContextMenu,
   } = useOS();
 
   const isWin = osMode === "win";
@@ -114,9 +118,17 @@ export default function App() {
   const macDockRight = !isWin && !isMobile && dockPosition === "right";
   const [contextMenu, setContextMenu] = useState<{ x: number; y: number } | null>(null);
 
+  useEffect(() => {
+    if (taskbarContextMenu || appContextMenu) {
+      setContextMenu(null);
+    }
+  }, [taskbarContextMenu, appContextMenu]);
+
   const handleDesktopContextMenu = (e: React.MouseEvent) => {
-    if ((e.target as HTMLElement).closest(".glass, input, textarea, button, a")) return;
+    if ((e.target as HTMLElement).closest(".glass, [data-win-taskbar], [data-taskbar-context-menu], input, textarea, button, a")) return;
     e.preventDefault();
+    closeTaskbarContextMenu();
+    closeAppContextMenu();
     setContextMenu({ x: e.clientX, y: e.clientY });
   };
 

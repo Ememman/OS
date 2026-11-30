@@ -613,9 +613,11 @@ export default function WinTaskbar() {
       )}
 
       <div
+        data-win-taskbar="true"
         onMouseEnter={() => setIsTaskbarHovered(true)}
         onMouseLeave={() => setIsTaskbarHovered(false)}
         onContextMenu={(e) => {
+          e.stopPropagation();
           if ((e.target as HTMLElement).closest("button, [data-dock-app]")) return;
           e.preventDefault();
           openTaskbarContextMenu({ x: e.clientX, y: e.clientY });
