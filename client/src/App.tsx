@@ -12,6 +12,7 @@ import DesktopFolderModal from "./components/DesktopFolderModal";
 import DesktopNameModal from "./components/DesktopNameModal";
 import Window from "./components/Window";
 import ErrorBoundary from "./components/ui/ErrorBoundary";
+import GlobalHoverTooltip from "./components/ui/GlobalHoverTooltip";
 import GlobalAudioPlayer from "./components/GlobalAudioPlayer";
 import MiniPlayer from "./components/MiniPlayer";
 import BootScreen from "./components/BootScreen";
@@ -441,6 +442,7 @@ export default function App() {
       {isSleeping && <SleepScreen />}
       <DesktopFolderModal />
       <DesktopNameModal />
+      <GlobalHoverTooltip />
     </div>
   );
 }
