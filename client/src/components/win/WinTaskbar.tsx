@@ -795,23 +795,14 @@ export default function WinTaskbar() {
                       return (
                         <motion.span
                           initial={{ scale: 0, opacity: 0 }}
-                          animate={{
-                            scale: 1,
-                            opacity: 1,
-                            y: [0, -3, 0],
-                          }}
+                          animate={{ scale: 1, opacity: 1 }}
                           transition={{
-                            y: {
-                              repeat: Infinity,
-                              duration: 1.5,
-                              ease: "easeInOut",
-                            },
                             scale: { type: "spring", stiffness: 500, damping: 25 },
                           }}
-                          className={`absolute -top-1 -right-1 min-w-[16px] h-[16px] px-1 rounded-full text-white text-[9px] font-bold flex items-center justify-center border border-white/25 z-20 pointer-events-none select-none ${
+                          className={`absolute top-0.5 right-0.5 min-w-[15px] h-[15px] px-1 rounded-full text-white text-[9px] leading-none font-bold flex items-center justify-center border border-white/30 z-20 pointer-events-none select-none ${
                             badge.type === "chat"
-                              ? "bg-rose-500 shadow-md shadow-rose-500/60"
-                              : "bg-[#0091ff] shadow-md shadow-[#0091ff]/60"
+                              ? "bg-rose-500 shadow-sm shadow-rose-500/60"
+                              : "bg-[#0091ff] shadow-sm shadow-[#0091ff]/60"
                           }`}
                           title={badge.type === "chat" ? `${badge.count} unread message(s)` : `${badge.count} update(s) available`}
                         >
