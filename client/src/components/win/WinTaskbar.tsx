@@ -7,6 +7,7 @@ import WeatherChip from "./WeatherChip";
 import WinWidgetsBoard from "./WinWidgetsBoard";
 import LiveBadge from "../LiveBadge";
 import CalendarWidget from "../widgets/CalendarWidget";
+import DockTooltip, { type DockTooltipData } from "../ui/DockTooltip";
 import {
   GIconTerminal,
   GIconLibrary,
@@ -429,6 +430,16 @@ export default function WinTaskbar() {
   const [draggedApp, setDraggedApp] = useState<string | null>(null);
   const [dropTargetApp, setDropTargetApp] = useState<string | null>(null);
   const [selectedTaskbarApp, setSelectedTaskbarApp] = useState<string | null>(null);
+  const [hoveredTooltip, setHoveredTooltip] = useState<DockTooltipData | null>(null);
+
+  const showTooltip = (
+    e: React.MouseEvent<HTMLElement>,
+    data: Omit<DockTooltipData, "rect">
+  ) => {
+    if (isMobile || draggedApp || panel) return;
+    setHoveredTooltip({ ...data, rect: e.currentTarget.getBoundingClientRect() });
+  };
+  const hideTooltip = () => setHoveredTooltip(null);
   const lastTaskbarClickRef = useRef<{ app: string; time: number }>({ app: "", time: 0 });
   const touchDragRef = useRef<{ app: string; timeout: any; isDragging: boolean } | null>(null);
 
@@ -657,8 +668,13 @@ export default function WinTaskbar() {
           <div className="flex items-center gap-0.5 sm:gap-1 shrink-0">
             <button
               data-start-trigger="true"
-              onClick={() => toggle("start")}
-              title="Start"
+              onClick={() => {
+                hideTooltip();
+                toggle("start");
+              }}
+              onMouseEnter={(e) => showTooltip(e, { id: "win-start", label: "Start" })}
+              onMouseLeave={hideTooltip}
+              aria-label="Start"
               className={`${btnSize} rounded-xl flex items-center justify-center transition-all cursor-pointer ${
                 panel === "start" ? "bg-white/20 scale-95 shadow-sm" : "hover:bg-white/10 active:scale-95"
               }`}
@@ -674,10 +690,13 @@ export default function WinTaskbar() {
             {winTaskbarConfig.showSearch && (
               <button
                 onClick={() => {
+                  hideTooltip();
                   if (systemSounds) soundFx.playClick();
                   toggleSpotlight();
                 }}
-                title="Search (Ctrl+K)"
+                onMouseEnter={(e) => showTooltip(e, { id: "win-search", label: "Search", sub: "Ctrl+K" })}
+                onMouseLeave={hideTooltip}
+                aria-label="Search (Ctrl+K)"
                 className={`${btnSize} rounded-xl flex items-center justify-center hover:bg-white/10 active:scale-95 transition-all text-white/70 hover:text-white cursor-pointer`}
               >
                 <GIconSearch size={iconSize} />
@@ -687,10 +706,13 @@ export default function WinTaskbar() {
             {winTaskbarConfig.showTaskView && (
               <button
                 onClick={() => {
+                  hideTooltip();
                   if (systemSounds) soundFx.playClick();
                   toggleMissionControl();
                 }}
-                title="Task View (F3 / Alt+Tab)"
+                onMouseEnter={(e) => showTooltip(e, { id: "win-taskview", label: "Task View", sub: "F3" })}
+                onMouseLeave={hideTooltip}
+                aria-label="Task View (F3 / Alt+Tab)"
                 className={`${btnSize} rounded-xl flex items-center justify-center transition-all cursor-pointer ${
                   missionControlOpen ? "bg-white/20 text-accent shadow-sm" : "hover:bg-white/10 text-white/70 hover:text-white active:scale-95"
                 }`}
@@ -746,9 +768,19 @@ export default function WinTaskbar() {
                         }
                       }
                     }}
+                    onMouseEnter={(e) =>
+                      showTooltip(e, {
+                        id: app,
+                        label,
+                        color,
+                        status: isActive ? "active" : isMinimized ? "minimized" : isOpen ? "running" : undefined,
+                      })
+                    }
+                    onMouseLeave={hideTooltip}
                     onContextMenu={(e) => {
                       e.preventDefault();
                       e.stopPropagation();
+                      hideTooltip();
                       setSelectedTaskbarApp(app);
                       openAppContextMenu({
                         app,
@@ -759,8 +791,8 @@ export default function WinTaskbar() {
                         customColor: color,
                       });
                     }}
-                    title={`${label}${isActive ? " · Active" : isMinimized ? " · Minimized" : isOpen ? " · Running" : ""} (Drag to rearrange)`}
-                    className={`relative ${btnSize} rounded-xl flex items-center justify-center transition-all shrink-0 active:scale-95 cursor-pointer select-none ${
+                    aria-label={label}
+                    className={`relative ${btnSize} rounded-xl flex items-center justify-center transition-all shrink-0 hover:-translate-y-0.5 active:scale-95 cursor-pointer select-none ${
                       selectedTaskbarApp === app
                         ? "border border-dotted border-white/80 ring-2 ring-sky-400/50 bg-white/20 shadow-sm scale-105"
                         : isActive
@@ -924,6 +956,10 @@ export default function WinTaskbar() {
         {panel === "weather" && <WinWidgetsBoard onClose={() => setPanel(null)} />}
         {panel === "start" && <StartMenu onClose={() => setPanel(null)} />}
       </div>
+      <DockTooltip
+        tooltip={!draggedApp && !panel && (showDock || isTaskbarHovered) ? hoveredTooltip : null}
+        placement="top"
+      />
     </>
   );
 }
