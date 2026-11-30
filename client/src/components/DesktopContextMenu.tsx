@@ -1,4 +1,5 @@
-import { useState, useEffect, useLayoutEffect, useRef } from "react";
+import { useState, useEffect, useLayoutEffect, useRef, useCallback } from "react";
+import { motion, AnimatePresence } from "framer-motion";
 import { useOS } from "../store/useOS";
 import { useDesktopStore } from "../store/useDesktopStore";
 import {
@@ -59,10 +60,25 @@ export default function DesktopContextMenu({ x, y, onClose, widgetsVisible }: Co
 
   const [showViewSubmenu, setShowViewSubmenu] = useState(false);
   const [menuHeight, setMenuHeight] = useState(500);
-  const [submenuPos, setSubmenuPos] = useState<{ left: number; top: number } | null>(null);
+  const [submenuPos, setSubmenuPos] = useState<{ left: number; top: number; flyLeft: boolean } | null>(null);
   const menuRef = useRef<HTMLDivElement | null>(null);
   const submenuRef = useRef<HTMLDivElement | null>(null);
   const viewBtnRef = useRef<HTMLButtonElement | null>(null);
+
+  const computeSubmenuPos = useCallback(() => {
+    if (!viewBtnRef.current) return null;
+    const rect = viewBtnRef.current.getBoundingClientRect();
+    const submenuW = 220;
+    const submenuH = submenuRef.current?.offsetHeight || 340;
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    const flyLeft = rect.right + submenuW + 10 > vw;
+    const left = flyLeft
+      ? Math.max(10, rect.left - submenuW - 6)
+      : Math.min(rect.right + 6, vw - submenuW - 10);
+    const top = Math.max(10, Math.min(rect.top - 6, vh - submenuH - 10));
+    return { left, top, flyLeft };
+  }, []);
 
   // Measure actual main menu height for exact viewport clamping (no scroll needed)
   useLayoutEffect(() => {
@@ -74,22 +90,10 @@ export default function DesktopContextMenu({ x, y, onClose, widgetsVisible }: Co
 
   // Compute floating position for the View submenu right beside the View row
   useLayoutEffect(() => {
-    if (!showViewSubmenu || !viewBtnRef.current) {
-      setSubmenuPos(null);
-      return;
-    }
-    const rect = viewBtnRef.current.getBoundingClientRect();
-    const submenuW = 220;
-    const submenuH = submenuRef.current?.offsetHeight || 340;
-    const vw = window.innerWidth;
-    const vh = window.innerHeight;
-    const flyLeft = rect.right + submenuW + 10 > vw;
-    const left = flyLeft
-      ? Math.max(10, rect.left - submenuW - 6)
-      : Math.min(rect.right + 6, vw - submenuW - 10);
-    const top = Math.max(10, Math.min(rect.top - 6, vh - submenuH - 10));
-    setSubmenuPos({ left, top });
-  }, [showViewSubmenu, x, y, menuHeight]);
+    if (!showViewSubmenu) return;
+    const nextPos = computeSubmenuPos();
+    if (nextPos) setSubmenuPos(nextPos);
+  }, [showViewSubmenu, x, y, menuHeight, computeSubmenuPos]);
 
   // Close on outside click or Esc
   useEffect(() => {
@@ -229,6 +233,10 @@ export default function DesktopContextMenu({ x, y, onClose, widgetsVisible }: Co
         type="button"
         onClick={(e) => {
           e.stopPropagation();
+          if (!showViewSubmenu) {
+            const nextPos = computeSubmenuPos();
+            if (nextPos) setSubmenuPos(nextPos);
+          }
           setShowViewSubmenu((v) => !v);
         }}
         aria-expanded={showViewSubmenu}
@@ -240,12 +248,20 @@ export default function DesktopContextMenu({ x, y, onClose, widgetsVisible }: Co
       >
         <GIconEye size={14} className="text-sky-400" />
         <span className="flex-1 font-medium">View</span>
-        <GIconChevronRight
-          size={12}
-          className={`transition-transform ${
-            showViewSubmenu ? "text-sky-400 translate-x-0.5" : "text-white/40 group-hover:text-white/80"
+        <motion.span
+          aria-hidden="true"
+          initial={false}
+          animate={{
+            rotate: showViewSubmenu ? 180 : 0,
+            scale: showViewSubmenu ? 1.1 : 1,
+          }}
+          transition={{ type: "spring", stiffness: 420, damping: 24 }}
+          className={`inline-flex items-center justify-center transition-colors duration-200 ${
+            showViewSubmenu ? "text-sky-400" : "text-white/40 group-hover:text-white/80"
           }`}
-        />
+        >
+          <GIconChevronRight size={12} />
+        </motion.span>
       </button>
 
       {/* Direct 1-Click Visibility Controls */}
@@ -417,21 +433,28 @@ export default function DesktopContextMenu({ x, y, onClose, widgetsVisible }: Co
       </div>
 
       {/* Floating View Submenu (sibling fixed container — never clipped or scrollable) */}
-      {showViewSubmenu && (
-        <div
-          ref={submenuRef}
-          data-submenu="view"
-          onContextMenu={(e) => {
-            e.preventDefault();
-            e.stopPropagation();
-          }}
-          style={
-            submenuPos
-              ? { left: submenuPos.left, top: submenuPos.top }
-              : { left: clampedX + menuW + 6, top: clampedY + 140 }
-          }
-          className="fixed z-[10000] w-[220px] rounded-xl bg-[#141417]/98 backdrop-blur-2xl border border-white/15 p-1.5 shadow-2xl text-xs select-none"
-        >
+      <AnimatePresence>
+        {showViewSubmenu && (
+          <motion.div
+            key="view-submenu"
+            ref={submenuRef}
+            data-submenu="view"
+            initial={{ opacity: 0, scale: 0.96, x: submenuPos?.flyLeft ? 8 : -8 }}
+            animate={{ opacity: 1, scale: 1, x: 0 }}
+            exit={{ opacity: 0, scale: 0.96, x: submenuPos?.flyLeft ? 6 : -6 }}
+            transition={{ type: "spring", stiffness: 480, damping: 32, mass: 0.8 }}
+            onContextMenu={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+            }}
+            style={{
+              ...(submenuPos
+                ? { left: submenuPos.left, top: submenuPos.top }
+                : { left: clampedX + menuW + 6, top: clampedY + 140 }),
+              transformOrigin: submenuPos?.flyLeft ? "right top" : "left top",
+            }}
+            className="fixed z-[10000] w-[220px] rounded-xl bg-[#141417]/98 backdrop-blur-2xl border border-white/15 p-1.5 shadow-2xl text-xs select-none"
+          >
           <div className="px-2.5 py-1 text-[10px] uppercase font-mono tracking-wider text-white/40">
             Desktop Icons
           </div>
@@ -544,8 +567,9 @@ export default function DesktopContextMenu({ x, y, onClose, widgetsVisible }: Co
             <span className="w-3 flex items-center justify-center text-sky-400">{widgetsVisible ? <GIconCheck size={12} /> : ""}</span>
             <span className="flex-1 font-medium">Show desktop widgets</span>
           </button>
-        </div>
-      )}
+          </motion.div>
+        )}
+      </AnimatePresence>
     </>
   );
 }
