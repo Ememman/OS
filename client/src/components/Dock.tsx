@@ -1,8 +1,9 @@
 import { useState, useRef, useEffect } from "react";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion } from "framer-motion";
 import { useOS } from "./../store/useOS";
 import { useIsMobile } from "../lib/useMediaQuery";
 import { soundFx } from "../lib/soundFx";
+import DockTooltip, { type DockTooltipData } from "./ui/DockTooltip";
 import {
   GIconLibrary,
   GIconMusic,
@@ -78,7 +79,7 @@ export default function Dock() {
   const maxZ = unminimized.length > 0 ? Math.max(...unminimized.map((w) => w.z)) : 0;
   const size = isMobile ? "w-11 h-11" : effectiveCompact ? "w-10 h-10" : "w-12 h-12";
   const iconSize = isMobile ? 22 : effectiveCompact ? 16 : 22;
-  const [hoveredApp, setHoveredApp] = useState<string | null>(null);
+  const [hoveredTooltip, setHoveredTooltip] = useState<DockTooltipData | null>(null);
   const [draggedApp, setDraggedApp] = useState<string | null>(null);
   const [dropTargetApp, setDropTargetApp] = useState<string | null>(null);
   const [selectedDockApp, setSelectedDockApp] = useState<string | null>(null);
@@ -119,11 +120,15 @@ export default function Dock() {
     .map((id) => DOCK_ITEMS_MAP[id])
     .filter(Boolean);
 
-  const tooltipPos = position === "left"
-    ? "left-full ml-2.5 top-1/2 -translate-y-1/2"
-    : position === "right"
-      ? "right-full mr-2.5 top-1/2 -translate-y-1/2"
-      : "-top-8 left-1/2 -translate-x-1/2";
+  const showTooltip = (
+    e: React.MouseEvent<HTMLElement>,
+    data: Omit<DockTooltipData, "rect">
+  ) => {
+    if (isMobile || draggedApp) return;
+    setHoveredTooltip({ ...data, rect: e.currentTarget.getBoundingClientRect() });
+  };
+
+  const hideTooltip = () => setHoveredTooltip(null);
 
   const emptyTrash = () => {
     if (systemSounds) soundFx.playClose();
@@ -164,7 +169,7 @@ export default function Dock() {
     e.dataTransfer.setData("application/x-dock-app", app);
     e.dataTransfer.effectAllowed = "copyMove";
     setDraggedApp(app);
-    setHoveredApp(null);
+    hideTooltip();
   };
 
   const handleDragOver = (e: React.DragEvent, app: string) => {
@@ -287,18 +292,20 @@ export default function Dock() {
           className={`glass rounded-2xl shadow-2xl border border-white/10 ${
             vertical
               ? "flex flex-col items-center gap-1 sm:gap-1.5 py-2 sm:py-2.5 px-1.5 sm:px-2 max-w-full overflow-y-auto thin-scroll touch-pan-y"
-              : "flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-2.5 py-1.5 sm:py-2 max-w-full overflow-x-auto no-scrollbar touch-pan-x"
+              : "flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-2.5 py-1.5 sm:py-2 max-w-full overflow-x-auto xl:overflow-visible no-scrollbar touch-pan-x"
           }`}
         >
         {/* Mission Control button */}
         <div className="relative">
           <motion.button
             onClick={toggleMissionControl}
-            onMouseEnter={() => setHoveredApp("mission-control")}
-            onMouseLeave={() => setHoveredApp(null)}
+            onMouseEnter={(e) =>
+              showTooltip(e, { id: "mission-control", label: "Mission Control", sub: "F3", color: "#38bdf8" })
+            }
+            onMouseLeave={hideTooltip}
             whileHover={hoverMotion}
             whileTap={{ scale: 0.92 }}
-            title="Mission Control (F3)"
+            aria-label="Mission Control (F3)"
             className={`relative flex flex-col items-center justify-center shrink-0 ${size} rounded-2xl transition-colors cursor-pointer ${
               missionControlOpen ? "bg-accent/40 border border-accent shadow-lg shadow-accent/20" : "hover:bg-white/10"
             }`}
@@ -306,19 +313,6 @@ export default function Dock() {
           >
             <GIconLayoutCells size={iconSize} color="#38bdf8" />
           </motion.button>
-          <AnimatePresence>
-            {hoveredApp === "mission-control" && !isMobile && (
-              <motion.span
-                initial={{ opacity: 0, scale: 0.85, y: 4 }}
-                animate={{ opacity: 1, scale: 1, y: 0 }}
-                exit={{ opacity: 0, scale: 0.85, y: 4 }}
-                transition={{ duration: 0.15 }}
-                className={`pointer-events-none absolute ${tooltipPos} text-[10px] font-medium bg-black/85 backdrop-blur-md text-white px-2.5 py-1 rounded-lg border border-white/15 shadow-xl whitespace-nowrap z-50`}
-              >
-                Mission Control (F3)
-              </motion.span>
-            )}
-          </AnimatePresence>
         </div>
 
         <div className={vertical ? "h-px w-8 bg-white/10 my-1 shrink-0" : "w-px h-8 bg-white/10 mx-1 self-center shrink-0"} />
@@ -367,6 +361,7 @@ export default function Dock() {
                 onContextMenu={(e) => {
                   e.preventDefault();
                   e.stopPropagation();
+                  hideTooltip();
                   setSelectedDockApp(app);
                   openAppContextMenu({
                     app,
@@ -377,11 +372,18 @@ export default function Dock() {
                     customColor: color,
                   });
                 }}
-                onMouseEnter={() => !draggedApp && setHoveredApp(app)}
-                onMouseLeave={() => setHoveredApp(null)}
+                onMouseEnter={(e) =>
+                  showTooltip(e, {
+                    id: app,
+                    label,
+                    color,
+                    status: isAppActive ? "active" : isAppMinimized ? "minimized" : appWin ? "running" : undefined,
+                  })
+                }
+                onMouseLeave={hideTooltip}
                 whileHover={draggedApp ? undefined : hoverMotion}
                 whileTap={{ scale: 0.92 }}
-                title={`${label} (Drag to rearrange)`}
+                aria-label={label}
                 className={`relative flex flex-col items-center justify-center shrink-0 ${size} rounded-2xl transition-all cursor-pointer select-none ${
                   selectedDockApp === app
                     ? "border border-dotted border-white/80 ring-2 ring-white/35 bg-white/20 shadow-lg scale-105"
@@ -430,20 +432,6 @@ export default function Dock() {
                   );
                 })()}
               </motion.button>
-
-              <AnimatePresence>
-                {hoveredApp === app && !isMobile && !draggedApp && (
-                  <motion.span
-                    initial={{ opacity: 0, scale: 0.85, y: 4 }}
-                    animate={{ opacity: 1, scale: 1, y: 0 }}
-                    exit={{ opacity: 0, scale: 0.85, y: 4 }}
-                    transition={{ duration: 0.15 }}
-                    className={`pointer-events-none absolute ${tooltipPos} text-[10px] font-medium bg-black/85 backdrop-blur-md text-white px-2.5 py-1 rounded-lg border border-white/15 shadow-xl whitespace-nowrap z-50`}
-                  >
-                    {label}
-                  </motion.span>
-                )}
-              </AnimatePresence>
             </motion.div>
           );
         })}
@@ -454,32 +442,25 @@ export default function Dock() {
         <div className="relative">
           <motion.button
             onClick={emptyTrash}
-            onMouseEnter={() => setHoveredApp("trash")}
-            onMouseLeave={() => setHoveredApp(null)}
+            onMouseEnter={(e) =>
+              showTooltip(e, { id: "trash", label: "Empty Trash", sub: "Close all", color: "#8892A6" })
+            }
+            onMouseLeave={hideTooltip}
             whileHover={hoverMotion}
             whileTap={{ scale: 0.92 }}
-            title="Empty Trash (Close all windows)"
+            aria-label="Empty Trash (Close all windows)"
             className={`relative flex flex-col items-center justify-center shrink-0 ${size} rounded-2xl transition-colors cursor-pointer`}
             style={{ background: "linear-gradient(160deg, #8892a633, #8892a618)", border: "1px solid #8892a630" }}
           >
             <GIconTrash size={isMobile ? 20 : effectiveCompact ? 15 : 20} color="#8892A6" />
           </motion.button>
-          <AnimatePresence>
-            {hoveredApp === "trash" && !isMobile && (
-              <motion.span
-                initial={{ opacity: 0, scale: 0.85, y: 4 }}
-                animate={{ opacity: 1, scale: 1, y: 0 }}
-                exit={{ opacity: 0, scale: 0.85, y: 4 }}
-                transition={{ duration: 0.15 }}
-                className={`pointer-events-none absolute ${tooltipPos} text-[10px] font-medium bg-black/85 backdrop-blur-md text-white px-2.5 py-1 rounded-lg border border-white/15 shadow-xl whitespace-nowrap z-50`}
-              >
-                Empty Trash (Close all)
-              </motion.span>
-            )}
-          </AnimatePresence>
         </div>
       </motion.div>
     </div>
+    <DockTooltip
+      tooltip={!draggedApp && isDockVisible ? hoveredTooltip : null}
+      placement={position === "left" ? "right" : position === "right" ? "left" : "top"}
+    />
     </>
   );
 }
