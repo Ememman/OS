@@ -1339,10 +1339,10 @@ export default function MenuBar() {
 
           {dateOpen && (
             <div
-              className="absolute top-full right-0 mt-1.5 w-72 glass rounded-2xl border border-white/15 p-2.5 shadow-2xl z-[1300] origin-top-right select-none"
+              className="absolute top-full right-0 mt-1.5 w-[296px] max-w-[calc(100vw-20px)] glass rounded-2xl border border-white/15 p-3 shadow-2xl z-[1300] origin-top-right select-none"
               style={{ animation: "menuOpen 140ms cubic-bezier(.16,1,.3,1) both" }}
             >
-              <CalendarWidget />
+              <CalendarWidget embedded />
             </div>
           )}
         </div>

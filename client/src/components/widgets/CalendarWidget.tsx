@@ -21,7 +21,13 @@ function buildMonth(year: number, month: number) {
   return cells;
 }
 
-export default function CalendarWidget({ onBack }: { onBack?: () => void }) {
+export default function CalendarWidget({
+  onBack,
+  embedded = false,
+}: {
+  onBack?: () => void;
+  embedded?: boolean;
+}) {
   const today = new Date();
   const [cursor, setCursor] = useState(new Date(today.getFullYear(), today.getMonth(), 1));
   const [eventDays, setEventDays] = useState<Set<string>>(new Set());
@@ -52,8 +58,14 @@ export default function CalendarWidget({ onBack }: { onBack?: () => void }) {
   };
 
   return (
-    <div className="glass rounded-2xl px-4 py-3.5 w-full md:w-56 shadow-xl shrink-0">
-      <div className="flex items-center justify-between mb-3">
+    <div
+      className={
+        embedded
+          ? "w-full px-1.5 py-1"
+          : "glass rounded-2xl px-4 py-3.5 w-full shadow-xl shrink-0"
+      }
+    >
+      <div className="flex items-center justify-between gap-2 mb-3">
         <div className="flex items-center gap-1.5 min-w-0">
           {onBack && (
             <button onClick={onBack} className="p-1 -ml-1 rounded hover:bg-white/10 transition-colors shrink-0" title="Back">
@@ -61,12 +73,12 @@ export default function CalendarWidget({ onBack }: { onBack?: () => void }) {
             </button>
           )}
           <GIconCalendar size={14} className="accent shrink-0" />
-          <span className="text-sm font-medium truncate">{monthLabel}</span>
+          <span className="text-sm font-medium whitespace-nowrap truncate">{monthLabel}</span>
         </div>
         <div className="flex items-center gap-0.5 shrink-0">
-          <button onClick={() => shift(-1)} className="p-1 rounded hover:bg-white/10 transition-colors"><GIconChevronLeft size={14} /></button>
-          <button onClick={goToday} className="text-[10px] px-1.5 py-0.5 rounded hover:bg-white/10 text-white/60 transition-colors whitespace-nowrap">Today</button>
-          <button onClick={() => shift(1)} className="p-1 rounded hover:bg-white/10 transition-colors"><GIconChevronRight size={14} /></button>
+          <button onClick={() => shift(-1)} title="Previous month" className="p-1 rounded hover:bg-white/10 transition-colors cursor-pointer"><GIconChevronLeft size={14} /></button>
+          <button onClick={goToday} title="Jump to today" className="text-[10px] px-1.5 py-0.5 rounded hover:bg-white/10 text-white/60 hover:text-white transition-colors whitespace-nowrap cursor-pointer">Today</button>
+          <button onClick={() => shift(1)} title="Next month" className="p-1 rounded hover:bg-white/10 transition-colors cursor-pointer"><GIconChevronRight size={14} /></button>
         </div>
       </div>
       <div className="grid grid-cols-7 text-[11px] text-white/50 mb-1.5">
