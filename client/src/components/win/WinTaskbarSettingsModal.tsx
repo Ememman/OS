@@ -1,6 +1,7 @@
 import { useOS, type WinTaskbarConfig } from "../../store/useOS";
 import { soundFx } from "../../lib/soundFx";
 import { GIconClose, GIconSliders } from "../icons/GravityIcons";
+import CustomDropdown from "../ui/CustomDropdown";
 
 export default function WinTaskbarSettingsModal() {
   const {
@@ -23,7 +24,6 @@ export default function WinTaskbarSettingsModal() {
   };
 
   const handleAlignmentChange = (val: "center" | "left") => {
-    if (systemSounds) soundFx.playClick();
     setWinTaskbarConfig({ alignment: val });
     notify("Taskbar Alignment", `Taskbar aligned to ${val === "center" ? "Center" : "Left"}.`, "info", 2000);
   };
@@ -73,21 +73,18 @@ export default function WinTaskbarSettingsModal() {
             <label className="text-xs sm:text-sm font-semibold text-white/95">
               Taskbar alignment
             </label>
-            <div className="relative w-full sm:w-60">
-              <select
-                value={winTaskbarConfig.alignment}
-                onChange={(e) => handleAlignmentChange(e.target.value as "center" | "left")}
-                className="w-full h-9 px-3 rounded-xl bg-black/40 border border-white/20 text-xs sm:text-sm text-white appearance-none outline-none focus:border-sky-400 focus:ring-1 focus:ring-sky-400/40 cursor-pointer transition"
-              >
-                <option value="center" className="bg-[#141a29] text-white">Center</option>
-                <option value="left" className="bg-[#141a29] text-white">Left</option>
-              </select>
-              <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-3 text-white/50">
-                <svg className="w-4 h-4 fill-current" viewBox="0 0 20 20">
-                  <path d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z" />
-                </svg>
-              </div>
-            </div>
+            <CustomDropdown
+              value={winTaskbarConfig.alignment}
+              onChange={(val) => handleAlignmentChange(val)}
+              options={[
+                { value: "center", label: "Center" },
+                { value: "left", label: "Left" },
+              ]}
+              size="md"
+              containerClassName="w-full sm:w-60"
+              className="w-full h-9 bg-black/40 border-white/20"
+              menuClassName="!w-full bg-[#111827]/98 border-white/15"
+            />
           </div>
 
           {/* 2. Toggle Switches List matching the exact user screenshot */}

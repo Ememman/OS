@@ -394,10 +394,10 @@ function DateFlyout({ onClose }: { onClose: () => void }) {
   return (
     <div
       ref={ref}
-      className="absolute bottom-14 sm:bottom-16 right-2 sm:right-3 w-72 max-w-[calc(100vw-20px)] bg-[#0c101d]/96 sm:bg-[#0c101d]/94 backdrop-blur-3xl rounded-2xl border border-white/15 shadow-[0_24px_70px_rgba(0,0,0,0.85)] ring-1 ring-white/10 p-2.5 z-[1200] origin-bottom-right"
+      className="absolute bottom-14 sm:bottom-16 right-2 sm:right-3 w-[296px] max-w-[calc(100vw-20px)] bg-[#0c101d]/96 sm:bg-[#0c101d]/94 backdrop-blur-3xl rounded-2xl border border-white/15 shadow-[0_24px_70px_rgba(0,0,0,0.85)] ring-1 ring-white/10 p-3 z-[1200] origin-bottom-right"
       style={POP_ANIM}
     >
-      <CalendarWidget />
+      <CalendarWidget embedded />
     </div>
   );
 }
