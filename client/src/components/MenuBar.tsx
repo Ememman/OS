@@ -7,6 +7,7 @@ import { downloadResumePdf } from "../lib/resumePdf";
 import { useOutsideClick as useOutsideClose } from "../lib/useOutsideClick";
 import LiveBadge from "./LiveBadge";
 import CalendarWidget from "./widgets/CalendarWidget";
+import { PortfolioLogo } from "./icons/PortfolioLogo";
 import {
   GIconCode,
   GIconSignal,
@@ -430,11 +431,11 @@ export default function MenuBar() {
           isIslandWide ? "-translate-x-1.5 sm:translate-x-0" : "translate-x-0"
         }`}
       >
-        {/* Apple-style OS Logo using Gravity UI */}
+        {/* Apple-style OS Logo using 3D PortfolioLogo */}
         <MenuDropdown
           label={
             <div className="flex items-center gap-1.5 py-0.5 font-bold tracking-tight text-white transition-opacity">
-              <GIconCode size={16} className="text-accent shrink-0" />
+              <PortfolioLogo variant="glyph" className="w-[18px] h-[18px] shrink-0" />
               <span
                 className={`transition-all duration-300 ${
                   isIslandWide ? "hidden sm:inline text-[13px] font-semibold" : "hidden xs:inline text-[13px] font-semibold"
@@ -1365,8 +1366,8 @@ export default function MenuBar() {
               {/* Header */}
               <div className="flex items-center justify-between px-4 py-2 border-b border-white/10 shrink-0">
                 <div className="flex items-center gap-2">
-                  <div className="w-7 h-7 rounded-lg bg-accent/20 border border-accent/30 flex items-center justify-center text-accent">
-                    <GIconCode size={15} />
+                  <div className="w-7 h-7 rounded-lg bg-accent/15 border border-accent/30 flex items-center justify-center p-1">
+                    <PortfolioLogo variant="glyph" className="w-full h-full" />
                   </div>
                   <div>
                     <h3 className="text-sm font-semibold text-white leading-tight">Portfolio OS</h3>
@@ -1506,6 +1507,15 @@ export default function MenuBar() {
 
       {modal === "about" && (
         <InfoModal title="About Portfolio OS" onClose={() => setModal(null)}>
+          <div className="flex items-center gap-3 pb-2 border-b border-white/10">
+            <div className="w-12 h-12 rounded-xl bg-white/5 border border-white/10 p-1.5 shrink-0 flex items-center justify-center">
+              <PortfolioLogo className="w-full h-full" />
+            </div>
+            <div>
+              <div className="text-sm font-semibold text-white">Portfolio OS</div>
+              <div className="text-[11px] text-white/50">by James Emmanuel Mendoza</div>
+            </div>
+          </div>
           <p>
             A high-performance desktop portfolio operating system powered by <strong>React 19</strong>, <strong>Tailwind v4</strong>, <strong>Gravity UI Icons</strong>, and real-time Socket.IO.
           </p>
