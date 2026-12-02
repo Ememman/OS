@@ -1,4 +1,5 @@
 import osImg from "../assets/os.png";
+import sysImg from "../assets/Sys.png";
 import flashCardsImg from "../assets/flash-cards.png";
 import quizAppImg from "../assets/quiz-app.png";
 
@@ -21,6 +22,14 @@ export const galleryItems: GalleryItem[] = [
     src: osImg,
     caption: "Portfolio OS — Real-time Desktop Web Operating System",
     description: "Production web operating system with draggable multi-instance windows, responsive macOS/Windows docks, dynamic terminal shell, real-time live chat with Socket.IO, audio engine with visualizers, and interactive retro arcade games."
+  },
+  {
+    id: "g-student-management",
+    type: "image",
+    tag: "Student Management",
+    src: sysImg,
+    caption: "Student Management System — Academic Operations Portal",
+    description: "Web-based academic operations and student management portal featuring protected session authentication, persistent sign-in, membership registration, and dark/light theme switching."
   },
   {
     id: "g-flash-cards",
