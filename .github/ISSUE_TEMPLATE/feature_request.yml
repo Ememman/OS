@@ -1,0 +1,48 @@
+name: Feature Request
+description: Suggest a new app, UI polish, or enhancement for Portfolio OS
+title: "[Feature] "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Have an idea to make **Portfolio OS** even better? Share it below!
+
+  - type: dropdown
+    id: scope
+    attributes:
+      label: Target Scope
+      options:
+        - Both macOS & Windows 11 Modes
+        - macOS Mode Only
+        - Windows 11 Mode Only
+        - New Desktop App / Widget
+        - Backend API / Real-time Feature
+        - Performance / Accessibility
+    validations:
+      required: true
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or Opportunity
+      description: What problem does this solve, or what user experience would it improve?
+      placeholder: It would be great if...
+    validations:
+      required: true
+
+  - type: textarea
+    id: solution
+    attributes:
+      label: Proposed Solution
+      description: Describe how you envision this feature working or looking.
+    validations:
+      required: true
+
+  - type: textarea
+    id: context
+    attributes:
+      label: Additional Context / Mockups
+      description: Add any screenshots, references, or links that help illustrate the idea.
+    validations:
+      required: false
