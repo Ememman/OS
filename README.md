@@ -204,10 +204,10 @@ VITE_API_URL=http://localhost:4000
 For a full step-by-step walkthrough, see the dedicated [**Deployment Guide (DEPLOYMENT.md)**](DEPLOYMENT.md).
 
 ### 🚀 Automated GitHub Actions Workflows
-Portfolio OS comes with ready-to-run GitHub Actions workflows for both client and server:
-* **Client (Frontend)**: [`.github/workflows/deploy-client.yml`](.github/workflows/deploy-client.yml) automatically builds and deploys to **GitHub Pages** on push to `main`.
-* **Server (Backend)**: [`.github/workflows/deploy-server.yml`](.github/workflows/deploy-server.yml) validates, publishes a container to **GitHub Packages (`ghcr.io`)**, and triggers 1-click cloud deployments (e.g. Render, Railway, VPS webhooks).
-* **CI Quality Gate**: [`.github/workflows/ci.yml`](.github/workflows/ci.yml) lints and verifies builds on pull requests.
+Portfolio OS uses automated deployments for both client and server:
+* **Cloudflare Workers (Primary Frontend)**: [`.github/workflows/deploy-cloudflare.yml`](.github/workflows/deploy-cloudflare.yml) builds and deploys `client/` to `https://emman-os-portfolio.com/`.
+* **Vercel (Frontend Mirror & Previews)**: [`.github/workflows/deploy-vercel.yml`](.github/workflows/deploy-vercel.yml) builds and deploys preview and production builds on Vercel.
+* **Render (Backend API & Socket.IO)**: Automatically deploys `server/` via `server/Dockerfile` to `https://portfolio-os-api-5c7z.onrender.com` (with interactive Scalar API docs at `/docs`).
 
 ### Build the Frontend Locally
 ```bash

@@ -48,7 +48,6 @@ const ALLOWED_EXACT_ORIGINS = new Set([
   "https://www.emman-os-portfolio.com",
   "https://os-portfolio.mendozajamesemmanuel.workers.dev",
   "https://portfolio-os-api-5c7z.onrender.com",
-  "https://ememman.github.io",
   ...(process.env.RENDER_EXTERNAL_URL ? [String(process.env.RENDER_EXTERNAL_URL).trim().replace(/\/$/, "")] : []),
   ...EXTRA_ALLOWED_ORIGINS,
 ]);
