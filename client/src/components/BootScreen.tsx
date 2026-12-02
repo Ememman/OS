@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useOS } from "../store/useOS";
-import { GIconCode } from "./icons/GravityIcons";
+import { PortfolioLogo } from "./icons/PortfolioLogo";
 
 const STEPS = [
   "Initializing Gravity UI system icons…",
@@ -55,8 +55,8 @@ export default function BootScreen() {
 
           {/* Icon container with gradient border */}
           <div className="relative w-20 h-20 sm:w-24 sm:h-24 rounded-2xl p-0.5 bg-gradient-to- from-accent/60 via-accent/30 to-transparent shadow-2xl shadow-accent/25">
-            <div className="w-full h-full rounded-2xl bg-[#0a0a0f]/95 backdrop-blur-xl border border-white/10 flex items-center justify-center overflow-hidden">
-              <GIconCode size={36} className="text-white drop-shadow-[0_0_12px_rgba(255,255,255,0.4)]" />
+            <div className="w-full h-full rounded-2xl bg-[#0a0a0f]/95 backdrop-blur-xl border border-white/10 flex items-center justify-center overflow-hidden p-2.5">
+              <PortfolioLogo className="w-full h-full" />
             </div>
           </div>
         </div>
