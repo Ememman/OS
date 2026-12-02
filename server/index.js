@@ -9,6 +9,8 @@ import cors from "cors";
 import http from "http";
 import { Server } from "socket.io";
 import { customAlphabet } from "nanoid";
+import { Scalar } from "@scalar/express-api-reference";
+import { buildOpenApiSpec } from "./data/openapi.js";
 import { projects } from "./data/projects.js";
 import { updates } from "./data/updates.js";
 import { initialGuestbook } from "./data/guestbook.js";
@@ -45,7 +47,9 @@ const ALLOWED_EXACT_ORIGINS = new Set([
   "https://emman-os-portfolio.com",
   "https://www.emman-os-portfolio.com",
   "https://os-portfolio.mendozajamesemmanuel.workers.dev",
+  "https://portfolio-os-api-5c7z.onrender.com",
   "https://ememman.github.io",
+  ...(process.env.RENDER_EXTERNAL_URL ? [String(process.env.RENDER_EXTERNAL_URL).trim().replace(/\/$/, "")] : []),
   ...EXTRA_ALLOWED_ORIGINS,
 ]);
 
@@ -268,9 +272,34 @@ app.get("/", (req, res) => {
     service: "Portfolio OS Backend API & Real-time Server",
     status: "online",
     healthCheck: "/api/health",
+    docs: "/docs",
+    apiDocs: "/api/docs",
+    openapi: "/api/openapi.json",
     spec: "/api/spec"
   });
 });
+
+// ---------- OpenAPI 3.1 Spec & Interactive Scalar API Reference ----------
+app.get("/api/openapi.json", (req, res) => {
+  const host = req.get("host");
+  const serverUrl = host ? `${req.protocol}://${host}` : "";
+  res.json(buildOpenApiSpec(serverUrl));
+});
+
+app.use(
+  ["/docs", "/api/docs"],
+  Scalar({
+    url: "/api/openapi.json",
+    pageTitle: "Portfolio OS — API Reference",
+    theme: "deepSpace",
+    darkMode: true,
+    layout: "modern",
+    defaultHttpClient: {
+      targetKey: "js",
+      clientKey: "fetch",
+    },
+  })
+);
 
 app.get("/api/activity/feed", (req, res) => res.json(activityFeed));
 
@@ -2542,6 +2571,8 @@ app.get(["/api", "/api/spec"], (req, res) => {
     version: "3.2.0-lts",
     environment: process.env.NODE_ENV || "development",
     timestamp: Date.now(),
+    docs: "/docs",
+    openapi: "/api/openapi.json",
     documentation: "https://github.com/portfolio-os",
     endpoints: [
       { path: "/api/health", method: "GET", description: "Health check, uptime and real-time socket client tally" },
@@ -3248,6 +3279,7 @@ async function startServer() {
   await connectDB();
   server.listen(PORT, () => {
     console.log(`Portfolio OS API + chat running on :${PORT}`);
+    console.log(`Scalar API Reference available at /docs and /api/docs (OpenAPI JSON: /api/openapi.json)`);
   });
 }
 
