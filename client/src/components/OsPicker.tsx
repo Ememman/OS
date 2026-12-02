@@ -5,6 +5,7 @@ import { useOS } from "../store/useOS";
 import { soundFx } from "../lib/soundFx";
 import type { OSMode } from "../types/os";
 import { GIconCheck, GIconChevronRight } from "./icons/GravityIcons";
+import { PortfolioLogo } from "./icons/PortfolioLogo";
 import macPreview from "../assets/macos.png";
 import windowsPreview from "../assets/windows.png";
 
@@ -187,6 +188,7 @@ export default function OsPicker() {
           {/* Header */}
           <div className="space-y-1.5 mb-4 sm:mb-6">
             <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-accent/15 border border-accent/30 text-accent text-[11px] font-semibold tracking-wider uppercase mb-1">
+              <PortfolioLogo variant="glyph" className="w-4 h-4 shrink-0" />
               <span>Portfolio OS Experience</span>
             </div>
             <h1 className="font-display text-xl sm:text-3xl font-extrabold tracking-tight text-white">
