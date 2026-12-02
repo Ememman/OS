@@ -51,7 +51,7 @@ export const fallbackProjects: ProjectItem[] = [
     ],
     links: {
       repo: "https://github.com/Ememman",
-      live: "https://sys-7gpxzylkx-emmannnnnnnnns-projects.vercel.app/login"
+      live: "https://sys-ecru.vercel.app/login"
     }
   },
   {
