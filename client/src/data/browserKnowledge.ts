@@ -371,6 +371,17 @@ export const SEARCH_INDEX: SearchResultItem[] = [
     badge: "Flagship Project",
   },
   {
+    id: "proj-student-management",
+    category: "projects",
+    title: "Student Management System — Academic Operations Portal",
+    url: "https://sys-7gpxzylkx-emmannnnnnnnns-projects.vercel.app/login",
+    displayUrl: "https://sys-7gpxzylkx-emmannnnnnnnns-projects.vercel.app › login",
+    snippet:
+      "Modern institutional student management and academic operations portal featuring protected session authentication, persistent sign-in, membership registration, and responsive dark/light theme switching.",
+    keywords: ["student management", "student management system", "academic", "portal", "sys", "vercel", "projects", "authentication"],
+    badge: "Live on Vercel",
+  },
+  {
     id: "proj-straive-ims",
     category: "projects",
     title: "Straive IMS — Enterprise Inventory Management System",

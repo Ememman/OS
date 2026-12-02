@@ -17,6 +17,7 @@ import { getSocket } from "../../lib/socket";
 import { useOS } from "../../store/useOS";
 import { soundFx } from "../../lib/soundFx";
 import osImg from "../../assets/os.png";
+import sysImg from "../../assets/Sys.png";
 import flashCardsImg from "../../assets/flash-cards.png";
 import quizAppImg from "../../assets/quiz-app.png";
 import CustomDropdown from "../ui/CustomDropdown";
@@ -34,6 +35,9 @@ export interface FeedbackItem {
 const PROJECT_PREVIEWS: Record<string, string> = {
   "os-portfolio": osImg,
   os: osImg,
+  "student-management-system": sysImg,
+  "student-management": sysImg,
+  sys: sysImg,
   "flash-cards": flashCardsImg,
   flashcards: flashCardsImg,
   "quiz-app": quizAppImg,
@@ -47,6 +51,7 @@ function getProjectCover(p: ProjectItem): string | null {
   }
   const normTitle = p.title?.toLowerCase().trim() || "";
   if (normTitle.includes("portfolio os") || normTitle === "os") return osImg;
+  if (normTitle.includes("student management") || normTitle === "sys") return sysImg;
   if (normTitle.includes("flash-card") || normTitle.includes("flash card")) return flashCardsImg;
   if (normTitle.includes("quiz-app") || normTitle.includes("quiz app") || normTitle.includes("quiz")) return quizAppImg;
 
@@ -129,7 +134,16 @@ export default function Library() {
               }
               return p;
             });
-          setProjects(filtered);
+          const merged = [...filtered];
+          for (const fb of fallbackProjects) {
+            const exists = merged.some(
+              (p: any) => (p.id || "").toLowerCase() === fb.id.toLowerCase()
+            );
+            if (!exists) {
+              merged.splice(Math.min(1, merged.length), 0, fb);
+            }
+          }
+          setProjects(merged);
         }
       })
       .catch(() => {})

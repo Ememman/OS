@@ -18,6 +18,27 @@ export const projects = [
     links: { repo: "https://github.com/Ememman/OS", live: "https://emman-os-portfolio.com/" }
   },
   {
+    id: "student-management-system",
+    title: "Student Management System — Academic Operations Portal",
+    stack: ["React", "TypeScript", "Tailwind CSS", "Node.js", "Authentication"],
+    category: "Full-Stack · Web",
+    categories: ["Full-Stack", "Web"],
+    year: "2026",
+    cover: "",
+    summary:
+      "A modern academic operations and student management web portal built for institutional workflows. Features protected session authentication, persistent sign-in, membership registration, built-in dark/light theme switching, and streamlined student record administration.",
+    highlights: [
+      "Protected session authentication with persistent sign-in and password visibility controls",
+      "Institutional account portal with self-service membership registration",
+      "Responsive dark and light mode UI with clean academic operations layout",
+      "Deployed live on Vercel for fast global edge delivery"
+    ],
+    links: {
+      repo: "https://github.com/Ememman",
+      live: "https://sys-7gpxzylkx-emmannnnnnnnns-projects.vercel.app/login"
+    }
+  },
+  {
     id: "flash-cards",
     title: "Flash-Cards — Interactive Study Platform",
     stack: ["React.js", "Vite", "Tailwind CSS", "JavaScript"],
