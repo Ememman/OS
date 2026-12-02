@@ -1,0 +1,87 @@
+name: Bug Report
+description: Report a bug, UI glitch, or broken interaction in Portfolio OS
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time to report a bug in **Portfolio OS**! Please fill out the details below so it can be reproduced and fixed quickly.
+
+  - type: dropdown
+    id: os_mode
+    attributes:
+      label: OS Style / Mode
+      description: Which Portfolio OS mode were you using when this happened?
+      options:
+        - macOS Mode
+        - Windows 11 Mode
+        - Both Modes
+        - Boot / OS Picker Screen
+    validations:
+      required: true
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Affected Area / App
+      description: Where did the issue occur?
+      options:
+        - Desktop / Widgets / Wallpaper
+        - Dock / Windows Taskbar / Menu Bar
+        - Context Menus / Tooltips / Modals
+        - Window Manager (Drag, Resize, Minimize, Maximize)
+        - Browser / Library / Resume / Gallery
+        - Chats / Guestbook / Real-time Sync
+        - Terminal / CodePlay / Activity Monitor
+        - Music / Games / Notes / Files / Calculator / Settings
+        - Backend API / Server / Scalar Docs
+        - Other
+    validations:
+      required: true
+
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: A clear and concise description of the bug.
+      placeholder: Describe the unexpected behavior...
+    validations:
+      required: true
+
+  - type: textarea
+    id: repro
+    attributes:
+      label: Steps to Reproduce
+      description: List the minimal steps to reproduce the issue.
+      placeholder: |
+        1. Switch to Windows 11 mode
+        2. Right-click on '...'
+        3. Observe '...'
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected Behavior
+      description: What did you expect to happen instead?
+    validations:
+      required: true
+
+  - type: input
+    id: environment
+    attributes:
+      label: Browser & Device
+      description: e.g., Chrome 131 on Windows 11 (1920x1080), Safari on iOS 18
+      placeholder: Chrome on Desktop / Mobile Safari
+    validations:
+      required: false
+
+  - type: textarea
+    id: screenshots
+    attributes:
+      label: Screenshots / Console Logs
+      description: Drag and drop screenshots or paste relevant browser console / network errors if applicable.
+    validations:
+      required: false

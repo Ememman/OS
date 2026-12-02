@@ -1,0 +1,11 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Report a Security Vulnerability
+    url: https://github.com/Ememman/OS/security/advisories/new
+    about: Privately disclose a security vulnerability (please do not open a public issue).
+  - name: Live Portfolio OS
+    url: https://emman-os-portfolio.com/
+    about: Open the live Portfolio OS desktop experience.
+  - name: Backend API Docs (Scalar)
+    url: https://portfolio-os-api-5c7z.onrender.com/docs
+    about: Explore and test the Portfolio OS REST API via Scalar OpenAPI docs.
