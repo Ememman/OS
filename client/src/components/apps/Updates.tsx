@@ -23,6 +23,7 @@ import { getSocket } from "../../lib/socket";
 import { useOS } from "../../store/useOS";
 import { soundFx } from "../../lib/soundFx";
 import CustomDropdown from "../ui/CustomDropdown";
+import GitHubMarkdown from "../ui/GitHubMarkdown";
 import {
   type UpdateCategory,
   type UpdatePriority,
@@ -779,13 +780,11 @@ export default function Updates() {
                 </div>
 
                 {/* PR Title & Changelog Description */}
-                <div className="space-y-1.5">
+                <div className="space-y-2">
                   <h3 className="font-display text-sm sm:text-base font-bold text-white group-hover:text-accent transition-colors leading-snug">
                     {item.title}
                   </h3>
-                  <p className="text-xs text-white/70 leading-relaxed font-sans">
-                    {item.body}
-                  </p>
+                  <GitHubMarkdown content={item.body} />
                 </div>
 
                 {/* Author & Branch Metadata */}
