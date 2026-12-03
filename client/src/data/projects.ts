@@ -55,6 +55,27 @@ export const fallbackProjects: ProjectItem[] = [
     }
   },
   {
+    id: "student-portal",
+    title: "Student Portal — Academic Self-Service Portal",
+    stack: ["React", "TypeScript", "Tailwind CSS", "JWT Auth", "Node.js"],
+    category: "Full-Stack · Web",
+    categories: ["Full-Stack", "Web"],
+    year: "2026",
+    cover: "",
+    summary:
+      "Student-facing companion portal for the Student Management ecosystem. Enables enrolled students to sign in with their Student ID or institutional email via student-scoped JWT authentication to view grades, attendance records, billing statements, and campus notices.",
+    highlights: [
+      "Student-scoped JWT authentication supporting Student ID or institutional email sign-in",
+      "Self-service enrolled student account activation flow for first-time portal access",
+      "Unified student dashboard for grades, attendance, billing, and campus notices",
+      "Dark and light theme switching deployed live on Vercel"
+    ],
+    links: {
+      repo: "https://github.com/Ememman",
+      live: "https://student-portal-ten-omega-10.vercel.app/"
+    }
+  },
+  {
     id: "flash-cards",
     title: "Flash-Cards — Interactive Study Platform",
     stack: ["React.js", "Vite", "Tailwind CSS", "JavaScript"],
