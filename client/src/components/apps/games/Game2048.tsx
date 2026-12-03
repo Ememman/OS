@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback, useRef } from "react";
 import { useOS } from "../../../store/useOS";
 import { API_URL } from "../../../lib/config";
 import { getEffectiveChatName, saveChatName } from "../../../lib/chatSession";
+import GameConfirmModal from "./GameConfirmModal";
 import {
   GIconRotateRight,
   GIconTrophy,
@@ -167,7 +168,11 @@ function use2048Audio(enabled: boolean) {
   };
 }
 
-export default function Game2048() {
+export default function Game2048({
+  onPlayingChange,
+}: {
+  onPlayingChange?: (playing: boolean) => void;
+} = {}) {
   const { notify } = useOS();
   const [board, setBoard] = useState<Board>(() => {
     let b = createEmptyBoard();
@@ -188,6 +193,7 @@ export default function Game2048() {
   const [gameOver, setGameOver] = useState(false);
   const [won, setWon] = useState(false);
   const [keepPlaying, setKeepPlaying] = useState(false);
+  const [confirmEndOpen, setConfirmEndOpen] = useState(false);
   const [soundOn, setSoundOn] = useState(() => localStorage.getItem("os_2048_sound") !== "off");
 
   const [playerName, setPlayerName] = useState(() => getEffectiveChatName());
@@ -201,6 +207,11 @@ export default function Game2048() {
   useEffect(() => {
     localStorage.setItem("os_2048_sound", soundOn ? "on" : "off");
   }, [soundOn]);
+
+  useEffect(() => {
+    onPlayingChange?.((score > 0 || history.length > 0) && !gameOver);
+    return () => onPlayingChange?.(false);
+  }, [score, history.length, gameOver, onPlayingChange]);
 
   const syncScoreToBackend = useCallback(async (scoreToSync: number) => {
     if (scoreToSync <= 0) return;
@@ -249,7 +260,16 @@ export default function Game2048() {
     }
   }, [gameOver, won, score, syncScoreToBackend]);
 
+  const requestResetGame = () => {
+    if ((score > 0 || history.length > 0) && !gameOver) {
+      setConfirmEndOpen(true);
+      return;
+    }
+    resetGame();
+  };
+
   const resetGame = () => {
+    setConfirmEndOpen(false);
     if (score > 0) syncScoreToBackend(score);
     sfx.slide();
     let b = createEmptyBoard();
@@ -505,8 +525,8 @@ export default function Game2048() {
                 <GIconUndo size={13} />
               </button>
               <button
-                onClick={resetGame}
-                title="Restart Game"
+                onClick={requestResetGame}
+                title="End / Restart Game"
                 className="p-1 rounded-lg bg-white/10 hover:bg-white/20 border border-white/10 transition cursor-pointer text-white/70 hover:text-white"
               >
                 <GIconRotateRight size={13} />
@@ -701,6 +721,16 @@ export default function Game2048() {
           </button>
         </div>
       </div>
+      {/* End / Restart Confirmation Warning */}
+      <GameConfirmModal
+        open={confirmEndOpen}
+        title="End Current Game?"
+        message={`Your 2048 game (Score: ${score}) is still in progress. Ending now will finish this run and reset the board.`}
+        confirmLabel="End Game"
+        cancelLabel="Keep Playing"
+        onConfirm={resetGame}
+        onCancel={() => setConfirmEndOpen(false)}
+      />
     </div>
   );
 }

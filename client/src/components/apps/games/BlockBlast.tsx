@@ -10,6 +10,7 @@ import {
 import { API_URL } from "../../../lib/config";
 import { getEffectiveChatName, saveChatName } from "../../../lib/chatSession";
 import { useOS } from "../../../store/useOS";
+import GameConfirmModal from "./GameConfirmModal";
 
 const SIZE = 8;
 const COLORS = [
@@ -145,7 +146,11 @@ function useGameAudio(enabled: boolean) {
   };
 }
 
-export default function BlockBlast() {
+export default function BlockBlast({
+  onPlayingChange,
+}: {
+  onPlayingChange?: (playing: boolean) => void;
+} = {}) {
   const { notify } = useOS();
   const [grid, setGrid] = useState<(string | null)[][]>(emptyGrid());
   const [tray, setTray] = useState<(Piece | null)[]>(() => [randomPiece(1), randomPiece(2), randomPiece(3)]);
@@ -155,6 +160,7 @@ export default function BlockBlast() {
   const [comboCount, setComboCount] = useState(0);
   const [comboBanner, setComboBanner] = useState<string | null>(null);
   const [gameOver, setGameOver] = useState(false);
+  const [confirmEndOpen, setConfirmEndOpen] = useState(false);
   const [soundOn, setSoundOn] = useState(() => localStorage.getItem("blockblast_sound") !== "off");
   const [dropCells, setDropCells] = useState<Set<string>>(new Set());
   const [clearingCells, setClearingCells] = useState<Set<string>>(new Set());
@@ -205,6 +211,11 @@ export default function BlockBlast() {
   useEffect(() => {
     localStorage.setItem("blockblast_sound", soundOn ? "on" : "off");
   }, [soundOn]);
+
+  useEffect(() => {
+    onPlayingChange?.(score > 0 && !gameOver);
+    return () => onPlayingChange?.(false);
+  }, [score, gameOver, onPlayingChange]);
 
   const refillIfNeeded = useCallback((newTray: (Piece | null)[]) => {
     const trimmed: (Piece | null)[] = [newTray[0] ?? null, newTray[1] ?? null, newTray[2] ?? null];
@@ -631,7 +642,16 @@ export default function BlockBlast() {
     }
   }, [gameOver, score, syncScoreToBackend]);
 
+  const requestReset = () => {
+    if (score > 0 && !gameOver) {
+      setConfirmEndOpen(true);
+      return;
+    }
+    reset();
+  };
+
   const reset = () => {
+    setConfirmEndOpen(false);
     if (score > 0) syncScoreToBackend(score);
     const initialGrid = emptyGrid();
     const initialTray = [randomPiece(nextId.current++), randomPiece(nextId.current++), randomPiece(nextId.current++)];
@@ -715,9 +735,9 @@ export default function BlockBlast() {
             {soundOn ? <GIconVolume size={16} /> : <GIconVolumeMute size={16} className="text-white/40" />}
           </button>
           <button
-            onClick={reset}
+            onClick={requestReset}
             className="p-1.5 hover:bg-white/10 rounded-xl transition-colors cursor-pointer text-white/70 hover:text-white"
-            title="Restart Game"
+            title="End / Restart Game"
           >
             <GIconRotateLeft size={16} />
           </button>
@@ -881,6 +901,17 @@ export default function BlockBlast() {
           </div>
         </div>
       )}
+
+      {/* End / Restart Confirmation Warning */}
+      <GameConfirmModal
+        open={confirmEndOpen}
+        title="End Current Game?"
+        message={`Your Block Blast run (Score: ${score}) is still in progress. Ending now will finish this run and reset the board.`}
+        confirmLabel="End Game"
+        cancelLabel="Keep Playing"
+        onConfirm={reset}
+        onCancel={() => setConfirmEndOpen(false)}
+      />
 
       {/* Game Over Dialog */}
       {gameOver && (
