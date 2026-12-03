@@ -382,6 +382,17 @@ export const SEARCH_INDEX: SearchResultItem[] = [
     badge: "Live on Vercel",
   },
   {
+    id: "proj-student-portal",
+    category: "projects",
+    title: "Student Portal — Academic Self-Service Portal",
+    url: "https://student-portal-ten-omega-10.vercel.app/",
+    displayUrl: "https://student-portal-ten-omega-10.vercel.app",
+    snippet:
+      "Student-facing companion portal for viewing grades, attendance, billing, and campus notices with student-scoped JWT sign-in, Student ID login, and first-time account activation.",
+    keywords: ["student portal", "grades", "attendance", "billing", "campus notices", "jwt", "vercel", "projects"],
+    badge: "Live on Vercel",
+  },
+  {
     id: "proj-straive-ims",
     category: "projects",
     title: "Straive IMS — Enterprise Inventory Management System",

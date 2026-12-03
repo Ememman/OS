@@ -1,5 +1,6 @@
 import osImg from "../assets/os.png";
-import sysImg from "../assets/Sys.png";
+import studentManagementImg from "../assets/student_management_system.png";
+import studentPortalImg from "../assets/student_portal.png";
 import flashCardsImg from "../assets/flash-cards.png";
 import quizAppImg from "../assets/quiz-app.png";
 
@@ -27,9 +28,17 @@ export const galleryItems: GalleryItem[] = [
     id: "g-student-management",
     type: "image",
     tag: "Student Management",
-    src: sysImg,
+    src: studentManagementImg,
     caption: "Student Management System — Academic Operations Portal",
     description: "Web-based academic operations and student management portal featuring protected session authentication, persistent sign-in, membership registration, and dark/light theme switching."
+  },
+  {
+    id: "g-student-portal",
+    type: "image",
+    tag: "Student Portal",
+    src: studentPortalImg,
+    caption: "Student Portal — Academic Self-Service Portal",
+    description: "Student-facing companion portal with student-scoped JWT login (Student ID or email), first-time account activation, and access to grades, attendance, billing, and campus notices."
   },
   {
     id: "g-flash-cards",
