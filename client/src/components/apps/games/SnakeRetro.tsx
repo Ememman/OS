@@ -15,6 +15,7 @@ import { soundFx } from "../../../lib/soundFx";
 import { useOS } from "../../../store/useOS";
 import { API_URL } from "../../../lib/config";
 import { getEffectiveChatName, saveChatName } from "../../../lib/chatSession";
+import GameConfirmModal from "./GameConfirmModal";
 
 type Point = { x: number; y: number };
 type Direction = "UP" | "DOWN" | "LEFT" | "RIGHT";
@@ -92,7 +93,13 @@ function useSnakeAudio(enabled: boolean) {
   };
 }
 
-export default function SnakeRetro() {
+export default function SnakeRetro({
+  onPlayingChange,
+  externalPaused = false,
+}: {
+  onPlayingChange?: (playing: boolean) => void;
+  externalPaused?: boolean;
+} = {}) {
   const { notify } = useOS();
   const [snake, setSnake] = useState<Point[]>([
     { x: 10, y: 10 },
@@ -105,6 +112,7 @@ export default function SnakeRetro() {
   const [isGameOver, setIsGameOver] = useState(false);
   const [isPaused, setIsPaused] = useState(false);
   const [hasStarted, setHasStarted] = useState(false);
+  const [confirmEndOpen, setConfirmEndOpen] = useState(false);
   const [score, setScore] = useState(0);
   const [speedIdx, setSpeedIdx] = useState(1); // Default to Classic (125ms)
   const [soundOn, setSoundOn] = useState(() => localStorage.getItem("os_snake_sound") !== "off");
@@ -129,7 +137,13 @@ export default function SnakeRetro() {
     localStorage.setItem("os_snake_sound", soundOn ? "on" : "off");
   }, [soundOn]);
 
+  useEffect(() => {
+    onPlayingChange?.(hasStarted && !isGameOver);
+    return () => onPlayingChange?.(false);
+  }, [hasStarted, isGameOver, onPlayingChange]);
+
   const resetGame = useCallback(() => {
+    setConfirmEndOpen(false);
     sfx.eat();
     setSnake([
       { x: 10, y: 10 },
@@ -225,9 +239,19 @@ export default function SnakeRetro() {
     [hasStarted, sfx]
   );
 
+  const requestEndGame = useCallback(() => {
+    if (hasStarted && !isGameOver) {
+      setIsPaused(true);
+      setConfirmEndOpen(true);
+      return;
+    }
+    resetGame();
+  }, [hasStarted, isGameOver, resetGame]);
+
   // Keyboard controls
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
+      if (confirmEndOpen || externalPaused) return;
       if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space"].includes(e.code)) {
         e.preventDefault();
       }
@@ -245,11 +269,11 @@ export default function SnakeRetro() {
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [changeDirection, isGameOver, resetGame, hasStarted]);
+  }, [changeDirection, isGameOver, resetGame, hasStarted, confirmEndOpen, externalPaused]);
 
   // Main game loop interval
   useEffect(() => {
-    if (!hasStarted || isPaused || isGameOver) return;
+    if (!hasStarted || isPaused || isGameOver || externalPaused) return;
 
     const intervalMs = SPEEDS[speedIdx].ms;
 
@@ -387,6 +411,15 @@ export default function SnakeRetro() {
             title={soundOn ? "Mute" : "Unmute"}
           >
             {soundOn ? <GIconVolume size={14} /> : <GIconVolumeMute size={14} className="text-white/40" />}
+          </button>
+
+          {/* End / Restart Game */}
+          <button
+            onClick={requestEndGame}
+            className="p-1 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-white/70 hover:text-white transition cursor-pointer"
+            title="End / Restart Game"
+          >
+            <GIconRotateRight size={14} />
           </button>
 
           {/* Speed Level Selector */}
@@ -571,15 +604,23 @@ export default function SnakeRetro() {
         )}
 
         {/* Pause Overlay */}
-        {isPaused && !isGameOver && hasStarted && (
+        {isPaused && !isGameOver && hasStarted && !confirmEndOpen && (
           <div className="absolute inset-0 bg-black/75 backdrop-blur-xs flex flex-col items-center justify-center p-4 z-20">
             <span className="text-sm font-bold tracking-widest uppercase text-white/90">Paused</span>
-            <button
-              onClick={() => setIsPaused(false)}
-              className="mt-3 px-4 py-2 rounded-xl bg-accent text-accent-contrast font-semibold text-xs shadow-md shadow-accent/25 hover:brightness-110 transition cursor-pointer"
-            >
-              Resume
-            </button>
+            <div className="mt-3 flex items-center gap-2">
+              <button
+                onClick={() => setIsPaused(false)}
+                className="px-4 py-2 rounded-xl bg-accent text-accent-contrast font-semibold text-xs shadow-md shadow-accent/25 hover:brightness-110 transition cursor-pointer"
+              >
+                Resume
+              </button>
+              <button
+                onClick={requestEndGame}
+                className="px-3.5 py-2 rounded-xl bg-rose-500/20 hover:bg-rose-500/30 border border-rose-500/40 text-rose-200 font-semibold text-xs transition cursor-pointer"
+              >
+                End Game
+              </button>
+            </div>
           </div>
         )}
       </div>
@@ -632,6 +673,18 @@ export default function SnakeRetro() {
       <p className="text-[10px] text-white/40 mt-1 font-mono text-center">
         Swipe on board or tap D-pad · Space: Pause/Resume
       </p>
+      <GameConfirmModal
+        open={confirmEndOpen}
+        title="End Current Game?"
+        message={`Your Snake Retro run (Score: ${score}) is still in progress. Ending now will finish this run and reset the board.`}
+        confirmLabel="End Game"
+        cancelLabel="Keep Playing"
+        onConfirm={() => {
+          if (score > 0) syncScoreToBackend(score);
+          resetGame();
+        }}
+        onCancel={() => setConfirmEndOpen(false)}
+      />
     </div>
   );
 }

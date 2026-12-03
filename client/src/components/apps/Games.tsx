@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import {
   GIconArrowLeft,
   GIconPuzzle,
@@ -15,6 +15,7 @@ import Game2048 from "./games/Game2048";
 import SnakeRetro from "./games/SnakeRetro";
 import MinesweeperRetro from "./games/MinesweeperRetro";
 import ArcadeLeaderboard from "./games/ArcadeLeaderboard";
+import GameConfirmModal from "./games/GameConfirmModal";
 
 interface UpcomingGame {
   id: string;
@@ -149,9 +150,35 @@ function GameHeader({
 
 export default function Games() {
   const [open, setOpen] = useState<string | null>("blockblast");
+  const [isGameActive, setIsGameActive] = useState(false);
+  const [pendingNav, setPendingNav] = useState<{ target: string | null } | null>(null);
   const [previewGame, setPreviewGame] = useState<UpcomingGame | null>(null);
   const [notifiedGames, setNotifiedGames] = useState<Set<string>>(new Set());
   const [arcadeTab, setArcadeTab] = useState<"all" | "playable" | "upcoming">("all");
+
+  const handlePlayingChange = useCallback((playing: boolean) => {
+    setIsGameActive(playing);
+  }, []);
+
+  const requestNavigate = useCallback(
+    (target: string | null) => {
+      if (target === open) return;
+      if (isGameActive) {
+        setPendingNav({ target });
+        return;
+      }
+      setOpen(target);
+    },
+    [open, isGameActive]
+  );
+
+  const confirmNavigate = () => {
+    if (!pendingNav) return;
+    const nextTarget = pendingNav.target;
+    setPendingNav(null);
+    setIsGameActive(false);
+    setOpen(nextTarget);
+  };
 
   const toggleNotify = (gameId: string) => {
     setNotifiedGames((prev) => {
@@ -161,6 +188,24 @@ export default function Games() {
       return next;
     });
   };
+
+  const leaveConfirmModal = (
+    <GameConfirmModal
+      open={pendingNav !== null}
+      title="End Current Game?"
+      message={
+        pendingNav?.target === null
+          ? "Your current game is still in progress. Returning to the Arcade Hub will end this run."
+          : pendingNav?.target === "leaderboard"
+          ? "Your current game is still in progress. Opening the Leaderboard will end this run."
+          : "Your current game is still in progress. Switching games now will end this run."
+      }
+      confirmLabel="End Game"
+      cancelLabel="Keep Playing"
+      onConfirm={confirmNavigate}
+      onCancel={() => setPendingNav(null)}
+    />
+  );
 
   if (open === "leaderboard") {
     return (
@@ -173,10 +218,15 @@ export default function Games() {
   if (open === "minesweeper") {
     return (
       <div className="h-full flex flex-col min-w-0">
-        <GameHeader title="Minesweeper" current="minesweeper" onSelect={setOpen} onBack={() => setOpen(null)} />
+        <GameHeader title="Minesweeper" current="minesweeper" onSelect={requestNavigate} onBack={() => requestNavigate(null)} />
         <div className="flex-1 overflow-auto thin-scroll">
-          <MinesweeperRetro onOpenLeaderboard={() => setOpen("leaderboard")} />
+          <MinesweeperRetro
+            onOpenLeaderboard={() => requestNavigate("leaderboard")}
+            onPlayingChange={handlePlayingChange}
+            externalPaused={pendingNav !== null}
+          />
         </div>
+        {leaveConfirmModal}
       </div>
     );
   }
@@ -184,10 +234,11 @@ export default function Games() {
   if (open === "blockblast") {
     return (
       <div className="h-full flex flex-col min-w-0">
-        <GameHeader title="Block Blast" current="blockblast" onSelect={setOpen} onBack={() => setOpen(null)} />
+        <GameHeader title="Block Blast" current="blockblast" onSelect={requestNavigate} onBack={() => requestNavigate(null)} />
         <div className="flex-1 overflow-auto thin-scroll">
-          <BlockBlast />
+          <BlockBlast onPlayingChange={handlePlayingChange} />
         </div>
+        {leaveConfirmModal}
       </div>
     );
   }
@@ -195,10 +246,11 @@ export default function Games() {
   if (open === "2048") {
     return (
       <div className="h-full flex flex-col min-w-0">
-        <GameHeader title="2048 Puzzle" current="2048" onSelect={setOpen} onBack={() => setOpen(null)} />
+        <GameHeader title="2048 Puzzle" current="2048" onSelect={requestNavigate} onBack={() => requestNavigate(null)} />
         <div className="flex-1 overflow-auto thin-scroll">
-          <Game2048 />
+          <Game2048 onPlayingChange={handlePlayingChange} />
         </div>
+        {leaveConfirmModal}
       </div>
     );
   }
@@ -206,10 +258,11 @@ export default function Games() {
   if (open === "snake") {
     return (
       <div className="h-full flex flex-col min-w-0">
-        <GameHeader title="Snake Retro" current="snake" onSelect={setOpen} onBack={() => setOpen(null)} />
+        <GameHeader title="Snake Retro" current="snake" onSelect={requestNavigate} onBack={() => requestNavigate(null)} />
         <div className="flex-1 overflow-auto thin-scroll">
-          <SnakeRetro />
+          <SnakeRetro onPlayingChange={handlePlayingChange} externalPaused={pendingNav !== null} />
         </div>
+        {leaveConfirmModal}
       </div>
     );
   }

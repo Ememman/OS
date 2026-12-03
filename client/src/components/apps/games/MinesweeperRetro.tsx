@@ -3,6 +3,7 @@ import { soundFx } from "../../../lib/soundFx";
 import { useOS } from "../../../store/useOS";
 import { API_URL } from "../../../lib/config";
 import { getEffectiveChatName, saveChatName } from "../../../lib/chatSession";
+import GameConfirmModal from "./GameConfirmModal";
 import {
   GIconTrophy,
   GIconSliders,
@@ -109,13 +110,24 @@ function useMinesAudio(enabled: boolean) {
   };
 }
 
-export default function MinesweeperRetro({ onOpenLeaderboard }: { onOpenLeaderboard?: () => void }) {
+export default function MinesweeperRetro({
+  onOpenLeaderboard,
+  onPlayingChange,
+  externalPaused = false,
+}: {
+  onOpenLeaderboard?: () => void;
+  onPlayingChange?: (playing: boolean) => void;
+  externalPaused?: boolean;
+}) {
   const { notify } = useOS();
   const [diff, setDiff] = useState<Difficulty>("beginner");
   const config = DIFFICULTIES[diff];
 
   const [grid, setGrid] = useState<Cell[][]>([]);
   const [status, setStatus] = useState<"idle" | "playing" | "won" | "lost">("idle");
+  const [pendingAction, setPendingAction] = useState<
+    { type: "restart" } | { type: "difficulty"; nextDiff: Difficulty } | null
+  >(null);
   const [flagsLeft, setFlagsLeft] = useState(config.mines);
   const [elapsed, setElapsed] = useState(0);
   const [flagMode, setFlagMode] = useState(false);
@@ -156,6 +168,11 @@ export default function MinesweeperRetro({ onOpenLeaderboard }: { onOpenLeaderbo
     localStorage.setItem("os_mines_sound", soundOn ? "on" : "off");
   }, [soundOn]);
 
+  useEffect(() => {
+    onPlayingChange?.(status === "playing");
+    return () => onPlayingChange?.(false);
+  }, [status, onPlayingChange]);
+
   const initBoard = useCallback((difficultyKey: Difficulty) => {
     const cfg = DIFFICULTIES[difficultyKey];
     const initialGrid: Cell[][] = [];
@@ -190,9 +207,9 @@ export default function MinesweeperRetro({ onOpenLeaderboard }: { onOpenLeaderbo
     };
   }, [diff, initBoard]);
 
-  // Timer runner
+  // Timer runner (pauses while confirmation warning modal is open)
   useEffect(() => {
-    if (status === "playing") {
+    if (status === "playing" && !pendingAction && !externalPaused) {
       timerRef.current = setInterval(() => {
         setElapsed((e) => Math.min(999, e + 1));
       }, 1000);
@@ -202,7 +219,35 @@ export default function MinesweeperRetro({ onOpenLeaderboard }: { onOpenLeaderbo
     return () => {
       if (timerRef.current) clearInterval(timerRef.current);
     };
-  }, [status]);
+  }, [status, pendingAction, externalPaused]);
+
+  const requestRestart = () => {
+    if (status === "playing") {
+      setPendingAction({ type: "restart" });
+      return;
+    }
+    initBoard(diff);
+  };
+
+  const requestDifficultyChange = (nextDiff: Difficulty) => {
+    if (nextDiff === diff) return;
+    if (status === "playing") {
+      setPendingAction({ type: "difficulty", nextDiff });
+      return;
+    }
+    setDiff(nextDiff);
+  };
+
+  const handleConfirmPendingAction = () => {
+    if (!pendingAction) return;
+    const action = pendingAction;
+    setPendingAction(null);
+    if (action.type === "difficulty") {
+      setDiff(action.nextDiff);
+    } else {
+      initBoard(diff);
+    }
+  };
 
   // Place mines ensuring first clicked cell is always safe
   const placeMines = (firstR: number, firstC: number, board: Cell[][]) => {
@@ -529,7 +574,7 @@ export default function MinesweeperRetro({ onOpenLeaderboard }: { onOpenLeaderbo
           {(["beginner", "intermediate", "expert"] as Difficulty[]).map((d) => (
             <button
               key={d}
-              onClick={() => setDiff(d)}
+              onClick={() => requestDifficultyChange(d)}
               className={`px-2 py-0.5 rounded-lg text-[10.5px] font-semibold capitalize transition cursor-pointer ${
                 diff === d
                   ? "bg-accent text-accent-contrast shadow-sm"
@@ -599,11 +644,11 @@ export default function MinesweeperRetro({ onOpenLeaderboard }: { onOpenLeaderbo
 
           {/* Reset / Smiley Status Button */}
           <button
-            onClick={() => initBoard(diff)}
+            onClick={requestRestart}
             onMouseDown={() => setFaceState("surprised")}
             onMouseUp={() => setFaceState(status === "won" ? "won" : status === "lost" ? "lost" : "normal")}
             className="w-10 h-10 rounded-xl bg-gradient-to-b from-amber-300 via-amber-400 to-amber-500 hover:brightness-110 active:scale-95 flex items-center justify-center shadow-lg border-2 border-amber-600 transition text-slate-950 cursor-pointer"
-            title="Click to Restart"
+            title="End / Restart Game"
           >
             {faceState === "won" ? (
               <GIconTrophy size={20} className="text-slate-950" />
@@ -672,6 +717,21 @@ export default function MinesweeperRetro({ onOpenLeaderboard }: { onOpenLeaderbo
       <p className="text-[10px] text-white/40 mt-2 font-mono text-center">
         Left-click to reveal · Right-click or hold to flag · Click revealed numbers to chord
       </p>
+
+      {/* End / Restart Confirmation Warning */}
+      <GameConfirmModal
+        open={pendingAction !== null}
+        title={pendingAction?.type === "difficulty" ? "Change Difficulty?" : "End Current Game?"}
+        message={
+          pendingAction?.type === "difficulty"
+            ? `Switching to ${pendingAction.nextDiff} will end your current Minesweeper game (${elapsed}s elapsed).`
+            : `Your Minesweeper match (${elapsed}s elapsed) is still in progress. Ending now will reset the minefield.`
+        }
+        confirmLabel={pendingAction?.type === "difficulty" ? "Switch & Reset" : "End Game"}
+        cancelLabel="Keep Playing"
+        onConfirm={handleConfirmPendingAction}
+        onCancel={() => setPendingAction(null)}
+      />
 
       {/* Game Over / Victory Modal */}
       {showSubmitModal && (
