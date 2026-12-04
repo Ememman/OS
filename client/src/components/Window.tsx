@@ -481,6 +481,7 @@ export default function Window({ win, children }) {
   return (
     <div
       ref={windowRef}
+      data-window-id={win.id}
       className={`absolute glass shadow-2xl flex flex-col overflow-hidden transition-shadow ${
         isMobile
           ? "rounded-none border-0 fixed inset-0 w-full h-[100dvh]"

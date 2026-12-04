@@ -190,9 +190,11 @@ interface OSState {
   setWallpaper: (id: string) => void;
   toggleMotion: () => void;
   openApp: (app: string) => void;
+  relaunchAppFresh: (app: string) => void;
   toggleApp: (app: string) => void;
   closeWindow: (id: string) => void;
   lastClosedWindow: WindowState | null;
+  closedWindowsHistory: WindowState[];
   reopenLastClosedWindow: () => boolean;
   focusWindow: (id: string) => void;
   restoreWindow: (id: string) => void;
@@ -280,6 +282,47 @@ export const APPS: Record<string, AppMetadata> = {
   "pdf-viewer": { title: "MendozaJamesEmmanuelCV.pdf", w: 840, h: 760 },
 };
 
+const APP_URL_ALIASES: Record<string, string> = {
+  safari: "browser",
+  chrome: "browser",
+  finder: "files",
+  file: "files",
+  chat: "chats",
+  game: "games",
+  note: "notes",
+  calc: "calculator",
+  taskmanager: "activity",
+  "task-manager": "activity",
+  cv: "pdf-viewer",
+  pdf: "pdf-viewer",
+  projects: "library",
+  code: "codeplay",
+};
+
+export function resolveAppFromQuery(): { app: string | null; mode: OSMode | null } {
+  if (typeof window === "undefined") return { app: null, mode: null };
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const rawApp = (params.get("app") || "").trim().toLowerCase();
+    const mappedApp = APP_URL_ALIASES[rawApp] || rawApp;
+    const app = mappedApp && APPS[mappedApp] ? mappedApp : null;
+
+    const rawMode = (params.get("mode") || "").trim().toLowerCase();
+    const mode: OSMode | null =
+      rawMode === "win" || rawMode === "windows"
+        ? "win"
+        : rawMode === "mac" || rawMode === "macos"
+          ? "mac"
+          : null;
+
+    return { app, mode };
+  } catch {
+    return { app: null, mode: null };
+  }
+}
+
+const INITIAL_DEEP_LINK = resolveAppFromQuery();
+
 const DEFAULT_ACCENT = "59 130 246"; // System Electric Blue calibrated for active, click, and hover
 
 const ACCENTS: AccentColor[] = [
@@ -363,8 +406,37 @@ const loadInitialAppUpdates = (): Record<string, number> => {
   }
 };
 
+const createInitialDeepLinkWindows = (): WindowState[] => {
+  const app = INITIAL_DEEP_LINK.app;
+  if (!app || !APPS[app]) return [];
+  const meta = APPS[app];
+  const mode = INITIAL_DEEP_LINK.mode || (typeof window !== "undefined" && localStorage.getItem("os_mode") === "win" ? "win" : "mac");
+  const title = app === "activity" ? (mode === "win" ? "Task Manager" : "Activity Monitor") : meta.title;
+  const vw = typeof window !== "undefined" ? window.innerWidth : 1280;
+  const vh = typeof window !== "undefined" ? window.innerHeight : 800;
+  const w = Math.min(meta.w, Math.max(320, vw - 48));
+  const h = Math.min(meta.h, Math.max(300, vh - 110));
+  const x = Math.max(20, Math.round((vw - w) / 2));
+  const y = Math.max(44, Math.round((vh - h) / 2) - 12);
+  z += 1;
+  return [
+    {
+      id: `${app}-deeplink-${Date.now()}`,
+      app,
+      title,
+      x,
+      y,
+      w,
+      h,
+      minimized: false,
+      maximized: false,
+      z,
+    },
+  ];
+};
+
 export const useOS = create<OSState>((set, get) => ({
-  windows: [],
+  windows: createInitialDeepLinkWindows(),
   themeMode: savedThemeMode,
   harmonizedPalette: initialPalette,
   accent: savedAccent,
@@ -450,10 +522,10 @@ export const useOS = create<OSState>((set, get) => ({
   accents: ACCENTS,
   wallpapers: WALLPAPERS,
 
-  // boot / OS style flow
-  booted: false,
-  osChosen: false,
-  osMode: localStorage.getItem("os_mode") === "win" ? "win" : "mac",
+  // boot / OS style flow (skip boot & picker directly into desktop when opened via ?app=<id> deep link)
+  booted: Boolean(INITIAL_DEEP_LINK.app),
+  osChosen: Boolean(INITIAL_DEEP_LINK.app),
+  osMode: INITIAL_DEEP_LINK.mode || (localStorage.getItem("os_mode") === "win" ? "win" : "mac"),
   finishBoot: () => set({ booted: true }),
   chooseOs: (mode) => {
     localStorage.setItem("os_mode", mode);
@@ -943,24 +1015,59 @@ export const useOS = create<OSState>((set, get) => ({
     set({ windows: [...get().windows, win] });
   },
 
+  relaunchAppFresh: (app) => {
+    const meta = APPS[app];
+    if (!meta) return;
+    if (get().systemSounds) soundFx.playOpen();
+    if (app === "chats") get().clearUnreadChat();
+    get().clearAppUpdate(app);
+    // Remove any existing instance of this app so React mounts a clean fresh instance
+    const remaining = get().windows.filter((w) => w.app !== app);
+    const count = remaining.length;
+    const id = `${app}-sandbox-${Date.now()}`;
+    z += 1;
+    const title = app === "activity" ? (get().osMode === "win" ? "Task Manager" : "Activity Monitor") : meta.title;
+    const win: WindowState = {
+      id,
+      app,
+      title,
+      x: 80 + count * 26,
+      y: 60 + count * 22,
+      w: meta.w,
+      h: meta.h,
+      minimized: false,
+      maximized: false,
+      z,
+    };
+    set({ windows: [...remaining, win] });
+  },
+
   lastClosedWindow: null,
+  closedWindowsHistory: [],
   closeWindow: (id) => {
     if (get().systemSounds) soundFx.playClose();
     const win = get().windows.find((w) => w.id === id);
+    const nextHistory = win
+      ? [win, ...get().closedWindowsHistory].slice(0, 15)
+      : get().closedWindowsHistory;
     set({
       windows: get().windows.filter((w) => w.id !== id),
-      lastClosedWindow: win || get().lastClosedWindow,
+      closedWindowsHistory: nextHistory,
+      lastClosedWindow: nextHistory[0] || null,
     });
   },
   reopenLastClosedWindow: () => {
-    const last = get().lastClosedWindow;
+    const history = get().closedWindowsHistory;
+    const last = history[0] || get().lastClosedWindow;
     if (!last) return false;
     if (get().systemSounds) soundFx.playOpen();
     z += 1;
     const restored = { ...last, id: `${last.app}-${Date.now()}`, minimized: false, z };
+    const nextHistory = history.slice(1);
     set({
-      windows: [...get().windows, restored],
-      lastClosedWindow: null,
+      windows: [...get().windows.filter((w) => w.app !== last.app), restored],
+      closedWindowsHistory: nextHistory,
+      lastClosedWindow: nextHistory[0] || null,
     });
     return true;
   },
