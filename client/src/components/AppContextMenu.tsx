@@ -31,6 +31,7 @@ export default function AppContextMenu() {
     appContextMenu,
     closeAppContextMenu,
     openApp,
+    relaunchAppFresh,
     closeWindow,
     restoreWindow,
     requestMinimize,
@@ -41,6 +42,8 @@ export default function AppContextMenu() {
     pinAppToDock,
     unpinAppFromDock,
     isAppPinnedToDock,
+    showDesktopApps,
+    setShowDesktopApps,
     openAppProperties,
     notify,
     systemSounds,
@@ -171,10 +174,10 @@ export default function AppContextMenu() {
 
   const handleRunAsAdmin = () => {
     if (systemSounds) soundFx.playOpen();
-    openApp(app);
+    relaunchAppFresh(app);
     notify(
-      isWin ? "Run as Administrator" : "Launch in Isolated Sandbox",
-      `${appLabel} launched with administrative privileges and clean buffer.`,
+      isWin ? "Run as Administrator" : "Launched in Clean Sandbox",
+      `${appLabel} started in a fresh isolated window session.`,
       "success",
       3000
     );
@@ -183,18 +186,34 @@ export default function AppContextMenu() {
 
   const handlePinToggle = () => {
     if (systemSounds) soundFx.playPop();
+    const targetName = isWin ? "taskbar" : "Dock";
     if (isPinned) {
       unpinAppFromDock(app);
+      notify(
+        isWin ? "Unpinned from Taskbar" : "Removed from Dock",
+        `${appLabel} removed from ${targetName}.`,
+        "info",
+        2200
+      );
     } else {
       pinAppToDock(app);
+      notify(
+        isWin ? "Pinned to Taskbar" : "Added to Dock",
+        `${appLabel} pinned to ${targetName}.`,
+        "success",
+        2200
+      );
     }
     closeAppContextMenu();
   };
 
   const handleCreateDesktopShortcut = () => {
     if (systemSounds) soundFx.playPop();
+    if (!showDesktopApps) {
+      setShowDesktopApps(true);
+    }
     useDesktopStore.getState().addOrPositionApp(app);
-    notify("Desktop Shortcut", `Created shortcut for ${appLabel} on Desktop.`, "success", 2000);
+    notify("Desktop Shortcut", `Created shortcut for ${appLabel} on Desktop.`, "success", 2200);
     closeAppContextMenu();
   };
 
@@ -224,13 +243,31 @@ export default function AppContextMenu() {
     closeAppContextMenu();
   };
 
-  const handleCopyLink = () => {
+  const handleCopyLink = async () => {
     if (systemSounds) soundFx.playClick();
+    const url = `${window.location.origin}${window.location.pathname}?app=${encodeURIComponent(app)}&mode=${encodeURIComponent(osMode)}`;
+    let copied = false;
     try {
-      const url = `${window.location.origin}${window.location.pathname}?app=${encodeURIComponent(app)}`;
-      navigator.clipboard.writeText(url);
-      notify("Link Copied", `Direct web shortcut URL copied to clipboard.`, "success", 2500);
-    } catch {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(url);
+        copied = true;
+      }
+    } catch {}
+    if (!copied) {
+      try {
+        const ta = document.createElement("textarea");
+        ta.value = url;
+        ta.style.position = "fixed";
+        ta.style.opacity = "0";
+        document.body.appendChild(ta);
+        ta.select();
+        copied = document.execCommand("copy");
+        document.body.removeChild(ta);
+      } catch {}
+    }
+    if (copied) {
+      notify("Web Link Copied", `Open in any tab to launch ${appLabel} directly.`, "success", 2800);
+    } else {
       notify("Copy Failed", "Unable to access clipboard.", "warning", 2000);
     }
     closeAppContextMenu();
@@ -395,7 +432,35 @@ export default function AppContextMenu() {
             className="w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-white/80 hover:text-white hover:bg-white/10 transition-colors text-left text-xs cursor-pointer"
           >
             <GIconChats size={14} className="text-violet-400" />
-            <span className="flex-1">Open Live Guestbook</span>
+            <span className="flex-1">Open Live Chat</span>
+          </button>
+        );
+
+      case "guestbook":
+        return (
+          <button
+            onClick={() => {
+              openApp("guestbook");
+              closeAppContextMenu();
+            }}
+            className="w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-white/80 hover:text-white hover:bg-white/10 transition-colors text-left text-xs cursor-pointer"
+          >
+            <GIconChats size={14} className="text-purple-400" />
+            <span className="flex-1">Open Guestbook Ledger</span>
+          </button>
+        );
+
+      case "files":
+        return (
+          <button
+            onClick={() => {
+              openApp("files");
+              closeAppContextMenu();
+            }}
+            className="w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-white/80 hover:text-white hover:bg-white/10 transition-colors text-left text-xs cursor-pointer"
+          >
+            <GIconFolder size={14} className="text-amber-400" />
+            <span className="flex-1">Open Cloud Files</span>
           </button>
         );
 

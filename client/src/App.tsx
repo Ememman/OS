@@ -1,6 +1,6 @@
 import { useEffect, useState, lazy, Suspense } from "react";
 import { WindowAppSkeleton } from "./components/common/Skeletons";
-import { useOS } from "./store/useOS";
+import { useOS, resolveAppFromQuery, APPS } from "./store/useOS";
 import { applyHarmonizedPaletteToDoc } from "./lib/colorHarmonizer";
 import { useIsMobile, useIsTablet } from "./lib/useMediaQuery";
 import Wallpaper from "./components/Wallpaper";
@@ -160,6 +160,28 @@ export default function App() {
   }, []);
 
   useEffect(() => {
+    const { app, mode } = resolveAppFromQuery();
+    if (mode) {
+      useOS.getState().setOsMode(mode);
+    }
+    if (app && APPS[app]) {
+      const label = APP_REGISTRY[app]?.label || APPS[app].title || app;
+      useOS.getState().openApp(app);
+      useOS.getState().notify("Opened from Web Link", `Launched ${label} directly.`, "info", 2600);
+    }
+
+    const onPopState = () => {
+      const next = resolveAppFromQuery();
+      if (next.mode) useOS.getState().setOsMode(next.mode);
+      if (next.app && APPS[next.app]) {
+        useOS.getState().openApp(next.app);
+      }
+    };
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
+  }, []);
+
+  useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
       const isInput = target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable);
@@ -178,29 +200,54 @@ export default function App() {
       if (isInput) return;
 
       const cmd = e.metaKey || e.ctrlKey;
-      if (cmd && e.key.toLowerCase() === "d" && !e.shiftKey && !e.altKey) {
+      const key = e.key.toLowerCase();
+      const os = useOS.getState();
+      const getFocused = () => {
+        const activeWins = os.windows.filter((w) => !w.minimized);
+        return activeWins.length > 0 ? activeWins.reduce((a, b) => (a.z > b.z ? a : b)) : null;
+      };
+
+      if (cmd && key === "d" && !e.shiftKey && !e.altKey) {
         e.preventDefault();
-        useOS.getState().toggleShowDesktop();
-      } else if (cmd && e.key.toLowerCase() === "m" && !e.shiftKey && !e.altKey) {
+        os.toggleShowDesktop();
+      } else if (cmd && e.altKey && key === "m") {
         e.preventDefault();
-        const activeWins = useOS.getState().windows.filter((w) => !w.minimized);
-        if (activeWins.length > 0) {
-          const focused = activeWins.reduce((a, b) => (a.z > b.z ? a : b));
-          useOS.getState().minimizeWindow(focused.id);
+        os.minimizeAllWindows();
+      } else if (cmd && key === "m" && !e.shiftKey && !e.altKey) {
+        e.preventDefault();
+        const focused = getFocused();
+        if (focused) os.requestMinimize(focused.id);
+      } else if (cmd && e.altKey && (e.key === "ArrowLeft" || e.key === "ArrowRight" || key === "c")) {
+        e.preventDefault();
+        const focused = getFocused();
+        if (focused) {
+          const layout = e.key === "ArrowLeft" ? "left" : e.key === "ArrowRight" ? "right" : "center";
+          os.snapWindow(focused.id, layout);
         }
-      } else if (cmd && e.key.toLowerCase() === "w" && !e.shiftKey && !e.altKey) {
+      } else if (cmd && e.shiftKey && key === "t") {
         e.preventDefault();
-        const activeWins = useOS.getState().windows.filter((w) => !w.minimized);
-        if (activeWins.length > 0) {
-          const focused = activeWins.reduce((a, b) => (a.z > b.z ? a : b));
-          useOS.getState().closeWindow(focused.id);
+        const restored = os.reopenLastClosedWindow();
+        if (restored) {
+          os.notify("Window Restored", "Reopened recently closed window.", "success", 2200);
         }
-      } else if (cmd && e.shiftKey && e.key.toLowerCase() === "w") {
+      } else if (cmd && e.shiftKey && key === "c") {
         e.preventDefault();
-        useOS.getState().closeAllWindows();
+        const url = `${window.location.origin}${window.location.pathname}`;
+        navigator.clipboard?.writeText(url).catch(() => {});
+        os.notify("Portfolio Link Copied", "Direct shareable portfolio URL copied to clipboard.", "success", 2200);
+      } else if (cmd && key === "w" && !e.shiftKey && !e.altKey) {
+        e.preventDefault();
+        const focused = getFocused();
+        if (focused) os.closeWindow(focused.id);
+      } else if (cmd && (e.shiftKey || e.altKey) && key === "w") {
+        e.preventDefault();
+        os.closeAllWindows();
       } else if (cmd && e.key === ",") {
         e.preventDefault();
-        useOS.getState().openApp("settings");
+        os.openApp("settings");
+      } else if (cmd && e.key === "/") {
+        e.preventDefault();
+        window.dispatchEvent(new CustomEvent("os:open-shortcuts"));
       }
     };
     window.addEventListener("keydown", handleKeyDown);
