@@ -17,6 +17,7 @@ import { getSocket } from "../../lib/socket";
 import { useOS } from "../../store/useOS";
 import { soundFx } from "../../lib/soundFx";
 import osImg from "../../assets/os.png";
+import reneverseImg from "../../assets/reneverse.png";
 import studentManagementImg from "../../assets/student_management_system.png";
 import studentPortalImg from "../../assets/student_portal.png";
 import flashCardsImg from "../../assets/flash-cards.png";
@@ -36,6 +37,8 @@ export interface FeedbackItem {
 const PROJECT_PREVIEWS: Record<string, string> = {
   "os-portfolio": osImg,
   os: osImg,
+  reneverse: reneverseImg,
+  renverse: reneverseImg,
   "student-management-system": studentManagementImg,
   "student-management": studentManagementImg,
   sys: studentManagementImg,
@@ -53,6 +56,7 @@ function getProjectCover(p: ProjectItem): string | null {
   }
   const normTitle = p.title?.toLowerCase().trim() || "";
   if (normTitle.includes("portfolio os") || normTitle === "os") return osImg;
+  if (normTitle.includes("reneverse") || normTitle.includes("renverse")) return reneverseImg;
   if (normTitle.includes("student portal")) return studentPortalImg;
   if (normTitle.includes("student management") || normTitle === "sys") return studentManagementImg;
   if (normTitle.includes("flash-card") || normTitle.includes("flash card")) return flashCardsImg;

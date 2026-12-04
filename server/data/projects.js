@@ -18,6 +18,27 @@ export const projects = [
     links: { repo: "https://github.com/Ememman/OS", live: "https://emman-os-portfolio.com/" }
   },
   {
+    id: "reneverse",
+    title: "Reneverse — Manhwa, Manga & Manhua Reader",
+    stack: ["React", "TypeScript", "Tailwind CSS", "REST API", "Vercel"],
+    category: "Full-Stack · Web",
+    categories: ["Full-Stack", "Web"],
+    year: "2026",
+    cover: "",
+    summary:
+      "A sleek dark-mode reading platform for manhwa, manga, manhua, and comics all in one place. Bookmark favorite series, track chapter reading progress, discover titles via Latest Updates or Surprise Me, and jump back in right where you left off.",
+    highlights: [
+      "Unified reader catalog covering Manga, Manhwa, Manhua, and Comics with status badges",
+      "Personal Library with bookmarking, chapter tracking, and seamless resume reading",
+      "Instant keyboard-shortcut title search (/), Latest Updates feed, and Surprise Me discovery",
+      "User authentication (Sign in / Join) with responsive dark violet-fuchsia UI live on Vercel"
+    ],
+    links: {
+      repo: "https://github.com/Ememman",
+      live: "https://reneverse-fe-eight.vercel.app/"
+    }
+  },
+  {
     id: "student-management-system",
     title: "Student Management System — Academic Operations Portal",
     stack: ["React", "TypeScript", "Tailwind CSS", "Node.js", "Authentication"],

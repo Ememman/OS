@@ -371,6 +371,17 @@ export const SEARCH_INDEX: SearchResultItem[] = [
     badge: "Flagship Project",
   },
   {
+    id: "proj-reneverse",
+    category: "projects",
+    title: "Reneverse — Manhwa, Manga & Manhua Reader",
+    url: "https://reneverse-fe-eight.vercel.app/",
+    displayUrl: "https://reneverse-fe-eight.vercel.app",
+    snippet:
+      "All-in-one reading platform for manhwa, manga, manhua, and comics featuring library bookmarks, chapter progress tracking, instant title search, Latest Updates, and Surprise Me discovery.",
+    keywords: ["reneverse", "renverse", "manhwa", "manga", "manhua", "comics", "reader", "library", "vercel", "projects"],
+    badge: "Live on Vercel",
+  },
+  {
     id: "proj-student-management",
     category: "projects",
     title: "Student Management System — Academic Operations Portal",
