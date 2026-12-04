@@ -51,6 +51,8 @@ function MenuDropdown({
   return (
     <div className="relative" onMouseEnter={onMouseEnter}>
       <button
+        type="button"
+        onMouseDown={(e) => e.preventDefault()}
         onClick={onToggle}
         className={`px-2.5 sm:px-3 py-0.5 rounded-md transition-all cursor-pointer text-[13px] sm:text-[14px] flex items-center gap-1 select-none ${
           isOpen
@@ -96,6 +98,8 @@ function MenuItem({
 }: MenuItemProps) {
   return (
     <button
+      type="button"
+      onMouseDown={(e) => e.preventDefault()}
       onClick={() => {
         if (disabled) return;
         soundFx.playClick();
@@ -175,7 +179,7 @@ export default function MenuBar() {
     windows,
     openApp,
     closeWindow,
-    minimizeWindow,
+    requestMinimize,
     restoreWindow,
     toggleMaximize,
     snapWindow,
@@ -184,6 +188,7 @@ export default function MenuBar() {
     cascadeWindows,
     lastClosedWindow,
     reopenLastClosedWindow,
+    osMode,
     dockPosition,
     setDockPosition,
     toggleShowDesktop,
@@ -238,7 +243,7 @@ export default function MenuBar() {
   const [isBarHovered, setIsBarHovered] = useState(false);
   const isBarVisible = showHeaderButtons || isBarHovered || openMenu !== null;
 
-  // Preserve active editable focus and text selection before menu bar clicks
+  // Preserve active editable focus, selection, and programmatic undo/redo history for Edit menu
   const lastActiveTargetRef = useRef<{
     el: HTMLElement | null;
     start: number;
@@ -246,19 +251,131 @@ export default function MenuBar() {
     text: string;
   }>({ el: null, start: 0, end: 0, text: "" });
 
+  const editHistoryRef = useRef(
+    new WeakMap<
+      HTMLElement,
+      {
+        undo: Array<{ value: string; start: number; end: number }>;
+        redo: Array<{ value: string; start: number; end: number }>;
+      }
+    >()
+  );
+
+  const isTextInputEl = (el: HTMLElement | null): el is HTMLInputElement | HTMLTextAreaElement => {
+    if (!el || !el.isConnected) return false;
+    if (el.tagName === "TEXTAREA") return true;
+    if (el.tagName === "INPUT") {
+      const t = (el as HTMLInputElement).type?.toLowerCase() || "text";
+      return !["checkbox", "radio", "button", "submit", "reset", "file", "range", "color"].includes(t);
+    }
+    return false;
+  };
+
+  const getActiveEditable = (): HTMLElement | null => {
+    const active = document.activeElement as HTMLElement | null;
+    if (active && (isTextInputEl(active) || active.isContentEditable)) {
+      return active;
+    }
+    const saved = lastActiveTargetRef.current.el;
+    if (saved && saved.isConnected && (isTextInputEl(saved) || saved.isContentEditable)) {
+      return saved;
+    }
+    return null;
+  };
+
+  const setReactInputValue = (
+    input: HTMLInputElement | HTMLTextAreaElement,
+    nextValue: string,
+    selStart: number,
+    selEnd: number
+  ) => {
+    const proto = input.tagName === "TEXTAREA" ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
+    const setter = Object.getOwnPropertyDescriptor(proto, "value")?.set;
+    if (setter) {
+      setter.call(input, nextValue);
+    } else {
+      input.value = nextValue;
+    }
+    input.focus();
+    try {
+      input.setSelectionRange(selStart, selEnd);
+    } catch {}
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    lastActiveTargetRef.current = {
+      el: input,
+      start: selStart,
+      end: selEnd,
+      text: nextValue.slice(selStart, selEnd),
+    };
+  };
+
+  const pushEditSnapshot = (input: HTMLInputElement | HTMLTextAreaElement) => {
+    let entry = editHistoryRef.current.get(input);
+    if (!entry) {
+      entry = { undo: [], redo: [] };
+      editHistoryRef.current.set(input, entry);
+    }
+    entry.undo.push({
+      value: input.value,
+      start: input.selectionStart ?? input.value.length,
+      end: input.selectionEnd ?? input.value.length,
+    });
+    if (entry.undo.length > 30) entry.undo.shift();
+    entry.redo = [];
+  };
+
+  const copyToClipboardSafe = async (text: string): Promise<boolean> => {
+    if (!text) return false;
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(text);
+        return true;
+      }
+    } catch {}
+    try {
+      const prevActive = document.activeElement as HTMLElement | null;
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      ta.style.position = "fixed";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      const ok = document.execCommand("copy");
+      document.body.removeChild(ta);
+      prevActive?.focus?.();
+      return ok;
+    } catch {
+      return false;
+    }
+  };
+
+  useEffect(() => {
+    const onOpenShortcuts = () => setModal("shortcuts");
+    window.addEventListener("os:open-shortcuts", onOpenShortcuts);
+    return () => window.removeEventListener("os:open-shortcuts", onOpenShortcuts);
+  }, []);
+
   useEffect(() => {
     const recordActive = () => {
       const activeEl = document.activeElement as HTMLElement | null;
-      if (activeEl && (activeEl.tagName === "INPUT" || activeEl.tagName === "TEXTAREA" || activeEl.isContentEditable)) {
-        const input = activeEl as HTMLInputElement | HTMLTextAreaElement;
-        const s = input.selectionStart ?? 0;
-        const e = input.selectionEnd ?? 0;
-        lastActiveTargetRef.current = {
-          el: activeEl,
-          start: s,
-          end: e,
-          text: (input.value ? input.value.slice(s, e) : "") || (window.getSelection()?.toString() || ""),
-        };
+      if (activeEl && (isTextInputEl(activeEl) || activeEl.isContentEditable)) {
+        if (isTextInputEl(activeEl)) {
+          const s = activeEl.selectionStart ?? 0;
+          const e = activeEl.selectionEnd ?? 0;
+          lastActiveTargetRef.current = {
+            el: activeEl,
+            start: s,
+            end: e,
+            text: activeEl.value.slice(s, e),
+          };
+        } else {
+          lastActiveTargetRef.current = {
+            el: activeEl,
+            start: 0,
+            end: 0,
+            text: window.getSelection()?.toString() || "",
+          };
+        }
       } else {
         const sel = window.getSelection()?.toString() || "";
         if (sel) {
@@ -274,9 +391,11 @@ export default function MenuBar() {
 
     document.addEventListener("selectionchange", recordActive, { passive: true });
     document.addEventListener("focusin", recordActive, { passive: true });
+    document.addEventListener("keyup", recordActive, { passive: true });
     return () => {
       document.removeEventListener("selectionchange", recordActive);
       document.removeEventListener("focusin", recordActive);
+      document.removeEventListener("keyup", recordActive);
     };
   }, []);
 
@@ -628,18 +747,34 @@ export default function MenuBar() {
           >
             <MenuItem
               onClick={() => {
-                const target = lastActiveTargetRef.current.el;
-                if (target) {
+                const target = getActiveEditable();
+                if (isTextInputEl(target)) {
+                  const history = editHistoryRef.current.get(target);
+                  if (history && history.undo.length > 0) {
+                    const prev = history.undo.pop()!;
+                    history.redo.push({
+                      value: target.value,
+                      start: target.selectionStart ?? target.value.length,
+                      end: target.selectionEnd ?? target.value.length,
+                    });
+                    setReactInputValue(target, prev.value, prev.start, prev.end);
+                    notify("Undo", "Reverted last text edit.", "info", 1800);
+                  } else {
+                    target.focus();
+                    const ok = document.execCommand("undo");
+                    notify("Undo", ok ? "Reverted recent edit in active editor." : "Nothing further to undo in active editor.", "info", 1800);
+                  }
+                } else if (target && target.isContentEditable) {
                   target.focus();
                   document.execCommand("undo");
-                  notify("Undo", "Reverted recent edit in active document.", "info", 1800);
+                  notify("Undo", "Reverted recent edit.", "info", 1800);
                 } else if (lastClosedWindow) {
                   const restored = reopenLastClosedWindow();
                   if (restored) {
                     notify("Window Restored", "Reopened recently closed window.", "success", 2400);
                   }
                 } else {
-                  notify("Undo", "No recent action to undo.", "info", 1800);
+                  notify("Undo", "No recent edit or closed window to undo.", "info", 1800);
                 }
                 setOpenMenu(null);
               }}
@@ -648,11 +783,27 @@ export default function MenuBar() {
             </MenuItem>
             <MenuItem
               onClick={() => {
-                const target = lastActiveTargetRef.current.el;
-                if (target) {
+                const target = getActiveEditable();
+                if (isTextInputEl(target)) {
+                  const history = editHistoryRef.current.get(target);
+                  if (history && history.redo.length > 0) {
+                    const next = history.redo.pop()!;
+                    history.undo.push({
+                      value: target.value,
+                      start: target.selectionStart ?? target.value.length,
+                      end: target.selectionEnd ?? target.value.length,
+                    });
+                    setReactInputValue(target, next.value, next.start, next.end);
+                    notify("Redo", "Restored undone edit.", "info", 1800);
+                  } else {
+                    target.focus();
+                    const ok = document.execCommand("redo");
+                    notify("Redo", ok ? "Restored recent edit in active editor." : "Nothing to redo in active editor.", "info", 1800);
+                  }
+                } else if (target && target.isContentEditable) {
                   target.focus();
                   document.execCommand("redo");
-                  notify("Redo", "Restored recent edit in active document.", "info", 1800);
+                  notify("Redo", "Restored recent edit.", "info", 1800);
                 } else {
                   notify("Redo", "No recent action to redo.", "info", 1800);
                 }
@@ -661,42 +812,48 @@ export default function MenuBar() {
               shortcut="⇧⌘Z">
               Redo
             </MenuItem>
-            {lastClosedWindow && (
-              <MenuItem
-                onClick={() => {
-                  reopenLastClosedWindow();
+            <MenuItem
+              disabled={!lastClosedWindow}
+              onClick={() => {
+                const restored = reopenLastClosedWindow();
+                if (restored) {
                   notify("Window Restored", "Reopened recently closed window.", "success", 2400);
-                  setOpenMenu(null);
-                }}
-                shortcut="⇧⌘T">
-                Reopen Closed Window
-              </MenuItem>
-            )}
+                }
+                setOpenMenu(null);
+              }}
+              shortcut="⇧⌘T">
+              Reopen Closed Window
+            </MenuItem>
             <MenuSeparator />
             <MenuItem
-              onClick={() => {
-                const target = lastActiveTargetRef.current.el;
-                const textToCut = lastActiveTargetRef.current.text || window.getSelection()?.toString();
-                if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA")) {
-                  const input = target as HTMLInputElement | HTMLTextAreaElement;
-                  const start = input.selectionStart ?? 0;
-                  const end = input.selectionEnd ?? 0;
-                  const val = input.value;
-                  const selectedText = val.slice(start, end);
+              onClick={async () => {
+                const target = getActiveEditable();
+                if (isTextInputEl(target)) {
+                  const start = target.selectionStart ?? lastActiveTargetRef.current.start ?? 0;
+                  const end = target.selectionEnd ?? lastActiveTargetRef.current.end ?? start;
+                  const selectedText = target.value.slice(start, end);
                   if (selectedText) {
-                    navigator.clipboard?.writeText(selectedText);
-                    input.setRangeText("", start, end, "end");
-                    input.focus();
-                    notify("Cut", `"${selectedText.slice(0, 30)}" cut to clipboard.`, "info", 2000);
+                    pushEditSnapshot(target);
+                    await copyToClipboardSafe(selectedText);
+                    const nextVal = target.value.slice(0, start) + target.value.slice(end);
+                    setReactInputValue(target, nextVal, start, start);
+                    notify("Cut", `"${selectedText.slice(0, 30)}${selectedText.length > 30 ? "…" : ""}" cut to clipboard.`, "info", 2000);
                   } else {
-                    notify("Cut", "Select text inside an input to cut.", "warning", 2000);
+                    notify("Cut", "Select text inside an input or editor to cut.", "warning", 2000);
                   }
-                } else if (textToCut) {
-                  navigator.clipboard?.writeText(textToCut);
-                  document.execCommand("delete");
-                  notify("Cut", "Selection cut to clipboard.", "info", 2000);
+                } else if (target && target.isContentEditable) {
+                  const sel = window.getSelection();
+                  const selectedText = sel?.toString() || "";
+                  if (selectedText) {
+                    await copyToClipboardSafe(selectedText);
+                    sel?.deleteFromDocument();
+                    target.focus();
+                    notify("Cut", "Selection cut to clipboard.", "info", 2000);
+                  } else {
+                    notify("Cut", "Select text inside the document to cut.", "warning", 2000);
+                  }
                 } else {
-                  notify("Cut", "Select text inside an editor or document to cut.", "warning", 2200);
+                  notify("Cut", "Focus an editable input or document and select text to cut.", "warning", 2200);
                 }
                 setOpenMenu(null);
               }}
@@ -704,23 +861,29 @@ export default function MenuBar() {
               Cut
             </MenuItem>
             <MenuItem
-              onClick={() => {
-                const target = lastActiveTargetRef.current.el;
-                let textToCopy = lastActiveTargetRef.current.text || window.getSelection()?.toString();
-                if (!textToCopy && target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA")) {
-                  const input = target as HTMLInputElement | HTMLTextAreaElement;
-                  const start = input.selectionStart ?? 0;
-                  const end = input.selectionEnd ?? 0;
+              onClick={async () => {
+                const target = getActiveEditable();
+                let textToCopy = "";
+                if (isTextInputEl(target)) {
+                  const start = target.selectionStart ?? lastActiveTargetRef.current.start ?? 0;
+                  const end = target.selectionEnd ?? lastActiveTargetRef.current.end ?? start;
                   if (start !== end) {
-                    textToCopy = input.value.slice(start, end);
+                    textToCopy = target.value.slice(start, end);
                   }
                 }
-                if (textToCopy && textToCopy.trim()) {
-                  navigator.clipboard?.writeText(textToCopy);
+                if (!textToCopy) {
+                  textToCopy = window.getSelection()?.toString() || lastActiveTargetRef.current.text || "";
+                }
+                if (textToCopy.trim()) {
+                  await copyToClipboardSafe(textToCopy);
                   notify("Copied to Clipboard", `"${textToCopy.slice(0, 32)}${textToCopy.length > 32 ? "…" : ""}" copied.`, "success", 2200);
+                } else if (focusedWindow) {
+                  const appUrl = `${window.location.origin}${window.location.pathname}?app=${encodeURIComponent(focusedWindow.app)}&mode=${encodeURIComponent(osMode)}`;
+                  await copyToClipboardSafe(appUrl);
+                  notify("App Link Copied", `Direct link for ${focusedWindow.title} copied to clipboard.`, "success", 2400);
                 } else {
-                  const url = window.location.href;
-                  navigator.clipboard?.writeText(url);
+                  const url = `${window.location.origin}${window.location.pathname}`;
+                  await copyToClipboardSafe(url);
                   notify("Portfolio Link Copied", "Direct portfolio URL copied to clipboard.", "success", 2400);
                 }
                 setOpenMenu(null);
@@ -737,28 +900,35 @@ export default function MenuBar() {
                     setOpenMenu(null);
                     return;
                   }
-                  const target = lastActiveTargetRef.current.el;
-                  if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA")) {
-                    const input = target as HTMLInputElement | HTMLTextAreaElement;
-                    const start = input.selectionStart ?? input.value.length;
-                    const end = input.selectionEnd ?? input.value.length;
-                    input.setRangeText(text, start, end, "end");
-                    input.focus();
+                  const target = getActiveEditable();
+                  if (isTextInputEl(target)) {
+                    const start = target.selectionStart ?? lastActiveTargetRef.current.start ?? target.value.length;
+                    const end = target.selectionEnd ?? lastActiveTargetRef.current.end ?? start;
+                    pushEditSnapshot(target);
+                    const nextVal = target.value.slice(0, start) + text + target.value.slice(end);
+                    const cursorPos = start + text.length;
+                    setReactInputValue(target, nextVal, cursorPos, cursorPos);
+                    notify("Pasted", `Inserted clipboard text (${text.length} chars).`, "success", 2000);
+                  } else if (target && target.isContentEditable) {
+                    target.focus();
+                    const sel = window.getSelection();
+                    if (sel && sel.rangeCount > 0) {
+                      const range = sel.getRangeAt(0);
+                      range.deleteContents();
+                      const node = document.createTextNode(text);
+                      range.insertNode(node);
+                      range.setStartAfter(node);
+                      range.collapse(true);
+                      sel.removeAllRanges();
+                      sel.addRange(range);
+                    }
                     notify("Pasted", `Inserted clipboard text (${text.length} chars).`, "success", 2000);
                   } else {
-                    const activeWins = windows.filter((w) => !w.minimized);
-                    const focused = activeWins.length ? activeWins.reduce((a, b) => (a.z > b.z ? a : b)) : null;
-                    if (focused?.app === "notes") {
-                      notify("Ready in Notes", `Copied text ready to paste in Notes.`, "success", 2200);
-                    } else if (focused?.app === "terminal") {
-                      notify("Ready in Terminal", `Press Ctrl+V in Terminal shell to paste.`, "info", 2200);
-                    } else {
-                      openApp("notes");
-                      notify("Opened Notes", `Ready with clipboard content.`, "info", 2200);
-                    }
+                    openApp("notes");
+                    notify("Opened Notes", "Click inside an editor field and press Paste or ⌘V.", "info", 2400);
                   }
                 } catch {
-                  notify("Paste Access", "Press ⌘V / Ctrl+V to paste directly into active editor.", "info", 2400);
+                  notify("Paste Access", "Allow clipboard access or press ⌘V / Ctrl+V inside the active editor.", "info", 2600);
                 }
                 setOpenMenu(null);
               }}
@@ -767,15 +937,37 @@ export default function MenuBar() {
             </MenuItem>
             <MenuItem
               onClick={() => {
-                const target = lastActiveTargetRef.current.el;
-                if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA")) {
-                  const input = target as HTMLInputElement | HTMLTextAreaElement;
-                  input.focus();
-                  input.select();
+                const target = getActiveEditable();
+                if (isTextInputEl(target)) {
+                  target.focus();
+                  target.select();
+                  lastActiveTargetRef.current = {
+                    el: target,
+                    start: 0,
+                    end: target.value.length,
+                    text: target.value,
+                  };
                   notify("Selected All", "All text selected in active editor.", "info", 1800);
+                } else if (target && target.isContentEditable) {
+                  target.focus();
+                  const range = document.createRange();
+                  range.selectNodeContents(target);
+                  const sel = window.getSelection();
+                  sel?.removeAllRanges();
+                  sel?.addRange(range);
+                  notify("Selected All", "All text selected in active document.", "info", 1800);
                 } else {
-                  window.getSelection()?.selectAllChildren(document.body);
-                  notify("Selected All", "Selected page content.", "info", 1800);
+                  const sel = window.getSelection();
+                  if (sel) {
+                    const activeWinEl = focusedId
+                      ? (document.querySelector(`[data-window-id="${focusedId}"]`) as HTMLElement | null)
+                      : null;
+                    const range = document.createRange();
+                    range.selectNodeContents(activeWinEl || document.body);
+                    sel.removeAllRanges();
+                    sel.addRange(range);
+                  }
+                  notify("Selected All", focusedWindow ? `Selected content in ${focusedWindow.title}.` : "Selected page content.", "info", 1800);
                 }
                 setOpenMenu(null);
               }}
@@ -792,9 +984,15 @@ export default function MenuBar() {
               Spotlight Search…
             </MenuItem>
             <MenuItem
-              onClick={() => {
-                navigator.clipboard?.writeText(window.location.href);
-                notify("Portfolio Link Copied", "Direct shareable portfolio link copied to clipboard.", "success", 2400);
+              onClick={async () => {
+                const url = `${window.location.origin}${window.location.pathname}`;
+                const ok = await copyToClipboardSafe(url);
+                notify(
+                  ok ? "Portfolio Link Copied" : "Copy Failed",
+                  ok ? "Direct shareable portfolio link copied to clipboard." : "Unable to access clipboard.",
+                  ok ? "success" : "warning",
+                  2400
+                );
                 setOpenMenu(null);
               }}
               shortcut="⇧⌘C">
@@ -983,7 +1181,7 @@ export default function MenuBar() {
             <MenuItem
               disabled={!focusedId}
               onClick={() => {
-                if (focusedId) minimizeWindow(focusedId);
+                if (focusedId) requestMinimize(focusedId);
                 setOpenMenu(null);
               }}
               shortcut="⌘M">
@@ -1531,15 +1729,31 @@ export default function MenuBar() {
             <span className="font-mono text-emerald-400 font-semibold">⌘K / Ctrl+K</span>
           </div>
           <div className="flex justify-between py-0.5">
-            <span>Close focused window</span>
-            <span className="font-mono text-white/50">⌘W</span>
+            <span>Mission Control</span>
+            <span className="font-mono text-white/50">F3 / ⇧⌘M</span>
+          </div>
+          <div className="flex justify-between py-0.5">
+            <span>Reopen closed window</span>
+            <span className="font-mono text-white/50">⇧⌘T</span>
+          </div>
+          <div className="flex justify-between py-0.5">
+            <span>Minimize / Close window</span>
+            <span className="font-mono text-white/50">⌘M / ⌘W</span>
+          </div>
+          <div className="flex justify-between py-0.5">
+            <span>Tile Left / Right / Center</span>
+            <span className="font-mono text-white/50">⌥⌘← / → / C</span>
           </div>
           <div className="flex justify-between py-0.5">
             <span>Copy portfolio link</span>
-            <span className="font-mono text-white/50">⌘C</span>
+            <span className="font-mono text-white/50">⇧⌘C</span>
           </div>
           <div className="flex justify-between py-0.5">
-            <span>Close gallery / modal</span>
+            <span>Show Desktop</span>
+            <span className="font-mono text-white/50">⌘D</span>
+          </div>
+          <div className="flex justify-between py-0.5">
+            <span>Close modal / menu</span>
             <span className="font-mono text-white/50">Esc</span>
           </div>
         </InfoModal>
