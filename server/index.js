@@ -349,8 +349,6 @@ async function syncGithubUpdates() {
       else closedCount++;
 
       const id = `pr-${prNumber}`;
-      if (liveUpdates.some((u) => u.id === id)) continue;
-
       const title = pr.title || `Pull Request #${prNumber}`;
       const rawBody = (pr.body || "").trim();
       const branch = pr.head?.ref || "main";
@@ -361,49 +359,76 @@ async function syncGithubUpdates() {
       const url = pr.html_url || `https://github.com/Ememman/OS/pull/${prNumber}`;
       const body = rawBody || `Pull Request #${prNumber} on Ememman/OS: ${title}. Branch: ${branch}`;
 
-      // Category detection: feature | fix | bug
-      const labelNames = Array.isArray(pr.labels)
-        ? pr.labels.map((l) => (l.name || "").toLowerCase())
+      // Accurate category & priority classification using GitHub labels, checked checkboxes, and title/branch
+      // (Never scan unchecked "- [ ] Bug fix" PR template lines!)
+      const rawLabels = Array.isArray(pr.labels)
+        ? pr.labels.map((l) => (l?.name || "").trim()).filter(Boolean)
         : [];
-      const textCorpus = `${title} ${rawBody} ${branch} ${labelNames.join(" ")}`.toLowerCase();
+      const labelsLower = rawLabels.map((l) => l.toLowerCase());
+      const titleLower = title.toLowerCase().trim();
+      const branchLower = branch.toLowerCase().trim();
+
+      const checkedTypes = [];
+      const checkedRegex = /^[-*+]\s+\[[xX]\]\s+(.+)$/gm;
+      let match;
+      while ((match = checkedRegex.exec(rawBody)) !== null) {
+        checkedTypes.push(match[1].trim().toLowerCase());
+      }
+      const checkedStr = checkedTypes.join(" ");
+
+      const hasLabel = (re) => labelsLower.some((l) => re.test(l));
+      const isBugLabel = hasLabel(/\bbug\b|defect|regression/);
+      const isFixLabel = hasLabel(/\bfix\b|hotfix|patch/);
+      const isFeatLabel = hasLabel(/enhancement|feature|\bfeat\b/);
+      const isDocsLabel = hasLabel(/documentation|\bdocs?\b|chore/);
+
+      const isFixPrefix = /^(fix|hotfix|patch|revert)(\(|:|\/|\b)/i.test(titleLower) || /^(fix|hotfix)\//i.test(branchLower);
+      const isFeatPrefix = /^(feat|feature)(\(|:|\/|\b)/i.test(titleLower) || /^feat\//i.test(branchLower);
+      const isDocsPrefix = /^(docs?|chore)(\(|:|\/|\b)/i.test(titleLower) || /^(docs?|chore)\//i.test(branchLower);
 
       let category = "feature";
-      if (
-        labelNames.some((l) => l.includes("bug")) ||
-        /\b(bug|overlap|issue|broken|crash|error|leak|fail)\b/i.test(textCorpus)
-      ) {
+      if (isBugLabel) {
         category = "bug";
-      } else if (
-        labelNames.some((l) => l.includes("fix") || l.includes("patch")) ||
-        /\b(fix|resolve|patch|repair|clean|correct|remove|refactor)\b/i.test(textCorpus)
-      ) {
+      } else if (isFixLabel || isFixPrefix) {
         category = "fix";
-      } else {
+      } else if (isFeatLabel || isFeatPrefix) {
         category = "feature";
+      } else if (isDocsLabel || isDocsPrefix) {
+        category = "docs";
+      } else if (/\bbug\b/.test(checkedStr)) {
+        category = "bug";
+      } else if (/\bnew feature\b|\bui\/ux\b/.test(checkedStr)) {
+        category = "feature";
+      } else if (/\bdocumentation\b|\brefactoring\b/.test(checkedStr)) {
+        category = "docs";
+      } else if (/\b(bug|crash|broken|overlap)\b/i.test(`${titleLower} ${branchLower}`)) {
+        category = "bug";
+      } else if (/\b(fix|patch|resolve|remove)\b/i.test(`${titleLower} ${branchLower}`)) {
+        category = "fix";
+      } else if (/\b(docs?|readme|contributing|code of conduct|license)\b/i.test(`${titleLower} ${branchLower}`)) {
+        category = "docs";
       }
 
-      // Priority detection: low | medium | high | critical
       let priority = "medium";
       if (
-        labelNames.some((l) => l.includes("critical") || l.includes("p0") || l.includes("urgent")) ||
-        /\b(critical|emergency|hotfix|security|fatal|deployment)\b/i.test(textCorpus)
+        hasLabel(/critical|\bp0\b|urgent|security/) ||
+        (category !== "docs" && /\b(critical|emergency|hotfix|vulnerability|fatal)\b/i.test(`${titleLower} ${branchLower}`))
       ) {
         priority = "critical";
       } else if (
-        labelNames.some((l) => l.includes("high") || l.includes("p1")) ||
+        hasLabel(/\bhigh\b|\bp1\b/) ||
         category === "bug" ||
-        /\b(high|urgent|alert|breaking|fail)\b/i.test(textCorpus)
+        (category !== "docs" && /\b(breaking|crash|urgent)\b/i.test(`${titleLower} ${branchLower}`))
       ) {
         priority = "high";
       } else if (
-        labelNames.some((l) => l.includes("low") || l.includes("p3") || l.includes("minor")) ||
-        /\b(low|minor|docs|chore|tweak|style|readme)\b/i.test(textCorpus)
+        hasLabel(/\blow\b|\bp3\b|minor/) ||
+        category === "docs"
       ) {
         priority = "low";
-      } else {
-        priority = "medium";
       }
 
+      const existingIdx = liveUpdates.findIndex((u) => u.id === id);
       const prItem = {
         id,
         prNumber,
@@ -416,9 +441,15 @@ async function syncGithubUpdates() {
         author,
         authorAvatar,
         branch,
+        labels: rawLabels,
         url,
-        pinned: false
+        pinned: existingIdx !== -1 ? Boolean(liveUpdates[existingIdx].pinned) : false
       };
+
+      if (existingIdx !== -1) {
+        liveUpdates[existingIdx] = prItem;
+        continue;
+      }
 
       liveUpdates.push(prItem);
       if (!updateReactions[id]) {

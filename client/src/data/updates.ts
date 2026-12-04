@@ -1,4 +1,4 @@
-export type UpdateCategory = "feature" | "fix" | "bug";
+export type UpdateCategory = "feature" | "fix" | "bug" | "docs";
 export type UpdatePriority = "critical" | "high" | "medium" | "low";
 export type UpdateStatus = "merged" | "open" | "closed";
 
@@ -14,6 +14,7 @@ export interface UpdateItem {
   author: string;
   authorAvatar?: string;
   branch?: string;
+  labels?: string[];
   url: string;
   pinned?: boolean;
 }
