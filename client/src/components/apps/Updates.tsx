@@ -17,6 +17,7 @@ import {
   GIconExternalLink,
   GIconPlus,
   GIconGithub,
+  GIconBookOpen,
 } from "../icons/GravityIcons";
 import { API_URL } from "../../lib/config";
 import { getSocket } from "../../lib/socket";
@@ -67,6 +68,13 @@ const CATEGORY_META: Record<
     bg: "bg-rose-500/15",
     border: "border-rose-500/30",
   },
+  docs: {
+    label: "Docs",
+    Icon: GIconBookOpen,
+    color: "text-sky-400",
+    bg: "bg-sky-500/15",
+    border: "border-sky-500/30",
+  },
 };
 
 const PRIORITY_META: Record<
@@ -113,6 +121,80 @@ const REACTION_BUTTONS = [
   { type: "party" as const, Icon: GIconTrophy, label: "Celebrate", color: "text-emerald-400" },
 ];
 
+function classifyGithubPR(
+  title: string,
+  rawBody: string,
+  branch: string,
+  labelNames: string[]
+): { category: UpdateCategory; priority: UpdatePriority } {
+  const titleLower = title.toLowerCase().trim();
+  const branchLower = branch.toLowerCase().trim();
+  const labelsLower = labelNames.map((l) => l.toLowerCase().trim());
+
+  // Extract ONLY checked "- [x]" lines from PR template so unchecked "- [ ] Bug fix" never causes false positives
+  const checkedTypes: string[] = [];
+  const checkedRegex = /^[-*+]\s+\[[xX]\]\s+(.+)$/gm;
+  let m: RegExpExecArray | null;
+  while ((m = checkedRegex.exec(rawBody)) !== null) {
+    checkedTypes.push(m[1].trim().toLowerCase());
+  }
+  const checkedStr = checkedTypes.join(" ");
+
+  const hasLabel = (re: RegExp) => labelsLower.some((l) => re.test(l));
+  const isBugLabel = hasLabel(/\bbug\b|defect|regression/);
+  const isFixLabel = hasLabel(/\bfix\b|hotfix|patch/);
+  const isFeatLabel = hasLabel(/enhancement|feature|\bfeat\b/);
+  const isDocsLabel = hasLabel(/documentation|\bdocs?\b|chore/);
+
+  const isFixPrefix = /^(fix|hotfix|patch|revert)(\(|:|\/|\b)/i.test(titleLower) || /^(fix|hotfix)\//i.test(branchLower);
+  const isFeatPrefix = /^(feat|feature)(\(|:|\/|\b)/i.test(titleLower) || /^feat\//i.test(branchLower);
+  const isDocsPrefix = /^(docs?|chore)(\(|:|\/|\b)/i.test(titleLower) || /^(docs?|chore)\//i.test(branchLower);
+
+  let category: UpdateCategory = "feature";
+  if (isBugLabel) {
+    category = "bug";
+  } else if (isFixLabel || isFixPrefix) {
+    category = "fix";
+  } else if (isFeatLabel || isFeatPrefix) {
+    category = "feature";
+  } else if (isDocsLabel || isDocsPrefix) {
+    category = "docs";
+  } else if (/\bbug\b/.test(checkedStr)) {
+    category = "bug";
+  } else if (/\bnew feature\b|\bui\/ux\b/.test(checkedStr)) {
+    category = "feature";
+  } else if (/\bdocumentation\b|\brefactoring\b/.test(checkedStr)) {
+    category = "docs";
+  } else if (/\b(bug|crash|broken|overlap)\b/i.test(`${titleLower} ${branchLower}`)) {
+    category = "bug";
+  } else if (/\b(fix|patch|resolve|remove)\b/i.test(`${titleLower} ${branchLower}`)) {
+    category = "fix";
+  } else if (/\b(docs?|readme|contributing|code of conduct|license)\b/i.test(`${titleLower} ${branchLower}`)) {
+    category = "docs";
+  }
+
+  let priority: UpdatePriority = "medium";
+  if (
+    hasLabel(/critical|\bp0\b|urgent|security/) ||
+    (category !== "docs" && /\b(critical|emergency|hotfix|vulnerability|fatal)\b/i.test(`${titleLower} ${branchLower}`))
+  ) {
+    priority = "critical";
+  } else if (
+    hasLabel(/\bhigh\b|\bp1\b/) ||
+    category === "bug" ||
+    (category !== "docs" && /\b(breaking|crash|urgent)\b/i.test(`${titleLower} ${branchLower}`))
+  ) {
+    priority = "high";
+  } else if (
+    hasLabel(/\blow\b|\bp3\b|minor/) ||
+    category === "docs"
+  ) {
+    priority = "low";
+  }
+
+  return { category, priority };
+}
+
 function parseGithubPR(pr: any): UpdateItem {
   const prNumber = pr.number;
   const id = `pr-${prNumber}`;
@@ -126,46 +208,11 @@ function parseGithubPR(pr: any): UpdateItem {
   const rawBody = (pr.body || "").trim();
   const body = rawBody || `Pull Request #${prNumber} on Ememman/OS: ${title}. Branch: ${branch}`;
 
-  const labelNames: string[] = Array.isArray(pr.labels)
-    ? pr.labels.map((l: any) => (l.name || "").toLowerCase())
+  const rawLabels: string[] = Array.isArray(pr.labels)
+    ? pr.labels.map((l: any) => (typeof l === "string" ? l : l?.name || "")).filter(Boolean)
     : [];
-  const textCorpus = `${title} ${rawBody} ${branch} ${labelNames.join(" ")}`.toLowerCase();
 
-  let category: UpdateCategory = "feature";
-  if (
-    labelNames.some((l) => l.includes("bug")) ||
-    /\b(bug|overlap|issue|broken|crash|error|leak|fail)\b/i.test(textCorpus)
-  ) {
-    category = "bug";
-  } else if (
-    labelNames.some((l) => l.includes("fix") || l.includes("patch")) ||
-    /\b(fix|resolve|patch|repair|clean|correct|remove|refactor)\b/i.test(textCorpus)
-  ) {
-    category = "fix";
-  } else {
-    category = "feature";
-  }
-
-  let priority: UpdatePriority = "medium";
-  if (
-    labelNames.some((l) => l.includes("critical") || l.includes("p0") || l.includes("urgent")) ||
-    /\b(critical|emergency|hotfix|security|fatal|deployment)\b/i.test(textCorpus)
-  ) {
-    priority = "critical";
-  } else if (
-    labelNames.some((l) => l.includes("high") || l.includes("p1")) ||
-    category === "bug" ||
-    /\b(high|urgent|alert|breaking|fail)\b/i.test(textCorpus)
-  ) {
-    priority = "high";
-  } else if (
-    labelNames.some((l) => l.includes("low") || l.includes("p3") || l.includes("minor")) ||
-    /\b(low|minor|docs|chore|tweak|style|readme)\b/i.test(textCorpus)
-  ) {
-    priority = "low";
-  } else {
-    priority = "medium";
-  }
+  const { category, priority } = classifyGithubPR(title, rawBody, branch, rawLabels);
 
   return {
     id,
@@ -179,6 +226,7 @@ function parseGithubPR(pr: any): UpdateItem {
     author,
     authorAvatar,
     branch,
+    labels: rawLabels,
     url,
     pinned: false,
   };
@@ -300,13 +348,23 @@ export default function Updates() {
         if (hOpen) resolvedOpen = parseInt(hOpen, 10);
       }
 
-      // Merge backend updates if available
+      // Merge backend updates if available (re-classify using accurate PR label/title rules)
       if (uRes && uRes.ok) {
         const serverList = await uRes.json();
         if (Array.isArray(serverList)) {
           serverList.forEach((u: any) => {
-            const formatted = u.prNumber ? u : parseGithubPR(u);
-            mergedMap.set(formatted.id, formatted);
+            if (u.prNumber) {
+              const { category, priority } = classifyGithubPR(
+                u.title || "",
+                u.body || "",
+                u.branch || "",
+                Array.isArray(u.labels) ? u.labels : []
+              );
+              mergedMap.set(u.id, { ...u, category, priority });
+            } else {
+              const formatted = parseGithubPR(u);
+              mergedMap.set(formatted.id, formatted);
+            }
           });
         }
       }
@@ -606,7 +664,7 @@ export default function Updates() {
               >
                 All Categories
               </button>
-              {(["feature", "fix", "bug"] as UpdateCategory[]).map((cat) => {
+              {(["feature", "fix", "bug", "docs"] as UpdateCategory[]).map((cat) => {
                 const meta = CATEGORY_META[cat];
                 const isSelected = activeCategory === cat;
                 const Icon = meta.Icon;
@@ -751,6 +809,16 @@ export default function Updates() {
                     >
                       <span>{priorityMeta.label} Priority</span>
                     </span>
+
+                    {/* Native GitHub Labels (e.g., enhancement, documentation) */}
+                    {item.labels && item.labels.length > 0 && item.labels.map((lbl) => (
+                      <span
+                        key={lbl}
+                        className="px-2 py-0.5 rounded-lg text-[10px] font-mono bg-white/[0.06] text-white/65 border border-white/10"
+                      >
+                        {lbl}
+                      </span>
+                    ))}
                   </div>
 
                   {/* Header Actions: Pin & External PR Link */}
