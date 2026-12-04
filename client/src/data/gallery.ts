@@ -1,4 +1,5 @@
 import osImg from "../assets/os.png";
+import reneverseImg from "../assets/reneverse.png";
 import studentManagementImg from "../assets/student_management_system.png";
 import studentPortalImg from "../assets/student_portal.png";
 import flashCardsImg from "../assets/flash-cards.png";
@@ -23,6 +24,14 @@ export const galleryItems: GalleryItem[] = [
     src: osImg,
     caption: "Portfolio OS — Real-time Desktop Web Operating System",
     description: "Production web operating system with draggable multi-instance windows, responsive macOS/Windows docks, dynamic terminal shell, real-time live chat with Socket.IO, audio engine with visualizers, and interactive retro arcade games."
+  },
+  {
+    id: "g-reneverse",
+    type: "image",
+    tag: "Reneverse",
+    src: reneverseImg,
+    caption: "Reneverse — Manhwa, Manga & Manhua Reader",
+    description: "Dark-mode reading platform for manhwa, manga, manhua, and comics with personal library bookmarks, chapter progress tracking, instant search, Latest Updates feed, and Surprise Me discovery."
   },
   {
     id: "g-student-management",
