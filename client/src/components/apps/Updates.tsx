@@ -1,8 +1,7 @@
-import React, { useEffect, useState, useMemo } from "react";
+import React, { useEffect, useState, useMemo, useRef } from "react";
 import { TimelineSkeleton } from "../common/Skeletons";
 import {
   GIconWrench,
-  GIconUpdates,
   GIconTrophy,
   GIconRocket,
   GIconSearch,
@@ -18,6 +17,8 @@ import {
   GIconPlus,
   GIconGithub,
   GIconBookOpen,
+  GIconChevronLeft,
+  GIconChevronRight,
 } from "../icons/GravityIcons";
 import { API_URL } from "../../lib/config";
 import { getSocket } from "../../lib/socket";
@@ -195,12 +196,78 @@ function classifyGithubPR(
   return { category, priority };
 }
 
+const GITHUB_OWNER = "Ememman";
+const GITHUB_REPO = "OS";
+const GH_CACHE_KEY = "os_updates_gh_cache_v3";
+const GH_CACHE_TTL_MS = 10 * 60 * 1000; // 10 minutes
+
+function getGithubAvatarUrl(author?: string, explicitUrl?: string): string {
+  if (explicitUrl && /^https?:\/\//i.test(explicitUrl)) return explicitUrl;
+  const cleanUser = (author || GITHUB_OWNER).replace(/^@/, "").trim() || GITHUB_OWNER;
+  return `https://github.com/${encodeURIComponent(cleanUser)}.png?size=96`;
+}
+
+function GitHubAvatar({
+  author,
+  avatarUrl,
+  sizeClass = "w-5 h-5",
+  textClass = "text-[9px]",
+}: {
+  author: string;
+  avatarUrl?: string;
+  sizeClass?: string;
+  textClass?: string;
+}) {
+  const [failed, setFailed] = useState(false);
+  const resolvedSrc = getGithubAvatarUrl(author, avatarUrl);
+
+  useEffect(() => {
+    setFailed(false);
+  }, [resolvedSrc]);
+
+  if (failed) {
+    return (
+      <div
+        className={`${sizeClass} rounded-full bg-accent/25 border border-accent/40 flex items-center justify-center ${textClass} font-bold text-accent shrink-0`}
+      >
+        {(author || "E").slice(0, 1).toUpperCase()}
+      </div>
+    );
+  }
+
+  return (
+    <img
+      src={resolvedSrc}
+      alt={`@${author}`}
+      loading="lazy"
+      decoding="async"
+      onError={() => setFailed(true)}
+      className={`${sizeClass} rounded-full object-cover bg-white/10 border border-white/15 shrink-0`}
+    />
+  );
+}
+
+function getPageNumbers(current: number, total: number): (number | "ellipsis")[] {
+  if (total <= 7) {
+    return Array.from({ length: total }, (_, i) => i + 1);
+  }
+  const pages: (number | "ellipsis")[] = [1];
+  const left = Math.max(2, current - 1);
+  const right = Math.min(total - 1, current + 1);
+
+  if (left > 2) pages.push("ellipsis");
+  for (let p = left; p <= right; p++) pages.push(p);
+  if (right < total - 1) pages.push("ellipsis");
+  pages.push(total);
+  return pages;
+}
+
 function parseGithubPR(pr: any): UpdateItem {
   const prNumber = pr.number;
   const id = `pr-${prNumber}`;
   const title = pr.title || `Pull Request #${prNumber}`;
-  const author = pr.user?.login || "Ememman";
-  const authorAvatar = pr.user?.avatar_url;
+  const author = pr.user?.login || GITHUB_OWNER;
+  const authorAvatar = getGithubAvatarUrl(author, pr.user?.avatar_url);
   const branch = pr.head?.ref || "main";
   const status: UpdateStatus = pr.merged_at ? "merged" : pr.state === "closed" ? "closed" : "open";
   const date = pr.created_at ? pr.created_at.slice(0, 10) : new Date().toISOString().slice(0, 10);
@@ -234,7 +301,21 @@ function parseGithubPR(pr: any): UpdateItem {
 
 export default function Updates() {
   const { systemSounds, notify, clearAppUpdate } = useOS();
-  const [updates, setUpdates] = useState<UpdateItem[]>(FALLBACK_UPDATES);
+  const [updates, setUpdates] = useState<UpdateItem[]>(() => {
+    try {
+      const raw = localStorage.getItem(GH_CACHE_KEY);
+      if (raw) {
+        const cached = JSON.parse(raw);
+        if (Array.isArray(cached?.items) && cached.items.length > 0) {
+          return cached.items;
+        }
+      }
+    } catch {}
+    return FALLBACK_UPDATES.map((u) => ({
+      ...u,
+      authorAvatar: getGithubAvatarUrl(u.author, u.authorAvatar),
+    }));
+  });
 
   useEffect(() => {
     clearAppUpdate("updates");
@@ -247,13 +328,18 @@ export default function Updates() {
   const [reactions, setReactions] = useState<Record<string, DetailedReaction>>({});
   const [loading, setLoading] = useState(false);
   const [isRefreshing, setIsRefreshing] = useState(false);
+  const [isSyncingAll, setIsSyncingAll] = useState(false);
 
-  // Filters
+  // Filters & Pagination
   const [activeCategory, setActiveCategory] = useState<string>("all");
   const [activePriority, setActivePriority] = useState<string>("all");
   const [activeStatus, setActiveStatus] = useState<string>("all");
   const [searchQuery, setSearchQuery] = useState("");
   const [sortBy, setSortBy] = useState<"newest" | "popular" | "oldest">("newest");
+  const [currentPage, setCurrentPage] = useState<number>(1);
+  const [perPage, setPerPage] = useState<number>(15);
+  const [pageSearchInput, setPageSearchInput] = useState<string>("");
+  const feedScrollRef = useRef<HTMLDivElement | null>(null);
 
   // Local user reacted states (real-time toggle feedback)
   const [userReactions, setUserReactions] = useState<Record<string, Record<string, boolean>>>(() => {
@@ -266,7 +352,7 @@ export default function Updates() {
 
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
-  // Accurate GitHub repository PR metrics (synced with GitHub search API and backend)
+  // Accurate GitHub repository PR metrics (synced with GitHub API and backend)
   const [stats, setStats] = useState<{
     total: number;
     merged: number;
@@ -277,61 +363,56 @@ export default function Updates() {
     open: 0,
   });
 
-  // Fetch real-time updates directly from GitHub PR API and backend
-  const fetchUpdates = async (showRefreshIndicator = false) => {
-    if (showRefreshIndicator) setIsRefreshing(true);
-    else setLoading(true);
+  // Fetch ALL pull requests (#1 to latest) from backend + paginated GitHub API
+  const fetchUpdates = async (forceRefresh = false) => {
+    if (forceRefresh) setIsRefreshing(true);
+    else if (updates.length <= FALLBACK_UPDATES.length) setLoading(true);
 
     try {
-      // Fetch backend updates, stats, reactions, and live GitHub Pull Requests simultaneously from Ememman/OS
-      const [uRes, rRes, statsRes, ghRes, ghSearchRes, ghMergedRes, ghOpenRes] = await Promise.all([
+      const mergedMap = new Map<string, UpdateItem>();
+
+      // Start from cached full PR list if fresh and not force-refreshing
+      let hasFreshCache = false;
+      if (!forceRefresh) {
+        try {
+          const raw = localStorage.getItem(GH_CACHE_KEY);
+          if (raw) {
+            const cached = JSON.parse(raw);
+            if (Array.isArray(cached?.items) && cached.items.length > 0) {
+              cached.items.forEach((u: UpdateItem) =>
+                mergedMap.set(u.id, { ...u, authorAvatar: getGithubAvatarUrl(u.author, u.authorAvatar) })
+              );
+              if (cached.ts && Date.now() - cached.ts < GH_CACHE_TTL_MS && cached.complete) {
+                hasFreshCache = true;
+              }
+            }
+          }
+        } catch {}
+      }
+
+      if (mergedMap.size === 0) {
+        FALLBACK_UPDATES.forEach((u) =>
+          mergedMap.set(u.id, { ...u, authorAvatar: getGithubAvatarUrl(u.author, u.authorAvatar) })
+        );
+      }
+
+      // 1. Fetch backend updates, reactions, stats, and latest GitHub page 1 in parallel
+      const [uRes, rRes, statsRes, ghPage1Res] = await Promise.all([
         fetch(`${API_URL}/api/updates`).catch(() => null),
         fetch(`${API_URL}/api/updates/reactions`).catch(() => null),
         fetch(`${API_URL}/api/updates/stats`).catch(() => null),
-        fetch("https://api.github.com/repos/Ememman/OS/pulls?state=all&per_page=100", {
-          headers: { Accept: "application/vnd.github.v3+json" },
-        }).catch(() => null),
-        fetch("https://api.github.com/search/issues?q=repo:Ememman/OS+type:pr", {
-          headers: { Accept: "application/vnd.github.v3+json" },
-        }).catch(() => null),
-        fetch("https://api.github.com/search/issues?q=repo:Ememman/OS+type:pr+is:merged", {
-          headers: { Accept: "application/vnd.github.v3+json" },
-        }).catch(() => null),
-        fetch("https://api.github.com/search/issues?q=repo:Ememman/OS+type:pr+is:open", {
-          headers: { Accept: "application/vnd.github.v3+json" },
-        }).catch(() => null),
+        hasFreshCache
+          ? Promise.resolve(null)
+          : fetch(`https://api.github.com/repos/${GITHUB_OWNER}/${GITHUB_REPO}/pulls?state=all&per_page=100&page=1`, {
+              headers: { Accept: "application/vnd.github.v3+json" },
+            }).catch(() => null),
       ]);
-
-      const mergedMap = new Map<string, UpdateItem>();
-
-      // Seed with fallback updates first
-      FALLBACK_UPDATES.forEach((u) => mergedMap.set(u.id, u));
 
       let resolvedTotal = 280;
       let resolvedMerged = 280;
       let resolvedOpen = 0;
 
-      // 1. Live GitHub Search API counts
-      if (ghSearchRes && ghSearchRes.ok) {
-        const sData = await ghSearchRes.json().catch(() => null);
-        if (typeof sData?.total_count === "number" && sData.total_count > 0) {
-          resolvedTotal = Math.max(resolvedTotal, sData.total_count);
-        }
-      }
-      if (ghMergedRes && ghMergedRes.ok) {
-        const mData = await ghMergedRes.json().catch(() => null);
-        if (typeof mData?.total_count === "number" && mData.total_count > 0) {
-          resolvedMerged = Math.max(resolvedMerged, mData.total_count);
-        }
-      }
-      if (ghOpenRes && ghOpenRes.ok) {
-        const oData = await ghOpenRes.json().catch(() => null);
-        if (typeof oData?.total_count === "number") {
-          resolvedOpen = oData.total_count;
-        }
-      }
-
-      // 2. Server stats endpoint or headers
+      // Server stats
       if (statsRes && statsRes.ok) {
         const bStats = await statsRes.json().catch(() => null);
         if (bStats) {
@@ -348,10 +429,14 @@ export default function Updates() {
         if (hOpen) resolvedOpen = parseInt(hOpen, 10);
       }
 
-      // Merge backend updates if available (re-classify using accurate PR label/title rules)
+      // Merge backend updates (which now backfill all pages on the server!)
+      let serverCount = 0;
       if (uRes && uRes.ok) {
         const serverList = await uRes.json();
-        if (Array.isArray(serverList)) {
+        if (Array.isArray(serverList) && serverList.length > 0) {
+          serverCount = serverList.length;
+          // Clear fallback-only items once real server/GitHub PRs arrive
+          if (serverList.length > 20) mergedMap.clear();
           serverList.forEach((u: any) => {
             if (u.prNumber) {
               const { category, priority } = classifyGithubPR(
@@ -360,7 +445,12 @@ export default function Updates() {
                 u.branch || "",
                 Array.isArray(u.labels) ? u.labels : []
               );
-              mergedMap.set(u.id, { ...u, category, priority });
+              mergedMap.set(u.id, {
+                ...u,
+                category,
+                priority,
+                authorAvatar: getGithubAvatarUrl(u.author, u.authorAvatar),
+              });
             } else {
               const formatted = parseGithubPR(u);
               mergedMap.set(formatted.id, formatted);
@@ -369,32 +459,7 @@ export default function Updates() {
         }
       }
 
-      // Merge live GitHub PRs from Ememman/OS
-      if (ghRes && ghRes.ok) {
-        const ghPulls = await ghRes.json();
-        if (Array.isArray(ghPulls) && ghPulls.length > 0) {
-          const maxNum = ghPulls.reduce((max: number, pr: any) => Math.max(max, pr.number || 0), 0);
-          resolvedTotal = Math.max(resolvedTotal, maxNum);
-          resolvedMerged = Math.max(resolvedMerged, resolvedTotal - resolvedOpen);
-
-          mergedMap.clear();
-          ghPulls.forEach((pr: any) => {
-            const parsed = parseGithubPR(pr);
-            mergedMap.set(parsed.id, parsed);
-          });
-        }
-      }
-
-      setStats({
-        total: resolvedTotal,
-        merged: resolvedMerged,
-        open: resolvedOpen,
-      });
-
-      const list = Array.from(mergedMap.values());
-      setUpdates(list);
-
-      // Handle real-time reactions payload (starts clean, zero hardcoding)
+      // Handle real-time reactions payload immediately
       if (rRes && rRes.ok) {
         const rData = await rRes.json();
         if (rData.detailed) {
@@ -407,11 +472,89 @@ export default function Updates() {
           setReactions(norm);
         }
       }
+
+      // Merge GitHub page 1 (newest 100 PRs)
+      let needMoreGithubPages = false;
+      if (ghPage1Res && ghPage1Res.ok) {
+        const page1Pulls = await ghPage1Res.json();
+        if (Array.isArray(page1Pulls) && page1Pulls.length > 0) {
+          page1Pulls.forEach((pr: any) => {
+            const existing = mergedMap.get(`pr-${pr.number}`);
+            const parsed = parseGithubPR(pr);
+            mergedMap.set(parsed.id, { ...parsed, pinned: existing?.pinned || false });
+          });
+
+          const highestPr = page1Pulls.reduce((max: number, pr: any) => Math.max(max, pr.number || 0), 0);
+          resolvedTotal = Math.max(resolvedTotal, highestPr);
+          // Check if we still need older pages (all the way down to PR #1)
+          const hasEarlyPRs = mergedMap.has("pr-1") || mergedMap.size >= Math.max(highestPr - 5, 100);
+          needMoreGithubPages = page1Pulls.length === 100 && (!hasEarlyPRs || forceRefresh) && serverCount < highestPr - 15;
+        }
+      }
+
+      const publishSnapshot = (complete: boolean) => {
+        const list = Array.from(mergedMap.values()).filter((u) => typeof u.prNumber === "number");
+        const maxPr = list.reduce((m, u) => Math.max(m, u.prNumber || 0), resolvedTotal);
+        const openCnt = list.filter((u) => u.status === "open").length;
+        const mergedCnt = list.filter((u) => u.status === "merged").length;
+        const nextTotal = Math.max(maxPr, list.length);
+        setStats({
+          total: nextTotal,
+          open: openCnt,
+          merged: Math.max(mergedCnt, nextTotal - openCnt),
+        });
+        setUpdates(list);
+        try {
+          localStorage.setItem(
+            GH_CACHE_KEY,
+            JSON.stringify({ ts: Date.now(), complete, items: list })
+          );
+        } catch {}
+      };
+
+      // Publish page 1 / server items immediately so UI is responsive right away
+      publishSnapshot(!needMoreGithubPages);
+      setLoading(false);
+
+      // 2. Backfill remaining GitHub PR pages (page 2..N down to PR #1) in background
+      if (needMoreGithubPages) {
+        setIsSyncingAll(true);
+        let reachedEnd = false;
+        for (let page = 2; page <= 10; page++) {
+          try {
+            const res = await fetch(
+              `https://api.github.com/repos/${GITHUB_OWNER}/${GITHUB_REPO}/pulls?state=all&per_page=100&page=${page}`,
+              { headers: { Accept: "application/vnd.github.v3+json" } }
+            );
+            if (!res.ok) break;
+            const pagePulls = await res.json();
+            if (!Array.isArray(pagePulls) || pagePulls.length === 0) {
+              reachedEnd = true;
+              break;
+            }
+            pagePulls.forEach((pr: any) => {
+              const existing = mergedMap.get(`pr-${pr.number}`);
+              const parsed = parseGithubPR(pr);
+              mergedMap.set(parsed.id, { ...parsed, pinned: existing?.pinned || false });
+            });
+            publishSnapshot(pagePulls.length < 100);
+            if (pagePulls.length < 100) {
+              reachedEnd = true;
+              break;
+            }
+          } catch {
+            break;
+          }
+        }
+        publishSnapshot(reachedEnd);
+        setIsSyncingAll(false);
+      }
     } catch {
       // Graceful offline fallback
     } finally {
       setLoading(false);
       setIsRefreshing(false);
+      setIsSyncingAll(false);
     }
   };
 
@@ -532,16 +675,18 @@ export default function Updates() {
       result = result.filter((u) => u.status === activeStatus);
     }
 
-    // Search Query
+    // Search Query (supports #123, labels, title, body, author, branch)
     if (searchQuery.trim()) {
-      const q = searchQuery.toLowerCase().trim();
+      const rawQ = searchQuery.toLowerCase().trim();
+      const numQ = rawQ.replace(/^#/, "");
       result = result.filter(
         (u) =>
-          u.title.toLowerCase().includes(q) ||
-          u.body.toLowerCase().includes(q) ||
-          String(u.prNumber).includes(q) ||
-          u.author.toLowerCase().includes(q) ||
-          (u.branch && u.branch.toLowerCase().includes(q))
+          u.title.toLowerCase().includes(rawQ) ||
+          u.body.toLowerCase().includes(rawQ) ||
+          String(u.prNumber).includes(numQ) ||
+          u.author.toLowerCase().includes(rawQ.replace(/^@/, "")) ||
+          (u.branch && u.branch.toLowerCase().includes(rawQ)) ||
+          (Array.isArray(u.labels) && u.labels.some((l) => l.toLowerCase().includes(rawQ)))
       );
     }
 
@@ -562,12 +707,77 @@ export default function Updates() {
     return result;
   }, [updates, activeCategory, activePriority, activeStatus, searchQuery, sortBy, reactions]);
 
+  // Reset to page 1 when filters/search/sort/perPage change
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [activeCategory, activePriority, activeStatus, searchQuery, sortBy, perPage]);
+
+  const totalPages = Math.max(1, Math.ceil(filteredUpdates.length / perPage));
+  const safePage = Math.min(currentPage, totalPages);
+
+  useEffect(() => {
+    if (currentPage > totalPages) {
+      setCurrentPage(totalPages);
+    }
+  }, [currentPage, totalPages]);
+
+  const paginatedUpdates = useMemo(() => {
+    const startIdx = (safePage - 1) * perPage;
+    return filteredUpdates.slice(startIdx, startIdx + perPage);
+  }, [filteredUpdates, safePage, perPage]);
+
+  const rangeStart = filteredUpdates.length === 0 ? 0 : (safePage - 1) * perPage + 1;
+  const rangeEnd = Math.min(safePage * perPage, filteredUpdates.length);
+
+  const goToPage = (page: number) => {
+    const clamped = Math.max(1, Math.min(totalPages, page));
+    if (clamped !== currentPage && systemSounds) soundFx.playClick();
+    setCurrentPage(clamped);
+    feedScrollRef.current?.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  // Pagination Search: jump to a page number (e.g. "12") OR a specific PR (e.g. "#1" or "#150")
+  const handlePageSearchSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const raw = pageSearchInput.trim();
+    if (!raw) return;
+
+    if (raw.startsWith("#")) {
+      const targetPr = parseInt(raw.slice(1), 10);
+      if (!Number.isNaN(targetPr)) {
+        const idx = filteredUpdates.findIndex((u) => u.prNumber === targetPr);
+        if (idx !== -1) {
+          const targetPage = Math.floor(idx / perPage) + 1;
+          goToPage(targetPage);
+          notify("Jumped to PR", `Found PR #${targetPr} on Page ${targetPage}.`, "success", 2000);
+          setPageSearchInput("");
+          return;
+        }
+        notify("PR Not in View", `PR #${targetPr} wasn't found in the current filter. Try clearing filters.`, "warning", 2500);
+        return;
+      }
+    }
+
+    const parsedPage = parseInt(raw, 10);
+    if (!Number.isNaN(parsedPage)) {
+      if (parsedPage < 1 || parsedPage > totalPages) {
+        notify("Out of Range", `Enter a page between 1 and ${totalPages} (or #PR number).`, "warning", 2200);
+        return;
+      }
+      goToPage(parsedPage);
+      setPageSearchInput("");
+    }
+  };
+
   // Summary Metrics: Accurate count representing all repository PRs (never capped to page size)
   const highestPRNumber = useMemo(() => {
     return updates.reduce((max, u) => Math.max(max, u.prNumber || 0), 0);
   }, [updates]);
+  const lowestPRNumber = useMemo(() => {
+    return updates.reduce((min, u) => (u.prNumber ? Math.min(min, u.prNumber) : min), Infinity);
+  }, [updates]);
 
-  const totalPRs = Math.max(stats.total, highestPRNumber, 280);
+  const totalPRs = Math.max(stats.total, highestPRNumber, updates.length);
   const openPRs = stats.open;
   const mergedPRs = Math.max(stats.merged, totalPRs - openPRs);
   const totalReactionsCount = Object.values(reactions).reduce(
@@ -575,23 +785,63 @@ export default function Updates() {
     0
   );
 
+  const ownerAvatarUrl = useMemo(() => {
+    const match = updates.find((u) => u.author?.toLowerCase() === GITHUB_OWNER.toLowerCase() && u.authorAvatar);
+    return getGithubAvatarUrl(GITHUB_OWNER, match?.authorAvatar);
+  }, [updates]);
+
   return (
     <div className="flex flex-col h-full bg-[#0a0a0f] text-white select-none overflow-hidden">
       {/* Top Header & Metrics Banner */}
       <div className="relative z-30 p-3.5 sm:p-5 border-b border-white/10 bg-[#0c0d14]/95 backdrop-blur-md space-y-3 shrink-0 shadow-sm">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-accent/20 border border-accent/30 flex items-center justify-center text-accent shrink-0">
-              <GIconUpdates size={18} />
-            </div>
+          <div className="flex items-center gap-3">
+            <a
+              href={`https://github.com/${GITHUB_OWNER}/${GITHUB_REPO}/pulls`}
+              target="_blank"
+              rel="noreferrer"
+              title={`Open @${GITHUB_OWNER}/${GITHUB_REPO} Pull Requests on GitHub`}
+              className="relative shrink-0 group"
+            >
+              <GitHubAvatar
+                author={GITHUB_OWNER}
+                avatarUrl={ownerAvatarUrl}
+                sizeClass="w-10 h-10 ring-2 ring-accent/40 group-hover:ring-accent transition"
+                textClass="text-sm"
+              />
+              <span
+                className={`absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full border-2 border-[#0c0d14] ${
+                  isSyncingAll || isRefreshing ? "bg-amber-400 animate-pulse" : "bg-emerald-400"
+                }`}
+              />
+            </a>
             <div>
               <div className="flex items-center gap-2 flex-wrap">
                 <h2 className="font-display text-base sm:text-lg font-bold tracking-tight">
                   System Updates & Pull Requests
                 </h2>
+                {isSyncingAll && (
+                  <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-accent/15 border border-accent/30 text-accent animate-pulse">
+                    Syncing full PR history…
+                  </span>
+                )}
+                {!isSyncingAll && lowestPRNumber < Infinity && highestPRNumber > 0 && (
+                  <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-white/5 border border-white/10 text-white/55">
+                    #{lowestPRNumber} – #{highestPRNumber}
+                  </span>
+                )}
               </div>
               <p className="text-xs text-white/50">
-                Direct changelog from GitHub pull requests on <code className="text-accent/80">Ememman/OS</code>.
+                Complete changelog from GitHub pull requests on{" "}
+                <a
+                  href={`https://github.com/${GITHUB_OWNER}/${GITHUB_REPO}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="font-mono text-accent/90 hover:text-accent hover:underline"
+                >
+                  {GITHUB_OWNER}/{GITHUB_REPO}
+                </a>
+                .
               </p>
             </div>
           </div>
@@ -746,19 +996,33 @@ export default function Updates() {
       </div>
 
       {/* PR Updates Feed List */}
-      <div className="flex-1 overflow-y-auto thin-scroll p-3.5 sm:p-5 space-y-3.5">
+      <div ref={feedScrollRef} className="flex-1 overflow-y-auto thin-scroll p-3.5 sm:p-5 space-y-3.5">
         {loading ? (
           <TimelineSkeleton count={4} />
-        ) : filteredUpdates.length === 0 ? (
+        ) : paginatedUpdates.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-20 text-white/40 text-center space-y-2">
             <GIconSearch size={24} className="opacity-40" />
             <p className="text-sm font-medium">No pull requests match your active filters</p>
             <p className="text-xs text-white/30">
               Try resetting the category, priority, or search parameters.
             </p>
+            {(activeCategory !== "all" || activePriority !== "all" || activeStatus !== "all" || searchQuery) && (
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveCategory("all");
+                  setActivePriority("all");
+                  setActiveStatus("all");
+                  setSearchQuery("");
+                }}
+                className="mt-2 px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-xs text-white transition cursor-pointer"
+              >
+                Reset All Filters
+              </button>
+            )}
           </div>
         ) : (
-          filteredUpdates.map((item) => {
+          paginatedUpdates.map((item) => {
             const catMeta = CATEGORY_META[item.category] || CATEGORY_META.feature;
             const priorityMeta = PRIORITY_META[item.priority] || PRIORITY_META.medium;
             const statusMeta = STATUS_META[item.status] || STATUS_META.merged;
@@ -856,20 +1120,27 @@ export default function Updates() {
                 </div>
 
                 {/* Author & Branch Metadata */}
-                <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-white/50 pt-1 border-t border-white/5">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-white/50 pt-1.5 border-t border-white/5">
                   <div className="flex items-center gap-2">
-                    <div className="w-4 h-4 rounded-full overflow-hidden bg-white/10 shrink-0">
-                      {item.authorAvatar ? (
-                        <img src={item.authorAvatar} alt={item.author} className="w-full h-full object-cover" />
-                      ) : (
-                        <div className="w-full h-full bg-accent/30 flex items-center justify-center text-[9px] text-accent">
-                          {item.author.slice(0, 1).toUpperCase()}
-                        </div>
-                      )}
-                    </div>
-                    <span className="font-mono text-white/70">@{item.author}</span>
+                    <a
+                      href={`https://github.com/${encodeURIComponent(item.author)}`}
+                      target="_blank"
+                      rel="noreferrer"
+                      title={`View @${item.author} on GitHub`}
+                      className="flex items-center gap-1.5 group/author"
+                    >
+                      <GitHubAvatar
+                        author={item.author}
+                        avatarUrl={item.authorAvatar}
+                        sizeClass="w-5 h-5 ring-1 ring-white/15 group-hover/author:ring-accent/60 transition"
+                        textClass="text-[9px]"
+                      />
+                      <span className="font-mono text-white/80 group-hover/author:text-accent transition-colors">
+                        @{item.author}
+                      </span>
+                    </a>
                     {item.branch && (
-                      <span className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-white/5 border border-white/5 text-white/60">
+                      <span className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-white/5 border border-white/8 text-white/60">
                         {item.branch}
                       </span>
                     )}
@@ -940,6 +1211,124 @@ export default function Updates() {
           })
         )}
       </div>
+
+      {/* Enhanced Pagination & Pagination Search Footer */}
+      {filteredUpdates.length > 0 && (
+        <div className="shrink-0 border-t border-white/10 bg-[#0c0d14]/95 backdrop-blur-md px-3.5 sm:px-5 py-2.5 flex flex-wrap items-center justify-between gap-2.5 text-xs">
+          {/* Left: Range counter & Page size */}
+          <div className="flex items-center gap-2.5 text-[11px] text-white/55">
+            <span className="font-mono">
+              Showing <span className="text-white font-semibold">{rangeStart}–{rangeEnd}</span> of{" "}
+              <span className="text-white font-semibold">{filteredUpdates.length}</span> PRs
+            </span>
+            <div className="hidden md:flex items-center gap-1 border-l border-white/10 pl-2.5">
+              <span className="text-white/40">Per page:</span>
+              {[10, 15, 25, 50].map((size) => (
+                <button
+                  key={size}
+                  type="button"
+                  onClick={() => {
+                    if (systemSounds) soundFx.playClick();
+                    setPerPage(size);
+                  }}
+                  className={`px-1.5 py-0.5 rounded-md font-mono text-[10px] transition cursor-pointer ${
+                    perPage === size
+                      ? "bg-accent/25 text-accent border border-accent/40 font-semibold"
+                      : "text-white/50 hover:text-white hover:bg-white/10"
+                  }`}
+                >
+                  {size}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Center: Numbered Page Controls */}
+          <div className="flex items-center gap-1">
+            <button
+              type="button"
+              onClick={() => goToPage(1)}
+              disabled={safePage <= 1}
+              title="First Page"
+              className="px-2 py-1 rounded-lg border border-white/10 bg-white/5 hover:bg-white/10 text-white/70 hover:text-white disabled:opacity-30 disabled:cursor-not-allowed transition cursor-pointer text-[11px] font-mono"
+            >
+              «
+            </button>
+            <button
+              type="button"
+              onClick={() => goToPage(safePage - 1)}
+              disabled={safePage <= 1}
+              title="Previous Page"
+              className="p-1.5 rounded-lg border border-white/10 bg-white/5 hover:bg-white/10 text-white/70 hover:text-white disabled:opacity-30 disabled:cursor-not-allowed transition cursor-pointer"
+            >
+              <GIconChevronLeft size={12} />
+            </button>
+
+            <div className="flex items-center gap-1 mx-0.5">
+              {getPageNumbers(safePage, totalPages).map((entry, idx) =>
+                entry === "ellipsis" ? (
+                  <span key={`e-${idx}`} className="px-1 text-white/35 font-mono text-[11px]">
+                    …
+                  </span>
+                ) : (
+                  <button
+                    key={entry}
+                    type="button"
+                    onClick={() => goToPage(entry)}
+                    className={`min-w-[26px] h-[26px] px-1.5 rounded-lg font-mono text-[11px] transition cursor-pointer border ${
+                      entry === safePage
+                        ? "bg-accent text-white border-accent font-bold shadow-sm shadow-accent/30"
+                        : "bg-white/5 border-white/10 text-white/65 hover:text-white hover:bg-white/10"
+                    }`}
+                  >
+                    {entry}
+                  </button>
+                )
+              )}
+            </div>
+
+            <button
+              type="button"
+              onClick={() => goToPage(safePage + 1)}
+              disabled={safePage >= totalPages}
+              title="Next Page"
+              className="p-1.5 rounded-lg border border-white/10 bg-white/5 hover:bg-white/10 text-white/70 hover:text-white disabled:opacity-30 disabled:cursor-not-allowed transition cursor-pointer"
+            >
+              <GIconChevronRight size={12} />
+            </button>
+            <button
+              type="button"
+              onClick={() => goToPage(totalPages)}
+              disabled={safePage >= totalPages}
+              title="Last Page"
+              className="px-2 py-1 rounded-lg border border-white/10 bg-white/5 hover:bg-white/10 text-white/70 hover:text-white disabled:opacity-30 disabled:cursor-not-allowed transition cursor-pointer text-[11px] font-mono"
+            >
+              »
+            </button>
+          </div>
+
+          {/* Right: Pagination Search (Jump to Page # or #PR) */}
+          <form onSubmit={handlePageSearchSubmit} className="flex items-center gap-1.5">
+            <div className="flex items-center gap-1.5 bg-white/5 border border-white/10 rounded-lg px-2 py-1 focus-within:border-accent/60 focus-within:ring-1 focus-within:ring-accent/30 transition">
+              <GIconSearch size={11} className="text-white/40 shrink-0" />
+              <input
+                type="text"
+                value={pageSearchInput}
+                onChange={(e) => setPageSearchInput(e.target.value)}
+                placeholder={`Page 1–${totalPages} or #PR`}
+                aria-label="Jump to page number or PR number"
+                className="bg-transparent outline-none text-[11px] font-mono text-white placeholder:text-white/35 w-28 sm:w-32"
+              />
+            </div>
+            <button
+              type="submit"
+              className="px-2.5 py-1 rounded-lg bg-accent/20 hover:bg-accent/35 border border-accent/40 text-accent hover:text-white font-semibold text-[11px] transition cursor-pointer"
+            >
+              Go
+            </button>
+          </form>
+        </div>
+      )}
     </div>
   );
 }

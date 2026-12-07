@@ -320,154 +320,196 @@ liveUpdates.forEach((u) => {
   };
 });
 
-// Real-time GitHub synchronizer for Ememman/OS Pull Requests
+// Real-time GitHub synchronizer for Ememman/OS Pull Requests (full history backfill + incremental sync)
 let lastGithubSync = 0;
+let fullGithubBackfillDone = false;
+let githubSyncInFlight = null;
 let repoStats = { total: 280, merged: 280, open: 0, closed: 280 };
 
-async function syncGithubUpdates() {
-  if (Date.now() - lastGithubSync < 45000) return; // 45s rate-limit guard
-  lastGithubSync = Date.now();
-  try {
-    const res = await fetch("https://api.github.com/repos/Ememman/OS/pulls?state=all&per_page=100", {
-      headers: { "User-Agent": "PortfolioOS-Server", Accept: "application/vnd.github.v3+json" }
-    });
-    if (!res.ok) return;
-    const pulls = await res.json();
-    if (!Array.isArray(pulls)) return;
-
-    // Track highest PR number and calculate true repo metrics
-    let maxNumber = repoStats.total;
-    let openCount = 0;
-    let closedCount = 0;
-
-    for (const pr of pulls) {
-      const prNumber = pr.number;
-      if (typeof prNumber === "number" && prNumber > maxNumber) {
-        maxNumber = prNumber;
-      }
-      if (pr.state === "open") openCount++;
-      else closedCount++;
-
-      const id = `pr-${prNumber}`;
-      const title = pr.title || `Pull Request #${prNumber}`;
-      const rawBody = (pr.body || "").trim();
-      const branch = pr.head?.ref || "main";
-      const author = pr.user?.login || "Ememman";
-      const authorAvatar = pr.user?.avatar_url || "";
-      const status = pr.merged_at ? "merged" : pr.state === "closed" ? "closed" : "open";
-      const date = pr.created_at ? pr.created_at.slice(0, 10) : new Date().toISOString().slice(0, 10);
-      const url = pr.html_url || `https://github.com/Ememman/OS/pull/${prNumber}`;
-      const body = rawBody || `Pull Request #${prNumber} on Ememman/OS: ${title}. Branch: ${branch}`;
-
-      // Accurate category & priority classification using GitHub labels, checked checkboxes, and title/branch
-      // (Never scan unchecked "- [ ] Bug fix" PR template lines!)
-      const rawLabels = Array.isArray(pr.labels)
-        ? pr.labels.map((l) => (l?.name || "").trim()).filter(Boolean)
-        : [];
-      const labelsLower = rawLabels.map((l) => l.toLowerCase());
-      const titleLower = title.toLowerCase().trim();
-      const branchLower = branch.toLowerCase().trim();
-
-      const checkedTypes = [];
-      const checkedRegex = /^[-*+]\s+\[[xX]\]\s+(.+)$/gm;
-      let match;
-      while ((match = checkedRegex.exec(rawBody)) !== null) {
-        checkedTypes.push(match[1].trim().toLowerCase());
-      }
-      const checkedStr = checkedTypes.join(" ");
-
-      const hasLabel = (re) => labelsLower.some((l) => re.test(l));
-      const isBugLabel = hasLabel(/\bbug\b|defect|regression/);
-      const isFixLabel = hasLabel(/\bfix\b|hotfix|patch/);
-      const isFeatLabel = hasLabel(/enhancement|feature|\bfeat\b/);
-      const isDocsLabel = hasLabel(/documentation|\bdocs?\b|chore/);
-
-      const isFixPrefix = /^(fix|hotfix|patch|revert)(\(|:|\/|\b)/i.test(titleLower) || /^(fix|hotfix)\//i.test(branchLower);
-      const isFeatPrefix = /^(feat|feature)(\(|:|\/|\b)/i.test(titleLower) || /^feat\//i.test(branchLower);
-      const isDocsPrefix = /^(docs?|chore)(\(|:|\/|\b)/i.test(titleLower) || /^(docs?|chore)\//i.test(branchLower);
-
-      let category = "feature";
-      if (isBugLabel) {
-        category = "bug";
-      } else if (isFixLabel || isFixPrefix) {
-        category = "fix";
-      } else if (isFeatLabel || isFeatPrefix) {
-        category = "feature";
-      } else if (isDocsLabel || isDocsPrefix) {
-        category = "docs";
-      } else if (/\bbug\b/.test(checkedStr)) {
-        category = "bug";
-      } else if (/\bnew feature\b|\bui\/ux\b/.test(checkedStr)) {
-        category = "feature";
-      } else if (/\bdocumentation\b|\brefactoring\b/.test(checkedStr)) {
-        category = "docs";
-      } else if (/\b(bug|crash|broken|overlap)\b/i.test(`${titleLower} ${branchLower}`)) {
-        category = "bug";
-      } else if (/\b(fix|patch|resolve|remove)\b/i.test(`${titleLower} ${branchLower}`)) {
-        category = "fix";
-      } else if (/\b(docs?|readme|contributing|code of conduct|license)\b/i.test(`${titleLower} ${branchLower}`)) {
-        category = "docs";
-      }
-
-      let priority = "medium";
-      if (
-        hasLabel(/critical|\bp0\b|urgent|security/) ||
-        (category !== "docs" && /\b(critical|emergency|hotfix|vulnerability|fatal)\b/i.test(`${titleLower} ${branchLower}`))
-      ) {
-        priority = "critical";
-      } else if (
-        hasLabel(/\bhigh\b|\bp1\b/) ||
-        category === "bug" ||
-        (category !== "docs" && /\b(breaking|crash|urgent)\b/i.test(`${titleLower} ${branchLower}`))
-      ) {
-        priority = "high";
-      } else if (
-        hasLabel(/\blow\b|\bp3\b|minor/) ||
-        category === "docs"
-      ) {
-        priority = "low";
-      }
-
-      const existingIdx = liveUpdates.findIndex((u) => u.id === id);
-      const prItem = {
-        id,
-        prNumber,
-        title,
-        body,
-        date,
-        category,
-        priority,
-        status,
-        author,
-        authorAvatar,
-        branch,
-        labels: rawLabels,
-        url,
-        pinned: existingIdx !== -1 ? Boolean(liveUpdates[existingIdx].pinned) : false
-      };
-
-      if (existingIdx !== -1) {
-        liveUpdates[existingIdx] = prItem;
-        continue;
-      }
-
-      liveUpdates.push(prItem);
-      if (!updateReactions[id]) {
-        updateReactions[id] = { heart: 0, fire: 0, rocket: 0, party: 0, total: 0 };
-      }
-    }
-
-    if (maxNumber > repoStats.total) {
-      repoStats.total = maxNumber;
-      repoStats.open = openCount;
-      repoStats.closed = maxNumber - openCount;
-      repoStats.merged = Math.max(repoStats.merged, repoStats.closed);
-    }
-  } catch {
-    // network or offline fallback
+function buildGithubHeaders() {
+  const headers = {
+    "User-Agent": "PortfolioOS-Server",
+    Accept: "application/vnd.github.v3+json",
+  };
+  const token = (process.env.GITHUB_TOKEN || "").trim();
+  if (token) {
+    headers.Authorization = `Bearer ${token}`;
   }
+  return headers;
 }
-syncGithubUpdates().catch(() => {});
+
+function normalizeGithubPrItem(pr, existingPinned = false) {
+  const prNumber = pr.number;
+  const id = `pr-${prNumber}`;
+  const title = pr.title || `Pull Request #${prNumber}`;
+  const rawBody = (pr.body || "").trim();
+  const branch = pr.head?.ref || "main";
+  const author = pr.user?.login || "Ememman";
+  const authorAvatar = pr.user?.avatar_url || `https://github.com/${encodeURIComponent(author)}.png?size=96`;
+  const status = pr.merged_at ? "merged" : pr.state === "closed" ? "closed" : "open";
+  const date = pr.created_at ? pr.created_at.slice(0, 10) : new Date().toISOString().slice(0, 10);
+  const url = pr.html_url || `https://github.com/Ememman/OS/pull/${prNumber}`;
+  const body = rawBody || `Pull Request #${prNumber} on Ememman/OS: ${title}. Branch: ${branch}`;
+
+  // Accurate category & priority classification using GitHub labels, checked checkboxes, and title/branch
+  // (Never scan unchecked "- [ ] Bug fix" PR template lines!)
+  const rawLabels = Array.isArray(pr.labels)
+    ? pr.labels.map((l) => (l?.name || "").trim()).filter(Boolean)
+    : [];
+  const labelsLower = rawLabels.map((l) => l.toLowerCase());
+  const titleLower = title.toLowerCase().trim();
+  const branchLower = branch.toLowerCase().trim();
+
+  const checkedTypes = [];
+  const checkedRegex = /^[-*+]\s+\[[xX]\]\s+(.+)$/gm;
+  let match;
+  while ((match = checkedRegex.exec(rawBody)) !== null) {
+    checkedTypes.push(match[1].trim().toLowerCase());
+  }
+  const checkedStr = checkedTypes.join(" ");
+
+  const hasLabel = (re) => labelsLower.some((l) => re.test(l));
+  const isBugLabel = hasLabel(/\bbug\b|defect|regression/);
+  const isFixLabel = hasLabel(/\bfix\b|hotfix|patch/);
+  const isFeatLabel = hasLabel(/enhancement|feature|\bfeat\b/);
+  const isDocsLabel = hasLabel(/documentation|\bdocs?\b|chore/);
+
+  const isFixPrefix = /^(fix|hotfix|patch|revert)(\(|:|\/|\b)/i.test(titleLower) || /^(fix|hotfix)\//i.test(branchLower);
+  const isFeatPrefix = /^(feat|feature)(\(|:|\/|\b)/i.test(titleLower) || /^feat\//i.test(branchLower);
+  const isDocsPrefix = /^(docs?|chore)(\(|:|\/|\b)/i.test(titleLower) || /^(docs?|chore)\//i.test(branchLower);
+
+  let category = "feature";
+  if (isBugLabel) {
+    category = "bug";
+  } else if (isFixLabel || isFixPrefix) {
+    category = "fix";
+  } else if (isFeatLabel || isFeatPrefix) {
+    category = "feature";
+  } else if (isDocsLabel || isDocsPrefix) {
+    category = "docs";
+  } else if (/\bbug\b/.test(checkedStr)) {
+    category = "bug";
+  } else if (/\bnew feature\b|\bui\/ux\b/.test(checkedStr)) {
+    category = "feature";
+  } else if (/\bdocumentation\b|\brefactoring\b/.test(checkedStr)) {
+    category = "docs";
+  } else if (/\b(bug|crash|broken|overlap)\b/i.test(`${titleLower} ${branchLower}`)) {
+    category = "bug";
+  } else if (/\b(fix|patch|resolve|remove)\b/i.test(`${titleLower} ${branchLower}`)) {
+    category = "fix";
+  } else if (/\b(docs?|readme|contributing|code of conduct|license)\b/i.test(`${titleLower} ${branchLower}`)) {
+    category = "docs";
+  }
+
+  let priority = "medium";
+  if (
+    hasLabel(/critical|\bp0\b|urgent|security/) ||
+    (category !== "docs" && /\b(critical|emergency|hotfix|vulnerability|fatal)\b/i.test(`${titleLower} ${branchLower}`))
+  ) {
+    priority = "critical";
+  } else if (
+    hasLabel(/\bhigh\b|\bp1\b/) ||
+    category === "bug" ||
+    (category !== "docs" && /\b(breaking|crash|urgent)\b/i.test(`${titleLower} ${branchLower}`))
+  ) {
+    priority = "high";
+  } else if (
+    hasLabel(/\blow\b|\bp3\b|minor/) ||
+    category === "docs"
+  ) {
+    priority = "low";
+  }
+
+  return {
+    id,
+    prNumber,
+    title,
+    body,
+    date,
+    category,
+    priority,
+    status,
+    author,
+    authorAvatar,
+    branch,
+    labels: rawLabels,
+    url,
+    pinned: existingPinned,
+  };
+}
+
+async function syncGithubUpdates(forceFull = false) {
+  if (githubSyncInFlight) return githubSyncInFlight;
+  if (!forceFull && fullGithubBackfillDone && Date.now() - lastGithubSync < 60000) return;
+  lastGithubSync = Date.now();
+
+  githubSyncInFlight = (async () => {
+    try {
+      const headers = buildGithubHeaders();
+      const maxPages = !fullGithubBackfillDone || forceFull ? 10 : 1;
+      const fetchedPulls = [];
+      let reachedEnd = false;
+
+      for (let page = 1; page <= maxPages; page++) {
+        const res = await fetch(
+          `https://api.github.com/repos/Ememman/OS/pulls?state=all&per_page=100&page=${page}`,
+          { headers }
+        );
+        if (!res.ok) break;
+        const pagePulls = await res.json();
+        if (!Array.isArray(pagePulls) || pagePulls.length === 0) {
+          reachedEnd = true;
+          break;
+        }
+        fetchedPulls.push(...pagePulls);
+        if (pagePulls.length < 100) {
+          reachedEnd = true;
+          break;
+        }
+      }
+
+      if (fetchedPulls.length === 0) return;
+
+      for (const pr of fetchedPulls) {
+        const id = `pr-${pr.number}`;
+        const existingIdx = liveUpdates.findIndex((u) => u.id === id);
+        const existingPinned = existingIdx !== -1 ? Boolean(liveUpdates[existingIdx].pinned) : false;
+        const prItem = normalizeGithubPrItem(pr, existingPinned);
+
+        if (existingIdx !== -1) {
+          liveUpdates[existingIdx] = prItem;
+        } else {
+          liveUpdates.push(prItem);
+        }
+        if (!updateReactions[id]) {
+          updateReactions[id] = { heart: 0, fire: 0, rocket: 0, party: 0, total: 0 };
+        }
+      }
+
+      if (reachedEnd) {
+        fullGithubBackfillDone = true;
+      }
+
+      // Compute accurate stats across all known PRs
+      const prItems = liveUpdates.filter((u) => typeof u.prNumber === "number");
+      const maxNumber = prItems.reduce((m, u) => Math.max(m, u.prNumber || 0), repoStats.total);
+      const openCount = prItems.filter((u) => u.status === "open").length;
+      const mergedCount = prItems.filter((u) => u.status === "merged").length;
+
+      repoStats.total = Math.max(maxNumber, prItems.length);
+      repoStats.open = openCount;
+      repoStats.closed = Math.max(0, repoStats.total - openCount);
+      repoStats.merged = Math.max(mergedCount, repoStats.closed);
+    } catch {
+      // network or offline fallback
+    } finally {
+      githubSyncInFlight = null;
+    }
+  })();
+
+  return githubSyncInFlight;
+}
+syncGithubUpdates(true).catch(() => {});
 
 app.get("/api/updates/stats", (req, res) => {
   res.json(repoStats);
@@ -504,7 +546,7 @@ app.get("/api/updates", async (req, res) => {
   if (sort === "popular") {
     list.sort((a, b) => (updateReactions[b.id]?.total || 0) - (updateReactions[a.id]?.total || 0));
   } else if (sort === "oldest") {
-    list.sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
+    list.sort((a, b) => (a.prNumber || 0) - (b.prNumber || 0));
   } else if (sort === "number") {
     list.sort((a, b) => (b.prNumber || 0) - (a.prNumber || 0));
   } else {
@@ -519,8 +561,8 @@ app.get("/api/updates", async (req, res) => {
 });
 
 app.post("/api/updates/sync", async (req, res) => {
-  lastGithubSync = 0; // force fresh sync
-  await syncGithubUpdates().catch(() => {});
+  lastGithubSync = 0; // force fresh full sync
+  await syncGithubUpdates(true).catch(() => {});
   res.json({ ok: true, count: liveUpdates.length, updates: liveUpdates });
 });
 
