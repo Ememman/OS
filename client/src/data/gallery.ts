@@ -1,4 +1,5 @@
 import osImg from "../assets/os.png";
+import devtrackImg from "../assets/devtrack.png";
 import reneverseImg from "../assets/reneverse.png";
 import studentManagementImg from "../assets/student_management_system.png";
 import studentPortalImg from "../assets/student_portal.png";
@@ -24,6 +25,14 @@ export const galleryItems: GalleryItem[] = [
     src: osImg,
     caption: "Portfolio OS — Real-time Desktop Web Operating System",
     description: "Production web operating system with draggable multi-instance windows, responsive macOS/Windows docks, dynamic terminal shell, real-time live chat with Socket.IO, audio engine with visualizers, and interactive retro arcade games."
+  },
+  {
+    id: "g-devtrack",
+    type: "image",
+    tag: "DevTrack",
+    src: devtrackImg,
+    caption: "DevTrack — Developer Journey & Productivity Suite",
+    description: "Full-stack developer analytics and productivity suite featuring active time tracking, Productivity Score, hourly activity timelines, foreground app breakdowns, 24/7 GitHub contribution sync, Focus Sessions, Goals, and Monthly/Yearly Wrapped."
   },
   {
     id: "g-reneverse",

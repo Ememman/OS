@@ -371,6 +371,17 @@ export const SEARCH_INDEX: SearchResultItem[] = [
     badge: "Flagship Project",
   },
   {
+    id: "proj-devtrack",
+    category: "projects",
+    title: "DevTrack — Developer Journey & Productivity Suite",
+    url: "https://devtrack-dun-gamma.vercel.app/",
+    displayUrl: "https://devtrack-dun-gamma.vercel.app",
+    snippet:
+      "Full-stack developer productivity and analytics dashboard featuring active coding time tracking, Productivity Score, hourly activity timelines, 24/7 synced GitHub contribution graphs, Focus Sessions, Goals, Developer Journal, and Monthly/Yearly Wrapped.",
+    keywords: ["devtrack", "dev track", "developer journey", "productivity", "time tracking", "github analytics", "dashboard", "wrapped", "vercel", "projects"],
+    badge: "Live on Vercel",
+  },
+  {
     id: "proj-reneverse",
     category: "projects",
     title: "Reneverse — Manhwa, Manga & Manhua Reader",
