@@ -18,6 +18,27 @@ export const projects = [
     links: { repo: "https://github.com/Ememman/OS", live: "https://emman-os-portfolio.com/" }
   },
   {
+    id: "devtrack",
+    title: "DevTrack — Developer Journey & Productivity Suite",
+    stack: ["React", "TypeScript", "Tailwind CSS", "Node.js", "MongoDB", "GitHub API"],
+    category: "Full-Stack · Dashboard · Web",
+    categories: ["Full-Stack", "Dashboard", "Web"],
+    year: "2026",
+    cover: "",
+    summary:
+      "A comprehensive developer analytics and productivity suite that tracks active coding time, foreground app usage, focus sessions, and real-time GitHub output. Combines hourly activity timelines, 24/7 synced contribution graphs, goals, developer journaling, and Monthly/Yearly Wrapped reports.",
+    highlights: [
+      "Real-time Productivity Score, active tracked time targets, and foreground app/website breakdown",
+      "24/7 GitHub synchronization for repositories, commits, merged PRs, issues, and contribution graphs",
+      "Hourly activity timeline unifying desktop companion, browser, and GitHub development events",
+      "Developer Journey workspace with Focus Sessions, Goals, Achievements, Journal, and Monthly/Yearly Wrapped"
+    ],
+    links: {
+      repo: "https://github.com/Ememman",
+      live: "https://devtrack-dun-gamma.vercel.app/"
+    }
+  },
+  {
     id: "reneverse",
     title: "Reneverse — Manhwa, Manga & Manhua Reader",
     stack: ["React", "TypeScript", "Tailwind CSS", "REST API", "Vercel"],
@@ -34,7 +55,7 @@ export const projects = [
       "User authentication (Sign in / Join) with responsive dark violet-fuchsia UI live on Vercel"
     ],
     links: {
-      repo: "https://github.com/Ememman",
+      repo: "https://github.com/Ememman/reneverse-fe",
       live: "https://reneverse-fe-eight.vercel.app/"
     }
   },

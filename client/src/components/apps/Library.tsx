@@ -17,6 +17,7 @@ import { getSocket } from "../../lib/socket";
 import { useOS } from "../../store/useOS";
 import { soundFx } from "../../lib/soundFx";
 import osImg from "../../assets/os.png";
+import devtrackImg from "../../assets/devtrack.png";
 import reneverseImg from "../../assets/reneverse.png";
 import studentManagementImg from "../../assets/student_management_system.png";
 import studentPortalImg from "../../assets/student_portal.png";
@@ -37,8 +38,12 @@ export interface FeedbackItem {
 const PROJECT_PREVIEWS: Record<string, string> = {
   "os-portfolio": osImg,
   os: osImg,
+  devtrack: devtrackImg,
+  "devtrack-fe": devtrackImg,
+  "devtrack-web": devtrackImg,
   reneverse: reneverseImg,
   renverse: reneverseImg,
+  "reneverse-fe": reneverseImg,
   "student-management-system": studentManagementImg,
   "student-management": studentManagementImg,
   sys: studentManagementImg,
@@ -49,6 +54,14 @@ const PROJECT_PREVIEWS: Record<string, string> = {
   quiz: quizAppImg,
 };
 
+function normalizeProjectKey(value: string): string {
+  return (value || "")
+    .toLowerCase()
+    .trim()
+    .replace(/[-_\s]+(fe|be|frontend|backend|client|server|web|api|app|desktop|companion|ui)$/g, "")
+    .replace(/[^a-z0-9]/g, "");
+}
+
 function getProjectCover(p: ProjectItem): string | null {
   const normId = p.id?.toLowerCase().trim() || "";
   if (PROJECT_PREVIEWS[normId]) {
@@ -56,6 +69,7 @@ function getProjectCover(p: ProjectItem): string | null {
   }
   const normTitle = p.title?.toLowerCase().trim() || "";
   if (normTitle.includes("portfolio os") || normTitle === "os") return osImg;
+  if (normTitle.includes("devtrack") || normTitle.includes("dev track")) return devtrackImg;
   if (normTitle.includes("reneverse") || normTitle.includes("renverse")) return reneverseImg;
   if (normTitle.includes("student portal")) return studentPortalImg;
   if (normTitle.includes("student management") || normTitle === "sys") return studentManagementImg;
@@ -165,20 +179,34 @@ export default function Library() {
           for (const gr of ghRepos) {
             if (gr.fork || gr.name === "Ememman") continue;
             const nameLower = (gr.name || "").toLowerCase();
+            const repoBaseKey = normalizeProjectKey(nameLower);
+            const repoHomepage = (gr.homepage || "").toLowerCase().replace(/\/+$/, "");
             if (
               nameLower.includes("terminalassesment") ||
               nameLower.includes("terminal-assessment") ||
               nameLower.includes("metacrafter") ||
-              nameLower.includes("solidity")
+              nameLower.includes("solidity") ||
+              nameLower.startsWith("reneverse") ||
+              nameLower.startsWith("renverse") ||
+              nameLower.startsWith("devtrack")
             ) {
               continue;
             }
-            const exists = updated.some(
-              (p) =>
-                p.id === gr.name.toLowerCase() ||
-                p.links.repo?.toLowerCase().includes(gr.name.toLowerCase()) ||
-                p.title.toLowerCase().includes(gr.name.toLowerCase())
-            );
+            const exists = updated.some((p) => {
+              const pId = (p.id || "").toLowerCase();
+              const pTitle = (p.title || "").toLowerCase();
+              const pRepo = (p.links.repo || "").toLowerCase();
+              const pLive = (p.links.live || "").toLowerCase().replace(/\/+$/, "");
+              const pBaseKey = normalizeProjectKey(pId);
+              const pTitleKey = pTitle.replace(/[^a-z0-9]/g, "");
+              return (
+                pId === nameLower ||
+                (repoBaseKey.length >= 3 && (pBaseKey === repoBaseKey || pTitleKey.includes(repoBaseKey))) ||
+                pRepo.includes(nameLower) ||
+                pTitle.includes(nameLower) ||
+                (pLive && (pLive.includes(nameLower) || (repoHomepage && pLive === repoHomepage)))
+              );
+            });
             if (!exists) {
               const langCat =
                 gr.language === "Solidity"
