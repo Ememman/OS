@@ -15,7 +15,6 @@ import {
   GIconDownload,
   GIconHardDrive,
   GIconMoon,
-  GIconSparkles,
   GIconRotateRight,
   GIconPalette,
   GIconUpload,
@@ -24,6 +23,8 @@ import {
   GIconLayoutCells,
   GIconChevronLeft,
   GIconChevronRight,
+  GIconGallery,
+  GIconLock,
 } from "../icons/GravityIcons";
 import { soundFx } from "../../lib/soundFx";
 import { getAssetUrl } from "../../lib/assets";
@@ -68,7 +69,7 @@ const DOCK_POSITION_OPTIONS: { id: DockPosition; label: string }[] = [
 const SETTINGS_CATEGORIES = [
   { id: "all", label: "All Settings", icon: GIconSliders },
   { id: "appearance", label: "Appearance", icon: GIconPalette },
-  { id: "wallpaper", label: "Wallpaper & Glass", icon: GIconSparkles },
+  { id: "wallpaper", label: "Wallpaper & Glass", icon: GIconGallery },
   { id: "features", label: "Gravity UI", icon: GIconCpu },
   { id: "widgets", label: "Widgets", icon: GIconLayoutHeader },
   { id: "sound", label: "Sound & Motion", icon: GIconVolume },
@@ -382,7 +383,7 @@ export default function Settings() {
                       : "hover:bg-white/8 text-amber-300/75 hover:text-amber-200"
                   }`}
                 >
-                  <GIconSparkles size={14} className="text-amber-400 shrink-0" />
+                  <GIconLock size={14} className="text-amber-400 shrink-0" />
                   <span className="truncate">Owner Console</span>
                 </button>
               )}
@@ -692,7 +693,7 @@ export default function Settings() {
 
               <div className="flex items-center justify-between gap-1">
                 <div className="flex items-center gap-1.5 min-w-0">
-                  <GIconSparkles size={14} className={themeMode === "night" ? "text-accent" : "text-white/60"} />
+                  <GIconMoon size={14} className={themeMode === "night" ? "text-accent" : "text-white/60"} />
                   <span className="text-xs sm:text-sm font-semibold text-white truncate">Night Mode</span>
                 </div>
                 {themeMode === "night" && (
@@ -1115,7 +1116,7 @@ export default function Settings() {
       {matchesFilter("wallpaper", ["wallpaper", "background", "desktop background", "image", "upload"]) && (
         <section className="space-y-3">
           <GroupHeader
-            icon={GIconSparkles}
+            icon={GIconGallery}
             label="Desktop Wallpaper"
             rightElement={
               <span className="text-[10px] font-mono text-white/40 capitalize">
@@ -1345,7 +1346,7 @@ export default function Settings() {
       {matchesFilter("wallpaper", ["liveshow", "live show", "screensaver", "dark nature", "inactivity"]) && (
         <section className="space-y-3">
           <GroupHeader
-            icon={GIconSparkles}
+            icon={GIconGallery}
             label="Live Show Wallpaper (Dark Nature)"
             rightElement={
               <span
@@ -1471,7 +1472,7 @@ export default function Settings() {
             <div className="pt-2.5 border-t border-white/5 space-y-2">
               <div className="flex items-center justify-between text-xs text-white/80">
                 <div className="flex items-center gap-1.5">
-                  <GIconSparkles size={12} className="text-emerald-400" />
+                  <GIconSliders size={12} className="text-emerald-400" />
                   <span className="text-[11px] font-medium text-white/70">Atmospheric Particles:</span>
                 </div>
                 <span className="text-[11px] font-mono text-accent font-semibold capitalize">
@@ -1550,7 +1551,7 @@ export default function Settings() {
                   className="flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-xl bg-accent text-accent-contrast text-xs font-semibold shadow-md shadow-accent/20 hover:brightness-110 active:scale-95 transition cursor-pointer min-w-0"
                   title="Play screensaver in fullscreen"
                 >
-                  <GIconSparkles size={13} className="shrink-0" />
+                  <GIconLayoutCells size={13} className="shrink-0" />
                   <span className="truncate">Play Fullscreen</span>
                 </button>
               </div>
@@ -1620,8 +1621,12 @@ export default function Settings() {
             </div>
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2.5 min-w-0">
-                <div className="w-8 h-8 rounded-lg bg-indigo-500/20 border border-indigo-500/30 flex items-center justify-center text-indigo-400 shrink-0">
-                  <GIconSparkles size={16} />
+                <div className="w-8 h-8 rounded-lg bg-accent/15 border border-accent/30 flex items-center justify-center text-accent shrink-0">
+                  <svg viewBox="0 0 24 24" className="w-4 h-4" fill="none" aria-hidden="true">
+                    <rect x="2.5" y="7.5" width="19" height="9" rx="4.5" stroke="currentColor" strokeWidth="1.9" />
+                    <circle cx="16.5" cy="12" r="1.6" fill="currentColor" />
+                    <rect x="6" y="10.8" width="6.5" height="2.4" rx="1.2" fill="currentColor" opacity="0.7" />
+                  </svg>
                 </div>
                 <div className="min-w-0">
                   <h4 className="text-xs font-semibold text-white truncate">Dynamic Island (iPhone Style)</h4>
@@ -1977,7 +1982,7 @@ export default function Settings() {
 
       {ownerModeUnlocked && (activeCategory === "owner" || activeCategory === "all") && (
         <section className="space-y-3">
-          <GroupHeader icon={GIconSparkles} label="Owner Console" />
+          <GroupHeader icon={GIconLock} label="Owner Console" />
           <OwnerConsoleSection />
         </section>
       )}

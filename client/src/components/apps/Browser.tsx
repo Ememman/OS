@@ -1789,11 +1789,7 @@ export default function Browser() {
               initial={{ opacity: 0, y: 8, scale: 0.98 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
               transition={{ delay: 0.06, type: "spring", stiffness: 450, damping: 30 }}
-              className={`relative w-full max-w-2xl mb-3 sm:mb-5 transition-[background-color,border-color,box-shadow] duration-150 ${
-                isHomeSearchFocused && homeSuggestions.length > 0
-                  ? "bg-[#181d29]/95 border border-white/30 shadow-[0_16px_45px_rgba(0,0,0,0.7)] backdrop-blur-2xl ring-1 ring-white/15 rounded-2xl overflow-hidden"
-                  : "bg-[#161a25]/85 hover:bg-[#1c2231]/90 border border-white/20 shadow-[0_10px_35px_rgba(0,0,0,0.5)] backdrop-blur-xl rounded-2xl sm:rounded-full"
-              }`}
+              className="relative z-40 w-full max-w-2xl mb-3 sm:mb-5"
             >
               <form
                 onSubmit={(e) => {
@@ -1804,7 +1800,11 @@ export default function Browser() {
                     executeSearch(homeSearchQuery);
                   }
                 }}
-                className="w-full px-3.5 sm:px-4 py-2 sm:py-2.5 flex items-center gap-2.5 sm:gap-3"
+                className={`w-full px-3.5 sm:px-4 py-2 sm:py-2.5 rounded-2xl flex items-center gap-2.5 sm:gap-3 transition-[background-color,border-color,box-shadow] duration-150 ${
+                  isHomeSearchFocused
+                    ? "bg-[#181d29]/95 border border-white/30 shadow-[0_14px_40px_rgba(0,0,0,0.65)] backdrop-blur-2xl ring-1 ring-white/15"
+                    : "bg-[#161a25]/85 hover:bg-[#1c2231]/90 border border-white/20 shadow-[0_10px_35px_rgba(0,0,0,0.5)] backdrop-blur-xl"
+                }`}
               >
                 {isWin ? (
                   <GoogleColorIcon size={16} />
@@ -1885,18 +1885,16 @@ export default function Browser() {
 
               <AnimatePresence>
                 {isHomeSearchFocused && homeSuggestions.length > 0 && (
-                  <div className="border-t border-white/10">
-                    <SuggestionsDropdown
-                      entries={homeSuggestions}
-                      currentQuery={homeSearchQuery}
-                      isWin={isWin}
-                      selectedIndex={selectedSuggestionIdx}
-                      onSelect={handleSelectSuggestion}
-                      onRemoveRecent={removeRecentSearch}
-                      onClearAllRecents={clearAllRecentSearches}
-                      embedded={true}
-                    />
-                  </div>
+                  <SuggestionsDropdown
+                    entries={homeSuggestions}
+                    currentQuery={homeSearchQuery}
+                    isWin={isWin}
+                    selectedIndex={selectedSuggestionIdx}
+                    onSelect={handleSelectSuggestion}
+                    onRemoveRecent={removeRecentSearch}
+                    onClearAllRecents={clearAllRecentSearches}
+                    embedded={false}
+                  />
                 )}
               </AnimatePresence>
             </motion.div>

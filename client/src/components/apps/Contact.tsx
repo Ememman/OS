@@ -9,7 +9,6 @@ import {
   GIconCopy,
   GIconResume,
   GIconLibrary,
-  GIconSparkles,
 } from "../icons/GravityIcons";
 
 interface AvailabilityInfo {
@@ -30,6 +29,24 @@ const SUBJECT_PRESETS = [
 
 export default function Contact() {
   const { openApp, notify } = useOS();
+
+  const containerRef = useRef<HTMLDivElement>(null);
+  const [containerWidth, setContainerWidth] = useState(720);
+
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver((entries) => {
+      const w = entries[0]?.contentRect?.width;
+      if (w) setContainerWidth(w);
+    });
+    ro.observe(el);
+    setContainerWidth(el.clientWidth || 720);
+    return () => ro.disconnect();
+  }, []);
+
+  const isCompact = containerWidth < 460;
+  const isNarrow = containerWidth < 620;
 
   const [availability, setAvailability] = useState<AvailabilityInfo>({
     available: true,
@@ -150,9 +167,10 @@ export default function Contact() {
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        const msg = Array.isArray(data?.details) && data.details.length > 0
-          ? data.details.join(" ")
-          : data?.error || "Could not send message right now.";
+        const msg =
+          Array.isArray(data?.details) && data.details.length > 0
+            ? data.details.join(" ")
+            : data?.error || "Could not send message right now.";
         setErrorMsg(msg);
         return;
       }
@@ -170,41 +188,56 @@ export default function Contact() {
   };
 
   return (
-    <div className="h-full w-full overflow-y-auto thin-scroll bg-[#0a0d14] text-white p-4 sm:p-6">
-      <div className="max-w-2xl mx-auto space-y-5">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-white/10">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-2xl bg-emerald-500/15 border border-emerald-400/30 flex items-center justify-center text-emerald-400 shrink-0">
+    <div
+      ref={containerRef}
+      className={`h-full w-full overflow-y-auto overflow-x-hidden thin-scroll bg-[#0a0d14] text-white ${
+        isCompact ? "p-3" : "p-4 sm:p-6"
+      }`}
+    >
+      <div className="max-w-2xl mx-auto space-y-4 min-w-0">
+        <div
+          className={`flex gap-3 pb-4 border-b border-white/10 ${
+            isNarrow ? "flex-col items-start" : "flex-row items-center justify-between"
+          }`}
+        >
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-10 h-10 rounded-2xl bg-accent/15 border border-accent/30 flex items-center justify-center text-accent shrink-0">
               <GIconMail size={20} />
             </div>
-            <div>
-              <h1 className="font-display text-lg sm:text-xl font-bold tracking-tight">
+            <div className="min-w-0">
+              <h1 className={`font-display font-bold tracking-tight truncate ${isCompact ? "text-base" : "text-lg sm:text-xl"}`}>
                 Contact &amp; Hire Me
               </h1>
-              <p className="text-xs text-white/55">
+              <p className="text-[11px] sm:text-xs text-white/55 break-words">
                 Direct inbox to James Emmanuel Mendoza · {availability.location}
               </p>
             </div>
           </div>
 
           <div
-            className={`inline-flex items-center px-3 py-1.5 rounded-full text-xs font-medium border self-start sm:self-auto ${
+            className={`inline-flex items-center px-3 py-1.5 rounded-full text-[11px] sm:text-xs font-medium border max-w-full ${
               availability.available
-                ? "bg-emerald-500/10 text-emerald-300 border-emerald-400/30"
+                ? "bg-accent/15 text-accent border-accent/35"
                 : "bg-amber-500/10 text-amber-300 border-amber-400/30"
             }`}
           >
-            <span>{availability.label}</span>
+            <span className="truncate">{availability.label}</span>
           </div>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+        <div
+          className={`grid gap-2.5 ${
+            isCompact ? "grid-cols-1" : isNarrow ? "grid-cols-2" : "grid-cols-3"
+          }`}
+        >
           <button
             type="button"
             onClick={handleCopyEmail}
-            className="flex items-center justify-between gap-2 p-3 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/10 transition cursor-pointer text-left"
+            className={`flex items-center justify-between gap-2 p-3 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/10 transition cursor-pointer text-left min-w-0 ${
+              !isCompact && isNarrow ? "col-span-2" : ""
+            }`}
           >
-            <div className="min-w-0">
+            <div className="min-w-0 flex-1">
               <div className="text-[10px] uppercase tracking-wider text-white/40 font-mono">Email</div>
               <div className="text-xs text-white/90 truncate">mendozajamesemmanuel@gmail.com</div>
             </div>
@@ -218,10 +251,10 @@ export default function Contact() {
           <button
             type="button"
             onClick={() => openApp("resume")}
-            className="flex items-center gap-2.5 p-3 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/10 transition cursor-pointer text-left"
+            className="flex items-center gap-2.5 p-3 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/10 transition cursor-pointer text-left min-w-0"
           >
             <GIconResume size={16} className="text-sky-400 shrink-0" />
-            <div className="min-w-0">
+            <div className="min-w-0 flex-1">
               <div className="text-[10px] uppercase tracking-wider text-white/40 font-mono">Credentials</div>
               <div className="text-xs text-white/90 truncate">Open Full Resume</div>
             </div>
@@ -230,10 +263,10 @@ export default function Contact() {
           <button
             type="button"
             onClick={() => openApp("library")}
-            className="flex items-center gap-2.5 p-3 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/10 transition cursor-pointer text-left"
+            className="flex items-center gap-2.5 p-3 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/10 transition cursor-pointer text-left min-w-0"
           >
             <GIconLibrary size={16} className="text-teal-400 shrink-0" />
-            <div className="min-w-0">
+            <div className="min-w-0 flex-1">
               <div className="text-[10px] uppercase tracking-wider text-white/40 font-mono">Portfolio</div>
               <div className="text-xs text-white/90 truncate">Browse Projects</div>
             </div>
@@ -241,12 +274,12 @@ export default function Contact() {
         </div>
 
         {sentConfirmation ? (
-          <div className="p-6 rounded-2xl border border-emerald-400/30 bg-emerald-500/10 text-center space-y-3">
-            <div className="w-11 h-11 rounded-full bg-emerald-500/20 border border-emerald-400/40 flex items-center justify-center mx-auto text-emerald-300">
+          <div className="p-5 sm:p-6 rounded-2xl border border-accent/35 bg-accent/10 text-center space-y-3">
+            <div className="w-11 h-11 rounded-full bg-accent/20 border border-accent/40 flex items-center justify-center mx-auto text-accent">
               <GIconCheck size={22} />
             </div>
             <h2 className="text-base font-semibold text-white">Message Received!</h2>
-            <p className="text-xs sm:text-sm text-white/75 max-w-md mx-auto">{sentConfirmation}</p>
+            <p className="text-xs sm:text-sm text-white/75 max-w-md mx-auto break-words">{sentConfirmation}</p>
             <button
               type="button"
               onClick={() => setSentConfirmation("")}
@@ -256,11 +289,16 @@ export default function Contact() {
             </button>
           </div>
         ) : (
-          <form onSubmit={handleSubmit} className="space-y-4 p-4 sm:p-5 rounded-2xl bg-white/[0.03] border border-white/10">
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-semibold text-white/80 flex items-center gap-1.5">
-                <GIconSparkles size={13} className="text-emerald-400" />
-                Send a Direct Inquiry
+          <form
+            onSubmit={handleSubmit}
+            className={`space-y-4 rounded-2xl bg-white/[0.03] border border-white/10 ${
+              isCompact ? "p-3.5" : "p-4 sm:p-5"
+            }`}
+          >
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <span className="text-xs font-semibold text-white/85 flex items-center gap-1.5">
+                <GIconMail size={13} className="text-accent shrink-0" />
+                <span>Send a Direct Inquiry</span>
               </span>
               <span className="text-[11px] text-white/45">{availability.responseTime}</span>
             </div>
@@ -273,7 +311,7 @@ export default function Contact() {
                   onClick={() => setSubject(preset)}
                   className={`px-2.5 py-1 rounded-full text-[11px] border transition cursor-pointer ${
                     subject === preset
-                      ? "bg-emerald-500/20 border-emerald-400/40 text-emerald-200"
+                      ? "bg-accent/20 border-accent/45 text-white"
                       : "bg-white/5 border-white/10 text-white/60 hover:text-white hover:bg-white/10"
                   }`}
                 >
@@ -282,8 +320,8 @@ export default function Contact() {
               ))}
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div className="space-y-1">
+            <div className={`grid gap-3 ${isNarrow ? "grid-cols-1" : "grid-cols-2"}`}>
+              <div className="space-y-1 min-w-0">
                 <label className="text-[11px] text-white/60 font-medium">Your Name</label>
                 <input
                   type="text"
@@ -292,11 +330,11 @@ export default function Contact() {
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   placeholder="Alex Rivera"
-                  className="w-full px-3 py-2 rounded-xl bg-black/30 border border-white/10 text-xs sm:text-sm text-white placeholder-white/30 outline-none focus:border-emerald-400/60"
+                  className="w-full min-w-0 px-3 py-2 rounded-xl bg-black/30 border border-white/10 text-xs sm:text-sm text-white placeholder-white/30 outline-none focus:border-accent"
                 />
               </div>
 
-              <div className="space-y-1">
+              <div className="space-y-1 min-w-0">
                 <label className="text-[11px] text-white/60 font-medium">Your Email</label>
                 <input
                   type="email"
@@ -305,40 +343,39 @@ export default function Contact() {
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="alex@company.com"
-                  className="w-full px-3 py-2 rounded-xl bg-black/30 border border-white/10 text-xs sm:text-sm text-white placeholder-white/30 outline-none focus:border-emerald-400/60"
+                  className="w-full min-w-0 px-3 py-2 rounded-xl bg-black/30 border border-white/10 text-xs sm:text-sm text-white placeholder-white/30 outline-none focus:border-accent"
                 />
               </div>
             </div>
 
-            <div className="space-y-1">
+            <div className="space-y-1 min-w-0">
               <label className="text-[11px] text-white/60 font-medium">Subject</label>
               <input
                 type="text"
                 maxLength={120}
                 value={subject}
                 onChange={(e) => setSubject(e.target.value)}
-                placeholder="Role, project scope, or question"
-                className="w-full px-3 py-2 rounded-xl bg-black/30 border border-white/10 text-xs sm:text-sm text-white placeholder-white/30 outline-none focus:border-emerald-400/60"
+                placeholder="Project scope, timeline, or question"
+                className="w-full min-w-0 px-3 py-2 rounded-xl bg-black/30 border border-white/10 text-xs sm:text-sm text-white placeholder-white/30 outline-none focus:border-accent"
               />
             </div>
 
-            <div className="space-y-1">
+            <div className="space-y-1 min-w-0">
               <div className="flex items-center justify-between">
                 <label className="text-[11px] text-white/60 font-medium">Message</label>
                 <span className="text-[10px] text-white/35 font-mono">{message.length} / 1500</span>
               </div>
               <textarea
                 required
-                rows={4}
+                rows={isCompact ? 3 : 4}
                 maxLength={1500}
                 value={message}
                 onChange={(e) => setMessage(e.target.value)}
-                placeholder="Share details about your team, role, timeline, or project..."
-                className="w-full px-3 py-2 rounded-xl bg-black/30 border border-white/10 text-xs sm:text-sm text-white placeholder-white/30 outline-none focus:border-emerald-400/60 resize-none"
+                placeholder="Share details about your freelance or part-time project, timeline, or collaboration idea..."
+                className="w-full min-w-0 px-3 py-2 rounded-xl bg-black/30 border border-white/10 text-xs sm:text-sm text-white placeholder-white/30 outline-none focus:border-accent resize-none"
               />
             </div>
 
-            {/* Honeypot anti-spam trap */}
             <div className="absolute -left-[9999px] top-auto w-px h-px overflow-hidden" aria-hidden="true">
               <label htmlFor="contact-website-hp">Website</label>
               <input
@@ -351,21 +388,21 @@ export default function Contact() {
               />
             </div>
 
-            {availability.turnstileSiteKey && (
-              <div ref={turnstileRef} className="pt-1" />
-            )}
+            {availability.turnstileSiteKey && <div ref={turnstileRef} className="pt-1 overflow-x-auto" />}
 
             {errorMsg && (
-              <div className="p-2.5 rounded-xl bg-rose-500/10 border border-rose-500/30 text-xs text-rose-300">
+              <div className="p-2.5 rounded-xl bg-rose-500/10 border border-rose-500/30 text-xs text-rose-300 break-words">
                 {errorMsg}
               </div>
             )}
 
-            <div className="flex items-center justify-end gap-2 pt-1">
+            <div className={`flex pt-1 ${isCompact ? "justify-stretch" : "justify-end"}`}>
               <button
                 type="submit"
                 disabled={submitting}
-                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 disabled:opacity-50 text-slate-950 font-semibold text-xs sm:text-sm transition cursor-pointer shadow-lg shadow-emerald-500/20"
+                className={`inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-accent hover:brightness-110 disabled:opacity-50 text-white font-semibold text-xs sm:text-sm transition cursor-pointer shadow-lg shadow-accent/25 ${
+                  isCompact ? "w-full" : ""
+                }`}
               >
                 <GIconPaperPlane size={14} />
                 <span>{submitting ? "Sending..." : "Send Inquiry"}</span>
