@@ -1,3 +1,5 @@
+import { evaluateMathExpression } from "./mathParser";
+
 export type SupportedLanguage = "web" | "javascript" | "typescript" | "python" | "sql" | "markdown";
 
 export interface LogEntry {
@@ -99,52 +101,94 @@ export async function executeJavaScript(
 ): Promise<{ logs: LogEntry[]; durationMs: number; error?: string }> {
   const logs: LogEntry[] = [];
   const getTime = () => new Date().toLocaleTimeString([], { hour12: false });
-
-  const customConsole = {
-    log: (...args: any[]) => {
-      logs.push({
-        type: "log",
-        args: args.map((a) => (typeof a === "object" ? JSON.stringify(a, null, 2) : String(a))),
-        time: getTime(),
-      });
-    },
-    warn: (...args: any[]) => {
-      logs.push({
-        type: "warn",
-        args: args.map((a) => (typeof a === "object" ? JSON.stringify(a, null, 2) : String(a))),
-        time: getTime(),
-      });
-    },
-    error: (...args: any[]) => {
-      logs.push({
-        type: "error",
-        args: args.map((a) => (typeof a === "object" ? JSON.stringify(a, null, 2) : String(a))),
-        time: getTime(),
-      });
-    },
-    info: (...args: any[]) => {
-      logs.push({
-        type: "info",
-        args: args.map((a) => (typeof a === "object" ? JSON.stringify(a, null, 2) : String(a))),
-        time: getTime(),
-      });
-    },
-  };
-
   const processedCode = isTypeScript ? stripTypeScriptTypes(code) : code;
   const startTime = performance.now();
-  let errorMsg: string | undefined;
 
-  try {
-    const runner = new Function("console", `"use strict";\n${processedCode}`);
-    const result = runner(customConsole);
-    if (result instanceof Promise) {
-      await result;
-    }
-  } catch (err: any) {
-    errorMsg = err.message || String(err);
-    customConsole.error(`Runtime Error: ${errorMsg}`);
-  }
+  const runId = `cp_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+  const safeCode = processedCode.replace(/<\/script>/gi, "<\\/script>");
+  const runnerHtml = `<!DOCTYPE html><html><head><meta charset="UTF-8" /></head><body><script>
+    (function() {
+      const runId = ${JSON.stringify(runId)};
+      const fmt = (a) => {
+        if (typeof a === 'object' && a !== null) {
+          try { return JSON.stringify(a, null, 2); } catch { return String(a); }
+        }
+        return String(a);
+      };
+      const send = (msg) => {
+        try { window.parent.postMessage(Object.assign({ runId }, msg), '*'); } catch (_) {}
+      };
+      console.log = (...args) => send({ type: 'CODEPLAY_JS_LOG', logType: 'log', args: args.map(fmt) });
+      console.warn = (...args) => send({ type: 'CODEPLAY_JS_LOG', logType: 'warn', args: args.map(fmt) });
+      console.error = (...args) => send({ type: 'CODEPLAY_JS_LOG', logType: 'error', args: args.map(fmt) });
+      console.info = (...args) => send({ type: 'CODEPLAY_JS_LOG', logType: 'info', args: args.map(fmt) });
+      window.onerror = (msg) => send({ type: 'CODEPLAY_JS_ERROR', error: String(msg) });
+      window.onunhandledrejection = (ev) => send({ type: 'CODEPLAY_JS_ERROR', error: String(ev && ev.reason || 'Unhandled rejection') });
+
+      (async () => {
+        try {
+          "use strict";
+          ${safeCode}
+          send({ type: 'CODEPLAY_JS_DONE' });
+        } catch (err) {
+          send({ type: 'CODEPLAY_JS_ERROR', error: (err && err.message) ? err.message : String(err) });
+          send({ type: 'CODEPLAY_JS_DONE' });
+        }
+      })();
+    })();
+  </script></body></html>`;
+
+  const errorMsg = await new Promise<string | undefined>((resolve) => {
+    const iframe = document.createElement("iframe");
+    iframe.setAttribute("sandbox", "allow-scripts");
+    iframe.style.display = "none";
+
+    let settled = false;
+    let firstError: string | undefined;
+
+    const cleanup = () => {
+      window.removeEventListener("message", onMessage);
+      clearTimeout(timer);
+      if (iframe.parentNode) iframe.parentNode.removeChild(iframe);
+    };
+
+    const finish = (err?: string) => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      resolve(err ?? firstError);
+    };
+
+    const onMessage = (event: MessageEvent) => {
+      if (event.source !== iframe.contentWindow) return;
+      const data = event.data;
+      if (!data || data.runId !== runId) return;
+
+      if (data.type === "CODEPLAY_JS_LOG" && Array.isArray(data.args)) {
+        const logType: LogEntry["type"] =
+          data.logType === "warn" || data.logType === "error" || data.logType === "info"
+            ? data.logType
+            : "log";
+        logs.push({ type: logType, args: data.args.map(String), time: getTime() });
+      } else if (data.type === "CODEPLAY_JS_ERROR") {
+        const msg = String(data.error || "Runtime error");
+        if (!firstError) firstError = msg;
+        logs.push({ type: "error", args: [`Runtime Error: ${msg}`], time: getTime() });
+      } else if (data.type === "CODEPLAY_JS_DONE") {
+        finish();
+      }
+    };
+
+    const timer = window.setTimeout(() => {
+      const msg = "Execution timed out after 5s";
+      logs.push({ type: "error", args: [`Runtime Error: ${msg}`], time: getTime() });
+      finish(msg);
+    }, 5000);
+
+    window.addEventListener("message", onMessage);
+    iframe.srcdoc = runnerHtml;
+    document.body.appendChild(iframe);
+  });
 
   const durationMs = Math.round((performance.now() - startTime) * 100) / 100;
   return { logs, durationMs, error: errorMsg };
@@ -218,9 +262,31 @@ export async function executePython(
   return { logs, durationMs };
 }
 
+function evalPythonFallbackExpr(expr: string, scope: Record<string, unknown>): unknown {
+  const trimmed = expr.trim();
+  if ((trimmed.startsWith('"') && trimmed.endsWith('"')) || (trimmed.startsWith("'") && trimmed.endsWith("'"))) {
+    return trimmed.slice(1, -1);
+  }
+  if (trimmed === "True") return true;
+  if (trimmed === "False") return false;
+  if (trimmed === "None") return null;
+  if (Object.prototype.hasOwnProperty.call(scope, trimmed)) {
+    return scope[trimmed];
+  }
+  const numericScope: Record<string, number> = {};
+  for (const [k, v] of Object.entries(scope)) {
+    if (typeof v === "number" && Number.isFinite(v)) numericScope[k] = v;
+  }
+  try {
+    return evaluateMathExpression(trimmed, numericScope);
+  } catch {
+    return trimmed.replace(/^['"]|['"]$/g, "");
+  }
+}
+
 function executePythonFallback(code: string, logs: LogEntry[], getTime: () => string) {
   const lines = code.split("\n");
-  const scope: Record<string, any> = {};
+  const scope: Record<string, unknown> = Object.create(null);
 
   for (const rawLine of lines) {
     const line = rawLine.trim();
@@ -229,14 +295,7 @@ function executePythonFallback(code: string, logs: LogEntry[], getTime: () => st
     const printMatch = line.match(/^print\((.*)\)$/);
     if (printMatch) {
       const expr = printMatch[1];
-      let val = "";
-      try {
-        const cleanExpr = expr.replace(/True/g, "true").replace(/False/g, "false").replace(/None/g, "null");
-        const fn = new Function(...Object.keys(scope), `return (${cleanExpr})`);
-        val = String(fn(...Object.values(scope)));
-      } catch {
-        val = expr.replace(/^['"]|['"]$/g, "");
-      }
+      const val = String(evalPythonFallbackExpr(expr, scope));
       logs.push({ type: "log", args: [val], time: getTime() });
       continue;
     }
@@ -245,13 +304,7 @@ function executePythonFallback(code: string, logs: LogEntry[], getTime: () => st
     if (assignMatch) {
       const varName = assignMatch[1];
       const expr = assignMatch[2];
-      try {
-        const cleanExpr = expr.replace(/True/g, "true").replace(/False/g, "false").replace(/None/g, "null");
-        const fn = new Function(...Object.keys(scope), `return (${cleanExpr})`);
-        scope[varName] = fn(...Object.values(scope));
-      } catch {
-        scope[varName] = expr;
-      }
+      scope[varName] = evalPythonFallbackExpr(expr, scope);
     }
   }
 }

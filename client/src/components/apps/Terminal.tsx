@@ -4,6 +4,7 @@ import { fallbackProjects } from "../../data/projects";
 import { fileTree } from "../../data/files";
 import { API_URL } from "../../lib/config";
 import { sessionFetch } from "../../lib/session";
+import { evaluateMathExpression } from "../../lib/mathParser";
 import {
   GIconTerminal,
   GIconFolder,
@@ -65,14 +66,7 @@ type TerminalEntry =
 
 function evalMath(expr: string): { ok: boolean; result?: number | string; error?: string } {
   try {
-    const sanitized = expr.replace(/\^/g, "**");
-    if (!/^[0-9+\-*/()., %^eE\sMath.sqrtcospitannabsceilfloorroundlog]+$/.test(sanitized)) {
-      return { ok: false, error: "Invalid math characters or unsupported syntax." };
-    }
-    const res = Function(`"use strict"; return (${sanitized});`)();
-    if (typeof res !== "number" || isNaN(res)) {
-      return { ok: false, error: "Expression did not evaluate to a valid number." };
-    }
+    const res = evaluateMathExpression(expr);
     return { ok: true, result: Number.isInteger(res) ? res : Number(res.toFixed(6)) };
   } catch (err: any) {
     return { ok: false, error: err?.message || "Math evaluation syntax error" };

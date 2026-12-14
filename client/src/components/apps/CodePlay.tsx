@@ -955,7 +955,7 @@ export default function CodePlay() {
 
                   <iframe
                     title="CodePlay Web Preview"
-                    sandbox="allow-scripts allow-modals"
+                    sandbox="allow-scripts"
                     srcDoc={webSrcDoc}
                     className="w-full h-full flex-1 border-none bg-[#0f111a] block min-h-0"
                   />

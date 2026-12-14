@@ -341,7 +341,10 @@ test("Phase 0: /api/search does not crash, terminal ps/top/kill/motd/guestbook/u
 
   const mineRes = await fetch(`${BASE_URL}/api/games/leaderboard`, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Session ${sess.token}`,
+    },
     body: JSON.stringify({ game: "minesweeper", player: "ZeroCheater", score: 0 }),
   });
   assert.equal(mineRes.status, 400);

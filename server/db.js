@@ -33,6 +33,7 @@ const ChatMessageSchema = new mongoose.Schema(
 const GameScoreSchema = new mongoose.Schema(
   {
     id: { type: String, required: true, unique: true, index: true },
+    sessionId: { type: String, default: "", index: true },
     game: { type: String, required: true, index: true },
     gameName: { type: String, required: true },
     player: { type: String, required: true, index: true },
@@ -143,4 +144,15 @@ export async function connectDB() {
 
     return false;
   }
+}
+
+export async function disconnectDB() {
+  if (retryTimer) {
+    clearTimeout(retryTimer);
+    retryTimer = null;
+  }
+  if (mongoose.connection.readyState !== 0) {
+    await mongoose.connection.close();
+  }
+  isDbConnected = false;
 }
