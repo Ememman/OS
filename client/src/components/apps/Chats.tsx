@@ -24,6 +24,7 @@ import {
 } from "../icons/GravityIcons";
 import { getSocket, getCachedChatInit } from "../../lib/socket";
 import { getChatSession, touchChatActivity, saveChatName, getLastReadChatTs, setLastReadChatTs } from "../../lib/chatSession";
+import { getStoredSession, saveStoredSession, sessionFetch, useSession } from "../../lib/session";
 import { useOS } from "../../store/useOS";
 import { useOutsideClick } from "../../lib/useOutsideClick";
 import { useIsMobile } from "../../lib/useMediaQuery";
@@ -335,13 +336,13 @@ export default function Chats() {
     return clean;
   };
 
-  const session = useMemo(() => getChatSession(), []);
-  const clientId = session.clientId;
+  const chatProfile = useMemo(() => getChatSession(), []);
+  const { sessionId } = useSession();
 
   const cached = getCachedChatInit();
   const [connected, setConnected] = useState(() => getSocket().connected);
   const [connecting, setConnecting] = useState(() => !getSocket().connected);
-  const [name, setName] = useState(() => session.name || cached?.name || "");
+  const [name, setName] = useState(() => chatProfile.name || cached?.name || "");
   const [editingName, setEditingName] = useState(false);
   const [draftName, setDraftName] = useState("");
   const [messages, setMessages] = useState<any[]>(() => scrubChatMessages(cached?.history || []));
@@ -378,8 +379,8 @@ export default function Chats() {
   const usersModalRef = useRef<HTMLDivElement>(null);
   const nameRef = useRef(name);
   nameRef.current = name;
-  const clientIdRef = useRef(clientId);
-  clientIdRef.current = clientId;
+  const sessionIdRef = useRef(sessionId);
+  sessionIdRef.current = sessionId;
   const mySentIds = useRef<Set<string>>(new Set());
   const pendingTexts = useRef<Array<{ tempId: string; text: string; ts: number }>>([]);
   const longPressTimer = useRef<any>(null);
@@ -432,14 +433,13 @@ export default function Chats() {
     if (!lastRead || !showNewDivider) return -1;
     return displayedMessages.findIndex((m) => {
       const isSelf = Boolean(
-        (m.senderId && m.senderId === clientId) ||
+        (sessionId && m.sessionId && m.sessionId === sessionId) ||
         mySentIds.current.has(m.id) ||
-        (m.tempId && mySentIds.current.has(m.tempId)) ||
-        (!m.senderId && name && name.toLowerCase() !== "guest" && m.name === name)
+        (m.tempId && mySentIds.current.has(m.tempId))
       );
       return !isSelf && m.ts > lastRead;
     });
-  }, [displayedMessages, showNewDivider, clientId, name]);
+  }, [displayedMessages, showNewDivider, sessionId]);
 
   const markAsRead = useCallback(() => {
     setShowNewDivider(false);
@@ -536,20 +536,23 @@ export default function Chats() {
       setConnected(true);
       setConnecting(false);
       const cur = getChatSession();
-      socket.emit("chat:join", { clientId: cur.clientId, name: cur.name });
-      if (cur.name) socket.emit("chat:rename", cur.name);
+      socket.emit("chat:join", { name: cur.name });
     };
     const onDisconnect = () => {
       setConnected(false);
       setConnecting(false);
     };
     const onConnecting = () => setConnecting(true);
-    const onInit = ({ name: serverName, history, pinned, users, online: onlineCount }: any) => {
+    const onInit = ({ sessionId: srvSessionId, token: srvToken, name: serverName, history, pinned, users, online: onlineCount }: any) => {
       touchChatActivity();
       setConnected(true);
       setConnecting(false);
+      if (srvSessionId && srvToken) {
+        saveStoredSession({ sessionId: String(srvSessionId), token: String(srvToken) });
+      }
+      const activeSessionId = String(srvSessionId || getStoredSession()?.sessionId || sessionIdRef.current || "");
       const cur = getChatSession();
-      const chosenName = cur.name || serverName || "Guest";
+      const chosenName = serverName || cur.name || "Guest";
       setName(chosenName);
       saveChatName(chosenName);
 
@@ -557,8 +560,8 @@ export default function Chats() {
         setUserReactions((prev) => {
           const merged = { ...prev };
           for (const h of history) {
-            if (h.userReactions && h.userReactions[cur.clientId]) {
-              merged[h.id] = h.userReactions[cur.clientId];
+            if (activeSessionId && h.userReactions && h.userReactions[activeSessionId]) {
+              merged[h.id] = h.userReactions[activeSessionId];
             }
           }
           try {
@@ -585,9 +588,10 @@ export default function Chats() {
       setMessages((m) => {
         if (m.some((x) => x.id === msg.id)) return m;
 
+        const currentSid = getStoredSession()?.sessionId || sessionIdRef.current;
         const isFromThisClient = Boolean(
           (msg.tempId && mySentIds.current.has(msg.tempId)) ||
-          (msg.senderId && msg.senderId === clientIdRef.current) ||
+          (currentSid && msg.sessionId && msg.sessionId === currentSid) ||
           pendingTexts.current.some(
             (p) => p.text === msg.text && Math.abs(msg.ts - p.ts) < 30000
           )
@@ -617,7 +621,7 @@ export default function Chats() {
               ? { ...msg.replyTo, text: "Removed message", removed: true }
               : msg.replyTo
             : undefined,
-          senderId: msg.senderId || (isFromThisClient ? clientIdRef.current : undefined),
+          sessionId: msg.sessionId || (isFromThisClient ? currentSid : undefined),
           reactions: isRemoved ? {} : normalizeReactions(msg.reactions),
         };
 
@@ -637,15 +641,17 @@ export default function Chats() {
         return [...m, normalizedMsg];
       });
 
-      if (chatSound && msg.senderId !== clientIdRef.current && !mySentIds.current.has(msg.id)) {
+      const currentSid = getStoredSession()?.sessionId || sessionIdRef.current;
+      if (chatSound && msg.sessionId !== currentSid && !mySentIds.current.has(msg.id)) {
         playPing();
       }
     };
-    const onReacted = ({ id, emoji, reactions, senderId, userReactions: srvUserReactions, removed }: any) => {
+    const onReacted = ({ id, emoji, reactions, sessionId: actorSessionId, userReactions: srvUserReactions, removed }: any) => {
       touchChatActivity();
       const canonicalKey = UNICODE_TO_KEY[emoji] || emoji || "heart";
+      const currentSid = getStoredSession()?.sessionId || sessionIdRef.current;
 
-      const isFromMe = Boolean(senderId && senderId === clientIdRef.current);
+      const isFromMe = Boolean(currentSid && actorSessionId && actorSessionId === currentSid);
       if (isFromMe) {
         setUserReactions((prev) => {
           const next = { ...prev };
@@ -690,11 +696,11 @@ export default function Chats() {
             }
           }
           const nextUserReactions = { ...(srvUserReactions || x.userReactions || {}) };
-          if (senderId) {
+          if (actorSessionId) {
             if (removed) {
-              delete nextUserReactions[senderId];
+              delete nextUserReactions[actorSessionId];
             } else {
-              nextUserReactions[senderId] = canonicalKey;
+              nextUserReactions[actorSessionId] = canonicalKey;
             }
           }
           return { ...x, reactions: nextReactions, userReactions: nextUserReactions };
@@ -726,7 +732,15 @@ export default function Chats() {
       notify("Anti-Flood Notice", rateMsg || "Please wait a moment before sending more messages.", "warning", 3500);
     };
 
-    const onMessageRemoved = ({ id, name: removedByName, senderId: removedBySenderId }: { id: string; name?: string; senderId?: string }) => {
+    const onRenameRejected = ({ error, name: currentName }: any) => {
+      if (currentName) {
+        setName(currentName);
+        saveChatName(currentName);
+      }
+      notify("Reserved Name", error || "That display name is reserved. Please choose another.", "warning", 3200);
+    };
+
+    const onMessageRemoved = ({ id, name: removedByName, sessionId: removedBySessionId }: { id: string; name?: string; sessionId?: string }) => {
       setMessages((m) =>
         m.map((x) => {
           if (x.id === id) {
@@ -737,7 +751,7 @@ export default function Chats() {
               reactions: {},
               userReactions: {},
               name: x.name || removedByName || "Guest",
-              senderId: x.senderId || removedBySenderId,
+              sessionId: x.sessionId || removedBySessionId,
             };
           }
           if (x.replyTo && x.replyTo.id === id) {
@@ -758,8 +772,8 @@ export default function Chats() {
       setReplyTarget((curr) => (curr?.id === id ? null : curr));
     };
 
-    const onMessageDeleted = ({ id, name: removedByName, senderId: removedBySenderId }: { id: string; removed?: boolean; name?: string; senderId?: string }) => {
-      onMessageRemoved({ id, name: removedByName, senderId: removedBySenderId });
+    const onMessageDeleted = ({ id, name: removedByName, sessionId: removedBySessionId }: { id: string; removed?: boolean; name?: string; sessionId?: string }) => {
+      onMessageRemoved({ id, name: removedByName, sessionId: removedBySessionId });
     };
 
     socket.on("connect", onConnect);
@@ -773,6 +787,7 @@ export default function Chats() {
     socket.on("chat:pinned", onPinned);
     socket.on("chat:typing", onTyping);
     socket.on("chat:rate_limited", onRateLimited);
+    socket.on("chat:rename_rejected", onRenameRejected);
     socket.on("chat:message_deleted", onMessageDeleted);
     socket.on("chat:message_removed", onMessageRemoved);
 
@@ -794,6 +809,7 @@ export default function Chats() {
       socket.off("chat:pinned", onPinned);
       socket.off("chat:typing", onTyping);
       socket.off("chat:rate_limited", onRateLimited);
+      socket.off("chat:rename_rejected", onRenameRejected);
       socket.off("chat:message_deleted", onMessageDeleted);
       socket.off("chat:message_removed", onMessageRemoved);
     };
@@ -863,7 +879,6 @@ export default function Chats() {
           id,
           emoji: unicodeEmoji,
           key: canonicalKey,
-          senderId: clientIdRef.current,
           action: "remove",
         });
 
@@ -876,7 +891,8 @@ export default function Chats() {
                 if (current[canonicalKey] === 0) delete current[canonicalKey];
               }
               const userRx = { ...(x.userReactions || {}) };
-              delete userRx[clientIdRef.current];
+              const sid = getStoredSession()?.sessionId || sessionIdRef.current;
+              if (sid) delete userRx[sid];
               return { ...x, reactions: current, userReactions: userRx };
             }
             return x;
@@ -903,7 +919,6 @@ export default function Chats() {
       id,
       emoji: unicodeEmoji,
       key: canonicalKey,
-      senderId: clientIdRef.current,
       action: "add",
     });
 
@@ -923,7 +938,8 @@ export default function Chats() {
         if (x.id === id) {
           const current = normalizeReactions(x.reactions);
           current[canonicalKey] = (current[canonicalKey] || 0) + 1;
-          const userRx = { ...(x.userReactions || {}), [clientIdRef.current]: canonicalKey };
+          const sid = getStoredSession()?.sessionId || sessionIdRef.current;
+          const userRx = sid ? { ...(x.userReactions || {}), [sid]: canonicalKey } : { ...(x.userReactions || {}) };
           return { ...x, reactions: current, userReactions: userRx };
         }
         return x;
@@ -962,10 +978,9 @@ export default function Chats() {
       setPinnedList((p) => p.filter((x) => x.id !== id));
       setActiveReactionMenu(null);
       setReplyTarget((curr) => (curr?.id === id ? null : curr));
-      socket.emit("chat:delete", { id, senderId: clientIdRef.current });
-      fetch(`${API_URL}/api/chat/${id}`, {
+      socket.emit("chat:delete", { id });
+      sessionFetch(`${API_URL}/api/chat/${id}`, {
         method: "DELETE",
-        headers: { "x-client-id": clientIdRef.current },
       }).catch(() => {});
       if (chatSound) soundFx.playPop();
       notify("Message Removed", "You removed a message.", "info", 2000);
@@ -982,10 +997,12 @@ export default function Chats() {
     mySentIds.current.add(tempId);
     pendingTexts.current.push({ tempId, text: t, ts: Date.now() });
 
+    const currentSid = getStoredSession()?.sessionId || sessionIdRef.current;
+
     if (!connected && !connecting) {
       const localMsg = {
         id: tempId,
-        senderId: clientId,
+        sessionId: currentSid,
         name: currentName,
         text: t,
         ts: Date.now(),
@@ -1008,7 +1025,7 @@ export default function Chats() {
 
         const botMsg = {
           id: `bot-${Date.now()}`,
-          senderId: "bot",
+          sessionId: "bot",
           name: "Portfolio Bot",
           text: reply,
           ts: Date.now(),
@@ -1023,7 +1040,7 @@ export default function Chats() {
     const optimistic = {
       id: tempId,
       tempId,
-      senderId: clientId,
+      sessionId: currentSid,
       name: currentName,
       text: t,
       ts: Date.now(),
@@ -1035,8 +1052,6 @@ export default function Chats() {
 
     const payload = {
       text: t,
-      senderId: clientId,
-      senderName: currentName,
       tempId,
       replyTo: replyTarget || undefined
     };
@@ -1062,7 +1077,7 @@ export default function Chats() {
         mySentIds.current.add(res.message.id);
         const resolved = {
           ...res.message,
-          senderId: res.message.senderId || clientIdRef.current,
+          sessionId: res.message.sessionId || getStoredSession()?.sessionId || sessionIdRef.current,
           reactions: normalizeReactions(res.message.reactions)
         };
         setMessages((m) => {
@@ -1093,9 +1108,13 @@ export default function Chats() {
   const saveName = () => {
     const clean = draftName.trim().slice(0, 20);
     if (clean) {
-      getSocket().emit("chat:rename", clean);
-      setName(clean);
-      saveChatName(clean);
+      getSocket().emit("chat:rename", clean, (res: any) => {
+        if (res?.ok === false) {
+          return;
+        }
+        setName(clean);
+        saveChatName(clean);
+      });
     }
     setEditingName(false);
   };
@@ -1177,11 +1196,11 @@ export default function Chats() {
                   <div className="max-h-44 overflow-y-auto thin-scroll space-y-1">
                     {activeUsers && activeUsers.length > 0 ? (
                       activeUsers.map((u, i) => {
-                        const isMe = (u.clientId && u.clientId === clientId) || u.name === name;
+                        const isMe = Boolean((sessionId && u.sessionId && u.sessionId === sessionId) || (!u.sessionId && u.name === name));
                         const isIdle = Boolean(u.lastActive && Date.now() - u.lastActive > 120000);
                         return (
                           <div
-                            key={u.clientId || i}
+                            key={u.sessionId || i}
                             className={`flex items-center gap-2 px-2 py-1.5 rounded-lg border ${
                               isMe ? "bg-accent/15 border-accent/30" : "bg-white/5 border-white/5"
                             }`}
@@ -1334,14 +1353,13 @@ export default function Chats() {
 
         {displayedMessages.map((m, idx) => {
           const isSelf = Boolean(
-            (m.senderId && m.senderId === clientId) ||
+            (sessionId && m.sessionId && m.sessionId === sessionId) ||
             mySentIds.current.has(m.id) ||
-            (m.tempId && mySentIds.current.has(m.tempId)) ||
-            (!m.senderId && name && name.toLowerCase() !== "guest" && m.name === name)
+            (m.tempId && mySentIds.current.has(m.tempId))
           );
           const color = nameColor(m.name);
           const isPinned = pinnedList.some((p) => p.id === m.id);
-          const myReactionOnMsg = userReactions[m.id] || (m.userReactions && m.userReactions[clientId]);
+          const myReactionOnMsg = userReactions[m.id] || (sessionId && m.userReactions && m.userReactions[sessionId]);
           const hasAlreadyReacted = Boolean(myReactionOnMsg);
           const isFirstUnread = showNewDivider && idx === firstUnreadIndex;
           const msgDateInfo = formatChatDateTime(m.ts);
@@ -1354,8 +1372,8 @@ export default function Chats() {
             Boolean(
               a &&
               b &&
-              ((a.senderId && b.senderId && a.senderId === b.senderId) ||
-                (!a.senderId && !b.senderId && a.name && b.name && a.name === b.name))
+              ((a.sessionId && b.sessionId && a.sessionId === b.sessionId) ||
+                (!a.sessionId && !b.sessionId && a.name && b.name && a.name === b.name))
             );
 
           const isGroupedWithPrev = Boolean(

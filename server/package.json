@@ -14,7 +14,7 @@
     "dev:nest": "tsx watch --tsconfig tsconfig.json src/main.ts",
     "start:nest": "tsx --tsconfig tsconfig.json src/main.ts",
     "build:nest": "tsc",
-    "test": "node --check index.js"
+    "test": "node --check index.js && node --test tests/*.test.js"
   },
   "keywords": [],
   "author": "",

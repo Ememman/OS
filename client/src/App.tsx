@@ -33,6 +33,7 @@ import LiveShowWallpaper from "./components/LiveShowWallpaper";
 import DynamicIsland from "./components/DynamicIsland";
 import { touchChatActivity } from "./lib/chatSession";
 import { API_URL } from "./lib/config";
+import { ensureSession } from "./lib/session";
 import { getSocket } from "./lib/socket";
 import PhotoWidget from "./components/widgets/PhotoWidget";
 import WeatherWidget from "./components/widgets/WeatherWidget";
@@ -261,6 +262,7 @@ export default function App() {
   }, [toggleSpotlight, toggleMissionControl]);
 
   useEffect(() => {
+    void ensureSession();
     getSocket();
 
     const checkRealUpdates = async () => {

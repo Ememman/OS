@@ -32,6 +32,107 @@ dns.setDefaultResultOrder("ipv4first");
 
 const app = express();
 const PORT = process.env.PORT || 4000;
+const IS_PRODUCTION = process.env.NODE_ENV === "production";
+const CONFIGURED_SESSION_SECRET = (process.env.SESSION_SECRET || "").trim();
+const CONFIGURED_ADMIN_KEY = (process.env.ADMIN_API_KEY || "").trim();
+
+if (IS_PRODUCTION) {
+  if (CONFIGURED_SESSION_SECRET.length < 32) {
+    console.error("[Security] FATAL: SESSION_SECRET must be set and at least 32 characters in production.");
+    process.exit(1);
+  }
+  if (CONFIGURED_ADMIN_KEY.length < 32) {
+    console.error("[Security] FATAL: ADMIN_API_KEY must be set and at least 32 characters in production.");
+    process.exit(1);
+  }
+}
+
+const SESSION_SECRET = CONFIGURED_SESSION_SECRET || crypto.randomBytes(32).toString("hex");
+if (!CONFIGURED_SESSION_SECRET && process.env.NODE_ENV !== "test") {
+  console.warn("[Security] SESSION_SECRET not set — using ephemeral development secret.");
+}
+
+const SAFE_ID_RE = /^[\w-]{1,64}$/;
+const FORBIDDEN_OBJECT_KEYS = new Set(["__proto__", "constructor", "prototype"]);
+function isSafeResourceId(id) {
+  return typeof id === "string" && SAFE_ID_RE.test(id) && !FORBIDDEN_OBJECT_KEYS.has(id);
+}
+
+const sessionIdNano = customAlphabet("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz", 12);
+const SESSION_ID_RE = /^[A-Za-z0-9_-]{8,32}$/;
+
+function signSessionPayload(payloadB64) {
+  return crypto.createHmac("sha256", SESSION_SECRET).update(payloadB64).digest("base64url");
+}
+
+function issueSessionToken() {
+  const sessionId = sessionIdNano();
+  const payload = Buffer.from(
+    JSON.stringify({ sid: sessionId, iat: Math.floor(Date.now() / 1000) }),
+    "utf8"
+  ).toString("base64url");
+  const sig = signSessionPayload(payload);
+  return { sessionId, token: `${payload}.${sig}` };
+}
+
+function verifySessionToken(rawToken) {
+  if (typeof rawToken !== "string") return null;
+  const trimmed = rawToken.trim();
+  const dotIdx = trimmed.indexOf(".");
+  if (dotIdx <= 0 || dotIdx !== trimmed.lastIndexOf(".")) return null;
+  const payloadB64 = trimmed.slice(0, dotIdx);
+  const providedSig = trimmed.slice(dotIdx + 1);
+  if (!payloadB64 || !providedSig) return null;
+
+  const expectedSig = signSessionPayload(payloadB64);
+  const a = Buffer.from(providedSig, "utf8");
+  const b = Buffer.from(expectedSig, "utf8");
+  if (a.length !== b.length) return null;
+  try {
+    if (!crypto.timingSafeEqual(a, b)) return null;
+    const parsed = JSON.parse(Buffer.from(payloadB64, "base64url").toString("utf8"));
+    if (!parsed || typeof parsed.sid !== "string" || !SESSION_ID_RE.test(parsed.sid)) return null;
+    return { sessionId: parsed.sid, iat: Number(parsed.iat) || 0, token: trimmed };
+  } catch {
+    return null;
+  }
+}
+
+function getVerifiedSessionFromReq(req) {
+  const authHeader = String(req.headers.authorization || "").trim();
+  if (!/^Session\s+/i.test(authHeader)) return null;
+  const token = authHeader.replace(/^Session\s+/i, "").trim();
+  return verifySessionToken(token);
+}
+
+const RESERVED_DISPLAY_NAMES = new Set([
+  "admin",
+  "administrator",
+  "system",
+  "owner",
+  "moderator",
+  "mod",
+  "staff",
+  "root",
+  "support",
+  "james",
+  "emman",
+  "ememman",
+  "jamesmendoza",
+  "jamesemmanuelmendoza",
+  "portfolioos",
+  "portfoliobot",
+  "you",
+]);
+
+function isReservedDisplayName(name) {
+  if (typeof name !== "string") return false;
+  const compact = name.toLowerCase().replace(/[^a-z0-9]/g, "");
+  if (!compact) return false;
+  if (RESERVED_DISPLAY_NAMES.has(compact)) return true;
+  if (/^(admin|system|owner|moderator)\d*$/i.test(compact)) return true;
+  return false;
+}
 
 app.disable("x-powered-by");
 app.set("trust proxy", 1);
@@ -92,6 +193,46 @@ try {
 }
 app.use(express.json({ limit: "512kb" }));
 app.use(express.urlencoded({ extended: true, limit: "512kb" }));
+
+let lastNetworkSample = Date.now();
+let cumulativeRxBytes = 0;
+let cumulativeTxBytes = 0;
+let lastSampleRxBytes = 0;
+let lastSampleTxBytes = 0;
+let currentRxKbps = 0;
+let currentTxKbps = 0;
+
+app.use((req, res, next) => {
+  const headerContentLength = Number(req.headers["content-length"]);
+  const headerBytes = Buffer.byteLength(`${req.method} ${req.originalUrl || req.url || ""}`) + 128;
+  const bodyBytes = Number.isFinite(headerContentLength) && headerContentLength > 0
+    ? headerContentLength
+    : req.body && typeof req.body === "object" && Object.keys(req.body).length > 0
+      ? Buffer.byteLength(JSON.stringify(req.body))
+      : 0;
+  cumulativeRxBytes += headerBytes + bodyBytes;
+
+  const origWrite = res.write;
+  const origEnd = res.end;
+  let resBytes = 0;
+
+  res.write = function (chunk, ...args) {
+    if (chunk) {
+      resBytes += Buffer.isBuffer(chunk) ? chunk.length : Buffer.byteLength(String(chunk));
+    }
+    return origWrite.apply(res, [chunk, ...args]);
+  };
+
+  res.end = function (chunk, ...args) {
+    if (chunk) {
+      resBytes += Buffer.isBuffer(chunk) ? chunk.length : Buffer.byteLength(String(chunk));
+    }
+    cumulativeTxBytes += resBytes;
+    return origEnd.apply(res, [chunk, ...args]);
+  };
+
+  next();
+});
 
 function isAdminRequest(req) {
   const configuredKey = (process.env.ADMIN_API_KEY || "").trim();
@@ -282,24 +423,38 @@ app.use(
   })
 );
 
+app.post("/api/session", (req, res) => {
+  const existing = getVerifiedSessionFromReq(req);
+  if (existing) {
+    return res.json({ ok: true, sessionId: existing.sessionId, token: existing.token });
+  }
+  const issued = issueSessionToken();
+  return res.status(201).json({ ok: true, sessionId: issued.sessionId, token: issued.token });
+});
+
 app.get("/api/activity/feed", (req, res) => res.json(activityFeed));
 
 app.get("/api/projects", (req, res) => res.json(projects));
 
 let liveUpdates = [...updates];
-const updateReactions = {};
+const updateReactions = new Map();
 
 liveUpdates.forEach((u) => {
-  updateReactions[u.id] = {
+  updateReactions.set(u.id, {
     heart: 0,
     fire: 0,
     rocket: 0,
     party: 0,
     total: 0
-  };
+  });
 });
 
 let lastGithubSync = 0;
+let lastGithubAttemptAt = 0;
+let githubFailureCount = 0;
+let githubBackoffUntil = 0;
+let githubRateLimitResetAt = 0;
+let githubDataStale = false;
 let fullGithubBackfillDone = false;
 let githubSyncInFlight = null;
 let repoStats = { total: 280, merged: 280, open: 0, closed: 280 };
@@ -416,8 +571,18 @@ function normalizeGithubPrItem(pr, existingPinned = false) {
 
 async function syncGithubUpdates(forceFull = false) {
   if (githubSyncInFlight) return githubSyncInFlight;
-  if (!forceFull && fullGithubBackfillDone && Date.now() - lastGithubSync < 60000) return;
-  lastGithubSync = Date.now();
+  const now = Date.now();
+  if (!forceFull && fullGithubBackfillDone && now - lastGithubSync < 60000) return;
+  if (!forceFull && (now < githubBackoffUntil || now < githubRateLimitResetAt)) {
+    githubDataStale = true;
+    return;
+  }
+  if (forceFull && now < githubRateLimitResetAt) {
+    githubDataStale = true;
+    return;
+  }
+
+  lastGithubAttemptAt = now;
 
   githubSyncInFlight = (async () => {
     try {
@@ -425,13 +590,22 @@ async function syncGithubUpdates(forceFull = false) {
       const maxPages = !fullGithubBackfillDone || forceFull ? 10 : 1;
       const fetchedPulls = [];
       let reachedEnd = false;
+      let encounteredFailure = false;
 
       for (let page = 1; page <= maxPages; page++) {
         const res = await fetch(
           `https://api.github.com/repos/Ememman/OS/pulls?state=all&per_page=100&page=${page}`,
-          { headers }
+          { headers, signal: AbortSignal.timeout(8000) }
         );
-        if (!res.ok) break;
+        const remaining = res.headers.get("x-ratelimit-remaining");
+        const resetHeader = Number(res.headers.get("x-ratelimit-reset") || 0);
+        if (remaining === "0" && resetHeader > 0) {
+          githubRateLimitResetAt = Math.min(resetHeader * 1000, Date.now() + 10 * 60 * 1000);
+        }
+        if (!res.ok) {
+          encounteredFailure = true;
+          break;
+        }
         const pagePulls = await res.json();
         if (!Array.isArray(pagePulls) || pagePulls.length === 0) {
           reachedEnd = true;
@@ -442,9 +616,27 @@ async function syncGithubUpdates(forceFull = false) {
           reachedEnd = true;
           break;
         }
+        if (remaining === "0") {
+          encounteredFailure = true;
+          break;
+        }
       }
 
-      if (fetchedPulls.length === 0) return;
+      if (encounteredFailure && fetchedPulls.length === 0) {
+        githubFailureCount++;
+        const backoffMs = Math.min(10 * 60 * 1000, 15000 * Math.pow(2, githubFailureCount - 1));
+        githubBackoffUntil = Date.now() + backoffMs;
+        githubDataStale = true;
+        return;
+      }
+
+      if (fetchedPulls.length === 0) {
+        lastGithubSync = Date.now();
+        githubFailureCount = 0;
+        githubBackoffUntil = 0;
+        githubDataStale = false;
+        return;
+      }
 
       for (const pr of fetchedPulls) {
         const id = `pr-${pr.number}`;
@@ -457,13 +649,25 @@ async function syncGithubUpdates(forceFull = false) {
         } else {
           liveUpdates.push(prItem);
         }
-        if (!updateReactions[id]) {
-          updateReactions[id] = { heart: 0, fire: 0, rocket: 0, party: 0, total: 0 };
+        if (!updateReactions.has(id)) {
+          updateReactions.set(id, { heart: 0, fire: 0, rocket: 0, party: 0, total: 0 });
         }
       }
 
       if (reachedEnd) {
         fullGithubBackfillDone = true;
+      }
+
+      lastGithubSync = Date.now();
+      if (encounteredFailure) {
+        githubFailureCount++;
+        const backoffMs = Math.min(10 * 60 * 1000, 15000 * Math.pow(2, githubFailureCount - 1));
+        githubBackoffUntil = Date.now() + backoffMs;
+        githubDataStale = true;
+      } else {
+        githubFailureCount = 0;
+        githubBackoffUntil = 0;
+        githubDataStale = false;
       }
 
       const prItems = liveUpdates.filter((u) => typeof u.prNumber === "number");
@@ -476,6 +680,10 @@ async function syncGithubUpdates(forceFull = false) {
       repoStats.closed = Math.max(0, repoStats.total - openCount);
       repoStats.merged = Math.max(mergedCount, repoStats.closed);
     } catch {
+      githubFailureCount++;
+      const backoffMs = Math.min(10 * 60 * 1000, 15000 * Math.pow(2, githubFailureCount - 1));
+      githubBackoffUntil = Date.now() + backoffMs;
+      githubDataStale = true;
     } finally {
       githubSyncInFlight = null;
     }
@@ -483,10 +691,12 @@ async function syncGithubUpdates(forceFull = false) {
 
   return githubSyncInFlight;
 }
-syncGithubUpdates(true).catch(() => {});
+if (process.env.NODE_ENV !== "test" && process.env.SKIP_STARTUP_SYNC !== "true") {
+  syncGithubUpdates(true).catch(() => {});
+}
 
 app.get("/api/updates/stats", (req, res) => {
-  res.json(repoStats);
+  res.json({ ...repoStats, lastAttemptAt: lastGithubAttemptAt, stale: githubDataStale });
 });
 
 app.get("/api/updates", async (req, res) => {
@@ -494,31 +704,34 @@ app.get("/api/updates", async (req, res) => {
   res.setHeader("X-Total-Count", String(repoStats.total));
   res.setHeader("X-Merged-Count", String(repoStats.merged));
   res.setHeader("X-Open-Count", String(repoStats.open));
+  if (githubDataStale) {
+    res.setHeader("X-Stale", "true");
+  }
   const { tag, category, priority, status, q, sort } = req.query;
   let list = [...liveUpdates];
 
   const catFilter = category || tag;
   if (catFilter && catFilter !== "all") {
-    list = list.filter((u) => u.category?.toLowerCase() === String(catFilter).toLowerCase());
+    list = list.filter((u) => (u.category || u.tag || "").toLowerCase() === String(catFilter).toLowerCase());
   }
   if (priority && priority !== "all") {
-    list = list.filter((u) => u.priority?.toLowerCase() === String(priority).toLowerCase());
+    list = list.filter((u) => (u.priority || "").toLowerCase() === String(priority).toLowerCase());
   }
   if (status && status !== "all") {
-    list = list.filter((u) => u.status?.toLowerCase() === String(status).toLowerCase());
+    list = list.filter((u) => (u.status || "").toLowerCase() === String(status).toLowerCase());
   }
   if (q) {
     const query = String(q).toLowerCase();
     list = list.filter(
       (u) =>
-        u.title.toLowerCase().includes(query) ||
-        u.body.toLowerCase().includes(query) ||
+        (u.title || "").toLowerCase().includes(query) ||
+        (u.body || "").toLowerCase().includes(query) ||
         (u.branch && u.branch.toLowerCase().includes(query)) ||
         (u.prNumber && String(u.prNumber).includes(query))
     );
   }
   if (sort === "popular") {
-    list.sort((a, b) => (updateReactions[b.id]?.total || 0) - (updateReactions[a.id]?.total || 0));
+    list.sort((a, b) => (updateReactions.get(b.id)?.total || 0) - (updateReactions.get(a.id)?.total || 0));
   } else if (sort === "oldest") {
     list.sort((a, b) => (a.prNumber || 0) - (b.prNumber || 0));
   } else if (sort === "number") {
@@ -535,8 +748,12 @@ app.get("/api/updates", async (req, res) => {
 
 app.post("/api/updates/sync", async (req, res) => {
   lastGithubSync = 0;
+  githubBackoffUntil = 0;
   await syncGithubUpdates(true).catch(() => {});
-  res.json({ ok: true, count: liveUpdates.length, updates: liveUpdates });
+  if (githubDataStale) {
+    res.setHeader("X-Stale", "true");
+  }
+  res.json({ ok: true, count: liveUpdates.length, stale: githubDataStale, updates: liveUpdates });
 });
 
 app.post("/api/updates", strictSubmissionLimiter, (req, res) => {
@@ -561,13 +778,14 @@ app.post("/api/updates", strictSubmissionLimiter, (req, res) => {
     id: `u-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
     date: date || new Date().toISOString().slice(0, 10),
     tag: finalTag,
+    category: finalTag,
     title: cleanTitle,
     body: cleanBody,
     pinned: Boolean(pinned)
   };
 
   liveUpdates.unshift(newUpdate);
-  updateReactions[newUpdate.id] = { heart: 1, fire: 0, rocket: 0, party: 0, total: 1 };
+  updateReactions.set(newUpdate.id, { heart: 1, fire: 0, rocket: 0, party: 0, total: 1 });
 
   io.emit("update:new", newUpdate);
   addActivity("update", `New update published: "${newUpdate.title}"`);
@@ -576,40 +794,52 @@ app.post("/api/updates", strictSubmissionLimiter, (req, res) => {
 
 app.post("/api/updates/:id/react", (req, res) => {
   const { id } = req.params;
+  if (!isSafeResourceId(id)) {
+    return res.status(404).json({ ok: false, error: "Update not found" });
+  }
+  const u = liveUpdates.find((item) => item.id === id);
+  if (!u) {
+    return res.status(404).json({ ok: false, error: "Update not found" });
+  }
+
   const { type = "heart" } = req.body || {};
   const validTypes = ["heart", "fire", "rocket", "party"];
   const reactionType = validTypes.includes(type) ? type : "heart";
 
-  if (!updateReactions[id]) {
-    updateReactions[id] = { heart: 0, fire: 0, rocket: 0, party: 0, total: 0 };
+  let record = updateReactions.get(id);
+  if (!record) {
+    record = { heart: 0, fire: 0, rocket: 0, party: 0, total: 0 };
+    updateReactions.set(id, record);
   }
 
-  updateReactions[id][reactionType] = (updateReactions[id][reactionType] || 0) + 1;
-  updateReactions[id].total = (updateReactions[id].total || 0) + 1;
+  record[reactionType] = (record[reactionType] || 0) + 1;
+  record.total = (record.total || 0) + 1;
 
-  const count = updateReactions[id].total;
+  const count = record.total;
   io.emit("update:reacted", {
     id,
     type: reactionType,
     count,
-    reactions: updateReactions[id]
+    reactions: record
   });
 
-  const u = liveUpdates.find((item) => item.id === id);
-  addActivity("update", `Update "${u ? u.title : id}" received a ${reactionType} reaction`);
-  res.json({ id, count, reactions: updateReactions[id] });
+  addActivity("update", `Update "${u.title}" received a ${reactionType} reaction`);
+  res.json({ id, count, reactions: record });
 });
 
 app.get("/api/updates/reactions", (req, res) => {
-  const counts = {};
-  for (const [key, val] of Object.entries(updateReactions)) {
+  const counts = Object.create(null);
+  const detailed = Object.create(null);
+  for (const [key, val] of updateReactions.entries()) {
     counts[key] = val.total;
+    detailed[key] = val;
   }
-  res.json({ counts, detailed: updateReactions });
+  res.json({ counts, detailed });
 });
 
 app.post("/api/updates/:id/pin", (req, res) => {
   const { id } = req.params;
+  if (!isSafeResourceId(id)) return res.status(404).json({ error: "Update not found" });
   const updateItem = liveUpdates.find((u) => u.id === id);
   if (!updateItem) return res.status(404).json({ error: "Update not found" });
 
@@ -620,10 +850,11 @@ app.post("/api/updates/:id/pin", (req, res) => {
 
 app.delete("/api/updates/:id", (req, res) => {
   const { id } = req.params;
+  if (!isSafeResourceId(id)) return res.status(404).json({ error: "Update not found" });
   const index = liveUpdates.findIndex((u) => u.id === id);
   if (index !== -1) {
     const deleted = liveUpdates.splice(index, 1)[0];
-    delete updateReactions[id];
+    updateReactions.delete(id);
     io.emit("update:deleted", { id });
     addActivity("update", `Update entry "${deleted.title}" was removed`);
     return res.json({ ok: true, id });
@@ -631,28 +862,39 @@ app.delete("/api/updates/:id", (req, res) => {
   res.status(404).json({ error: "Update not found" });
 });
 
-const projectLikes = {};
+const projectLikes = new Map();
 
-app.get("/api/projects/likes", (req, res) => res.json(projectLikes));
+app.get("/api/projects/likes", (req, res) => {
+  const out = Object.create(null);
+  for (const [k, v] of projectLikes.entries()) out[k] = v;
+  res.json(out);
+});
 
 app.post("/api/projects/:id/like", (req, res) => {
   const { id } = req.params;
-  const { action } = req.body || {};
-  if (action === "unlike") {
-    projectLikes[id] = Math.max(0, (projectLikes[id] || 1) - 1);
-  } else {
-    projectLikes[id] = (projectLikes[id] || 0) + 1;
+  if (!isSafeResourceId(id)) {
+    return res.status(404).json({ ok: false, error: "Project not found" });
   }
-  io.emit("project:liked", { id, count: projectLikes[id] });
   const p = projects.find((item) => item.id === id);
-  if (action !== "unlike") {
-    addActivity("project", `Project "${p ? p.title : id}" received a star!`);
+  if (!p) {
+    return res.status(404).json({ ok: false, error: "Project not found" });
   }
-  res.json({ id, count: projectLikes[id] });
+
+  const { action } = req.body || {};
+  const prev = projectLikes.get(id) || 0;
+  const next = action === "unlike" ? Math.max(0, prev - 1) : prev + 1;
+  projectLikes.set(id, next);
+
+  io.emit("project:liked", { id, count: next });
+  if (action !== "unlike") {
+    addActivity("project", `Project "${p.title}" received a star!`);
+  }
+  res.json({ id, count: next });
 });
 
 app.get("/api/projects/stats", (req, res) => {
-  const totalLikes = Object.values(projectLikes).reduce((a, b) => a + b, 0);
+  let totalLikes = 0;
+  for (const v of projectLikes.values()) totalLikes += Number(v) || 0;
   const stacks = Array.from(new Set(projects.flatMap((p) => p.stack)));
   res.json({
     totalProjects: projects.length,
@@ -739,7 +981,7 @@ app.post("/api/contact", strictSubmissionLimiter, (req, res) => {
   }
 
   const inquiry = {
-    id: `inq-${Date.now()}`,
+    id: `inq-${crypto.randomUUID()}`,
     name: cleanName,
     email: cleanEmail,
     subject: cleanSubject,
@@ -1062,40 +1304,6 @@ app.get("/api/system/metrics", (req, res) => {
   });
 });
 
-let lastNetworkSample = Date.now();
-let cumulativeRxBytes = 1420580;
-let cumulativeTxBytes = 894200;
-let lastSampleRxBytes = cumulativeRxBytes;
-let lastSampleTxBytes = cumulativeTxBytes;
-let currentRxKbps = 0;
-let currentTxKbps = 0;
-
-app.use((req, res, next) => {
-  const reqBytes = req.socket?.bytesRead || (req.url.length + 128);
-  cumulativeRxBytes += reqBytes > 0 ? reqBytes : 128;
-
-  const origWrite = res.write;
-  const origEnd = res.end;
-  let resBytes = 0;
-
-  res.write = function (chunk, ...args) {
-    if (chunk) {
-      resBytes += Buffer.isBuffer(chunk) ? chunk.length : Buffer.byteLength(chunk);
-    }
-    return origWrite.apply(res, [chunk, ...args]);
-  };
-
-  res.end = function (chunk, ...args) {
-    if (chunk) {
-      resBytes += Buffer.isBuffer(chunk) ? chunk.length : Buffer.byteLength(chunk);
-    }
-    cumulativeTxBytes += res.socket?.bytesWritten || resBytes;
-    return origEnd.apply(res, [chunk, ...args]);
-  };
-
-  next();
-});
-
 app.get("/api/system/network", (req, res) => {
   const interfaces = os.networkInterfaces();
   const ifaceList = [];
@@ -1146,10 +1354,10 @@ app.get("/api/system/logs", (req, res) => {
   const { level, module } = req.query;
   let logs = [...systemLogs];
   if (level && level !== "all") {
-    logs = logs.filter((l) => l.level.toLowerCase() === String(level).toLowerCase());
+    logs = logs.filter((l) => (l.level || "").toLowerCase() === String(level).toLowerCase());
   }
   if (module && module !== "all") {
-    logs = logs.filter((l) => l.module.toLowerCase() === String(module).toLowerCase());
+    logs = logs.filter((l) => (l.module || "").toLowerCase() === String(module).toLowerCase());
   }
   res.json(logs);
 });
@@ -1171,7 +1379,7 @@ app.post("/api/system/logs/clear", (req, res) => {
 
 const processOverrides = new Map();
 
-app.get("/api/system/processes", (req, res) => {
+function getProcessList() {
   const mem = process.memoryUsage();
   const rssMb = Math.round((mem.rss / 1024 / 1024) * 10) / 10;
   const heapUsedMb = Math.round((mem.heapUsed / 1024 / 1024) * 10) / 10;
@@ -1257,15 +1465,17 @@ app.get("/api/system/processes", (req, res) => {
     }
   ];
 
-  const result = baseProcesses.map((p) => {
+  return baseProcesses.map((p) => {
     const override = processOverrides.get(p.pid);
     if (override) {
       return { ...p, ...override };
     }
     return p;
   });
+}
 
-  res.json(result);
+app.get("/api/system/processes", (req, res) => {
+  res.json(getProcessList());
 });
 
 app.post("/api/system/process/:pid/restart", (req, res) => {
@@ -1574,7 +1784,7 @@ app.get("/api/games/leaderboard", async (req, res) => {
 
   let list = [...arcadeLeaderboard];
   if (game && game !== "all") {
-    list = list.filter((e) => e.game.toLowerCase() === String(game).toLowerCase());
+    list = list.filter((e) => (e.game || "").toLowerCase() === String(game).toLowerCase());
   }
   list.sort((a, b) => {
     if (a.game === "minesweeper" && b.game === "minesweeper") {
@@ -1609,8 +1819,11 @@ app.post("/api/games/leaderboard", leaderboardLimiter, (req, res) => {
     return res.status(400).json({ ok: false, error: "Invalid game. Supported: blockblast, 2048, snake, minesweeper" });
   }
 
-  if (isNaN(numScore) || numScore < 0 || numScore > 1000000) {
+  if (isNaN(numScore) || !Number.isFinite(numScore) || numScore < 0 || numScore > 1000000) {
     return res.status(400).json({ ok: false, error: "Invalid score value." });
+  }
+  if (cleanGame === "minesweeper" && (numScore < 1 || numScore > 9999)) {
+    return res.status(400).json({ ok: false, error: "Minesweeper completion time must be between 1 and 9999 seconds." });
   }
 
   let badge = "🎮 Player";
@@ -1633,7 +1846,7 @@ app.post("/api/games/leaderboard", leaderboardLimiter, (req, res) => {
   }
 
   const existingIdx = arcadeLeaderboard.findIndex(
-    (e) => e.game === cleanGame && e.player.toLowerCase() === cleanPlayer.toLowerCase()
+    (e) => e.game === cleanGame && (e.player || "").toLowerCase() === cleanPlayer.toLowerCase()
   );
 
   if (existingIdx !== -1) {
@@ -1693,7 +1906,7 @@ app.get("/api/files", (req, res) => {
   }
   if (search) {
     const q = String(search).toLowerCase();
-    list = list.filter((f) => f.name.toLowerCase().includes(q) || (f.content && f.content.toLowerCase().includes(q)));
+    list = list.filter((f) => (f.name || "").toLowerCase().includes(q) || (f.content && f.content.toLowerCase().includes(q)));
   }
   res.json({
     ok: true,
@@ -1705,9 +1918,12 @@ app.get("/api/files", (req, res) => {
 app.get("/api/files/stats", (req, res) => {
   const totalFiles = cloudFiles.length;
   const totalBytes = cloudFiles.reduce((acc, f) => acc + (f.size || (f.content ? f.content.length : 0)), 0);
-  const byType = {};
+  const byType = Object.create(null);
   cloudFiles.forEach((f) => {
-    byType[f.type || "unknown"] = (byType[f.type || "unknown"] || 0) + 1;
+    const key = String(f.type || "unknown").slice(0, 32);
+    if (!FORBIDDEN_OBJECT_KEYS.has(key)) {
+      byType[key] = (byType[key] || 0) + 1;
+    }
   });
   res.json({
     ok: true,
@@ -1793,52 +2009,53 @@ app.get("/api/search", (req, res) => {
 
   const matchedProjects = projects.filter(
     (p) =>
-      p.title.toLowerCase().includes(q) ||
-      p.summary.toLowerCase().includes(q) ||
-      p.category.toLowerCase().includes(q) ||
-      (Array.isArray(p.stack) && p.stack.some((s) => s.toLowerCase().includes(q)))
+      (p.title || "").toLowerCase().includes(q) ||
+      (p.summary || "").toLowerCase().includes(q) ||
+      (p.category || "").toLowerCase().includes(q) ||
+      (Array.isArray(p.stack) && p.stack.some((s) => (s || "").toLowerCase().includes(q)))
   ).slice(0, 6);
 
   const matchedUpdates = liveUpdates.filter(
     (u) =>
-      u.title.toLowerCase().includes(q) ||
-      u.body.toLowerCase().includes(q) ||
-      u.tag.toLowerCase().includes(q)
+      (u.title || "").toLowerCase().includes(q) ||
+      (u.body || "").toLowerCase().includes(q) ||
+      (u.category || u.tag || "").toLowerCase().includes(q) ||
+      (u.branch || "").toLowerCase().includes(q)
   ).slice(0, 6);
 
   const matchedGuestbook = guestbookEntries.filter(
     (g) =>
-      g.name.toLowerCase().includes(q) ||
-      g.message.toLowerCase().includes(q) ||
-      (g.role && g.role.toLowerCase().includes(q))
+      (g.name || "").toLowerCase().includes(q) ||
+      (g.message || "").toLowerCase().includes(q) ||
+      (g.role || "").toLowerCase().includes(q)
   ).slice(0, 6);
 
   const matchedNotes = cloudNotes.filter(
     (n) =>
-      n.title.toLowerCase().includes(q) ||
-      n.content.toLowerCase().includes(q) ||
-      (n.tag && n.tag.toLowerCase().includes(q))
+      (n.title || "").toLowerCase().includes(q) ||
+      (n.content || "").toLowerCase().includes(q) ||
+      (n.tag || "").toLowerCase().includes(q)
   ).slice(0, 6);
 
   const allSnippets = [...snippets, ...customSnippets];
   const matchedSnippets = allSnippets.filter(
     (s) =>
-      s.title.toLowerCase().includes(q) ||
-      (s.description && s.description.toLowerCase().includes(q)) ||
-      s.language.toLowerCase().includes(q)
+      (s.title || "").toLowerCase().includes(q) ||
+      (s.description || "").toLowerCase().includes(q) ||
+      (s.language || "").toLowerCase().includes(q)
   ).slice(0, 6);
 
   const matchedFiles = cloudFiles.filter(
     (f) =>
-      f.name.toLowerCase().includes(q) ||
-      (f.content && f.content.toLowerCase().includes(q))
+      (f.name || "").toLowerCase().includes(q) ||
+      (f.content || "").toLowerCase().includes(q)
   ).slice(0, 6);
 
   const matchedLeaderboard = arcadeLeaderboard.filter(
     (l) =>
-      l.gameName.toLowerCase().includes(q) ||
-      l.player.toLowerCase().includes(q) ||
-      (l.badge && l.badge.toLowerCase().includes(q))
+      (l.gameName || l.game || "").toLowerCase().includes(q) ||
+      (l.player || "").toLowerCase().includes(q) ||
+      (l.badge || "").toLowerCase().includes(q)
   ).slice(0, 6);
 
   const total =
@@ -1942,13 +2159,15 @@ app.get("/api/weather", async (req, res) => {
 let totalVisitorSessions = 1;
 app.get("/api/analytics", (req, res) => {
   const mem = process.memoryUsage();
+  let totalProjectStars = 0;
+  for (const v of projectLikes.values()) totalProjectStars += Number(v) || 0;
   res.json({
     ok: true,
     totalVisits: totalVisitorSessions,
     activeConnections: io.engine.clientsCount || 1,
     chatMessagesCount: chatHistory.length,
     guestbookEntriesCount: guestbookEntries.length,
-    totalProjectStars: Object.values(projectLikes).reduce((a, b) => a + b, 0),
+    totalProjectStars,
     serverUptime: Math.floor(process.uptime()),
     heapUsedMb: Math.round((mem.heapUsed / 1024 / 1024) * 10) / 10,
     timestamp: Date.now()
@@ -2190,6 +2409,8 @@ app.post("/api/terminal/exec", async (req, res) => {
       const uptime = Math.floor(process.uptime());
       const hours = Math.floor(uptime / 3600);
       const mins = Math.floor((uptime % 3600) / 60);
+      let totalStars = 0;
+      for (const v of projectLikes.values()) totalStars += Number(v) || 0;
       return res.json({
         ok: true,
         output: [
@@ -2200,7 +2421,7 @@ app.post("/api/terminal/exec", async (req, res) => {
           `Server Memory RSS:     ${Math.round(mem.rss / 1024 / 1024)} MB`,
           `Chat Messages Sent:    ${chatHistory.length}`,
           `Guestbook Signatures:  ${guestbookEntries.length}`,
-          `Total Project Stars:   ${Object.values(projectLikes).reduce((a, b) => a + b, 0)}`,
+          `Total Project Stars:   ${totalStars}`,
           `System Status:         100% Operational (Express 5 Active)`
         ].join("\n")
       });
@@ -2208,9 +2429,10 @@ app.post("/api/terminal/exec", async (req, res) => {
 
     case "top":
     case "htop": {
+      const procs = getProcessList();
       const header = "PID    USER     STATUS      CPU%   MEM(MB)  THREADS  NAME";
-      const rows = osProcesses.map((p) =>
-        `${String(p.pid).padEnd(6)} ${p.user.padEnd(8)} ${p.status.padEnd(11)} ${String(p.cpu + "%").padEnd(6)} ${String(p.memoryMb).padEnd(8)} ${String(p.threads).padEnd(8)} ${p.name}`
+      const rows = procs.map((p) =>
+        `${String(p.pid).padEnd(6)} ${String(p.user || "system").padEnd(8)} ${String(p.status || "running").padEnd(11)} ${String(p.cpu + "%").padEnd(6)} ${String(p.memoryMb).padEnd(8)} ${String(p.threads).padEnd(8)} ${p.name}`
       );
       return res.json({
         ok: true,
@@ -2223,13 +2445,14 @@ app.post("/api/terminal/exec", async (req, res) => {
       if (isNaN(pidToKill)) {
         return res.status(400).json({ ok: false, error: "Usage: kill <pid> (e.g. kill 312)" });
       }
-      const targetProc = osProcesses.find((p) => p.pid === pidToKill);
+      const procs = getProcessList();
+      const targetProc = procs.find((p) => p.pid === pidToKill);
       if (!targetProc) {
         return res.status(404).json({ ok: false, error: `Process PID ${pidToKill} not found.` });
       }
-      targetProc.status = "stopped";
-      targetProc.cpu = 0;
-      io.emit("system:process_updated", targetProc);
+      processOverrides.set(pidToKill, { status: "stopped", cpu: 0 });
+      const updatedProc = { ...targetProc, status: "stopped", cpu: 0 };
+      io.emit("system:process_updated", updatedProc);
       logSystem("warn", "Terminal", `Killed process ${targetProc.name} (PID: ${pidToKill}) via terminal.`);
       return res.json({
         ok: true,
@@ -2243,9 +2466,9 @@ app.post("/api/terminal/exec", async (req, res) => {
       if (!term) {
         return res.json({ ok: false, error: "Usage: find <keyword> (e.g. find react, find salon, find audio)" });
       }
-      const pMatches = projects.filter((p) => p.title.toLowerCase().includes(term) || p.summary.toLowerCase().includes(term));
-      const uMatches = liveUpdates.filter((u) => u.title.toLowerCase().includes(term) || u.body.toLowerCase().includes(term));
-      const nMatches = cloudNotes.filter((n) => n.title.toLowerCase().includes(term) || n.content.toLowerCase().includes(term));
+      const pMatches = projects.filter((p) => (p.title || "").toLowerCase().includes(term) || (p.summary || "").toLowerCase().includes(term));
+      const uMatches = liveUpdates.filter((u) => (u.title || "").toLowerCase().includes(term) || (u.body || "").toLowerCase().includes(term));
+      const nMatches = cloudNotes.filter((n) => (n.title || "").toLowerCase().includes(term) || (n.content || "").toLowerCase().includes(term));
 
       const lines = [
         `🔍 Search results for '${term}':`,
@@ -2349,9 +2572,10 @@ app.post("/api/terminal/exec", async (req, res) => {
 
     case "processes":
     case "ps": {
+      const procs = getProcessList();
       const header = "PID    USER     STATUS      CPU%   MEM(MB)  NAME";
-      const rows = osProcesses.map((p) =>
-        `${String(p.pid).padEnd(6)} ${p.user.padEnd(8)} ${p.status.padEnd(11)} ${String(p.cpu + "%").padEnd(6)} ${String(p.memoryMb).padEnd(8)} ${p.name}`
+      const rows = procs.map((p) =>
+        `${String(p.pid).padEnd(6)} ${String(p.user || "system").padEnd(8)} ${String(p.status || "running").padEnd(11)} ${String(p.cpu + "%").padEnd(6)} ${String(p.memoryMb).padEnd(8)} ${p.name}`
       );
       return res.json({
         ok: true,
@@ -2365,7 +2589,7 @@ app.post("/api/terminal/exec", async (req, res) => {
         `==================================================`
       ];
       projects.forEach((p, idx) => {
-        const stars = projectLikes[p.id] || 0;
+        const stars = projectLikes.get(p.id) || 0;
         lines.push(`\n[${idx + 1}] ${p.title} (${p.category || "Full-Stack"})`);
         lines.push(`    • Live Stars:   ⭐ ${stars} upvotes`);
         lines.push(`    • Tech Stack:   ${p.stack.join(" · ")}`);
@@ -2382,12 +2606,13 @@ app.post("/api/terminal/exec", async (req, res) => {
         `=================================================================`
       ];
       liveUpdates.slice(0, 8).forEach((u) => {
-        const rx = updateReactions[u.id] || {};
-        const totalRx = Object.values(rx).reduce((a, b) => a + b, 0);
-        lines.push(`\n#${u.id || u.prNumber || "PR"} [${(u.status || "merged").toUpperCase()}] ${u.title}`);
-        lines.push(`    • Priority:   ${u.priority || "Medium"} | Category: ${u.category || "Feature"}`);
+        const rx = updateReactions.get(u.id) || { heart: 0, fire: 0, rocket: 0, party: 0, total: 0 };
+        const totalRx = rx.total ?? ((rx.heart || 0) + (rx.fire || 0) + (rx.rocket || 0) + (rx.party || 0));
+        const refLabel = u.prNumber != null ? `#${u.prNumber}` : `#${u.id || "PR"}`;
+        lines.push(`\n${refLabel} [${(u.status || "merged").toUpperCase()}] ${u.title}`);
+        lines.push(`    • Priority:   ${u.priority || "Medium"} | Category: ${u.category || u.tag || "Feature"}`);
         lines.push(`    • Author:     @${u.author || "Ememman"} (${u.branch || "dev"})`);
-        lines.push(`    • Reactions:  ❤️ ${rx.heart || 0}  🔥 ${rx.fire || 0}  🚀 ${rx.rocket || 0}  ☕ ${rx.coffee || 0} (${totalRx} total)`);
+        lines.push(`    • Reactions:  ❤️ ${rx.heart || 0}  🔥 ${rx.fire || 0}  🚀 ${rx.rocket || 0}  🎉 ${rx.party || 0} (${totalRx} total)`);
       });
       return res.json({ ok: true, output: lines.join("\n") });
     }
@@ -2398,10 +2623,10 @@ app.post("/api/terminal/exec", async (req, res) => {
         `=================================================================`
       ];
       guestbookEntries.slice(0, 8).forEach((g, idx) => {
-        const timeStr = new Date(g.timestamp || Date.now()).toLocaleDateString();
+        const timeStr = new Date(g.ts || Date.now()).toLocaleDateString();
         lines.push(`[${idx + 1}] @${g.name || "Anonymous"} (${timeStr}):`);
         lines.push(`    "${g.message}"`);
-        if (g.likes) lines.push(`    • Upvotes: 👍 ${g.likes}`);
+        if (g.reactions) lines.push(`    • Reactions: ❤️ ${g.reactions}`);
       });
       return res.json({ ok: true, output: lines.join("\n") });
     }
@@ -2477,10 +2702,11 @@ app.post("/api/terminal/exec", async (req, res) => {
 
     case "leaderboard":
     case "scores": {
-      const grouped = {};
+      const grouped = Object.create(null);
       arcadeLeaderboard.forEach((entry) => {
-        if (!grouped[entry.gameName]) grouped[entry.gameName] = [];
-        grouped[entry.gameName].push(entry);
+        const key = String(entry.gameName || entry.game || "Arcade");
+        if (!grouped[key]) grouped[key] = [];
+        grouped[key].push(entry);
       });
       const lines = ["🏆 Portfolio OS Global Arcade Leaderboard:", "=================================================="];
       for (const [game, entries] of Object.entries(grouped)) {
@@ -2522,7 +2748,7 @@ app.post("/api/terminal/exec", async (req, res) => {
           "║        Welcome to Portfolio OS — Developer Edition           ║",
           "╚══════════════════════════════════════════════════════════════╝",
           `• System Status:       Online & Healthy (${io.engine.clientsCount} connected clients)`,
-          `• Active Applications: 15 Built-in Desktop Modules`,
+          `• Active Applications: 17 Built-in Desktop Modules`,
           `• Latest Update:       Arcade Leaderboard & Cloud Virtual Drive`,
           `• Developer Tip:       Press ⌘K or Ctrl+K anywhere to open Spotlight Search!`
         ].join("\n")
@@ -2729,25 +2955,42 @@ function pruneExpiredSessions() {
 }
 
 function getRealOnlineCount() {
-  const uniqueClients = new Set();
+  const uniqueSessions = new Set();
   for (const u of connectedUsers.values()) {
-    if (u.clientId) uniqueClients.add(u.clientId);
+    if (u.sessionId) uniqueSessions.add(u.sessionId);
   }
   const socketCount = io?.engine?.clientsCount || io?.sockets?.sockets?.size || connectedUsers.size;
-  return Math.max(uniqueClients.size, socketCount, 1);
+  return Math.max(uniqueSessions.size, socketCount, 1);
 }
 
 function getUserList() {
   const seen = new Set();
   const list = [];
   for (const u of connectedUsers.values()) {
-    const key = u.clientId || u.name;
+    const key = u.sessionId || u.name;
     if (!seen.has(key)) {
       seen.add(key);
-      list.push({ name: u.name, clientId: u.clientId, lastActive: u.lastActive || Date.now() });
+      list.push({ name: u.name, sessionId: u.sessionId, lastActive: u.lastActive || Date.now() });
     }
   }
   return list;
+}
+
+function toPublicChatMessage(msg) {
+  if (!msg) return msg;
+  return {
+    id: msg.id,
+    tempId: msg.tempId,
+    sessionId: msg.sessionId || "",
+    name: msg.name,
+    text: msg.text,
+    ts: msg.ts,
+    reactions: msg.reactions || {},
+    userReactions: msg.userReactions || {},
+    replyTo: msg.replyTo,
+    isPinned: Boolean(msg.isPinned),
+    removed: Boolean(msg.removed)
+  };
 }
 
 function broadcastPresence() {
@@ -2780,7 +3023,7 @@ app.get("/api/chat/users", (req, res) => {
 });
 
 app.get("/api/chat/pinned", (req, res) => {
-  res.json(pinnedChatMessages);
+  res.json(pinnedChatMessages.map(toPublicChatMessage));
 });
 
 app.post("/api/chat/:id/pin", (req, res) => {
@@ -2798,11 +3041,12 @@ app.post("/api/chat/:id/pin", (req, res) => {
     if (pinnedChatMessages.length > 5) pinnedChatMessages.pop();
   }
 
-  io.emit("chat:pinned", { id, isPinned: !isPinned, pinnedList: pinnedChatMessages });
+  const publicPinned = pinnedChatMessages.map(toPublicChatMessage);
+  io.emit("chat:pinned", { id, isPinned: !isPinned, pinnedList: publicPinned });
   if (isDbConnected) {
     ChatModel.updateOne({ id }, { isPinned: !isPinned }).catch((err) => console.error("[DB] Failed to update chat pin:", err.message));
   }
-  res.json({ id, isPinned: !isPinned, pinned: pinnedChatMessages });
+  res.json({ id, isPinned: !isPinned, pinned: publicPinned });
 });
 
 function isRemovedChatText(text) {
@@ -2838,8 +3082,8 @@ function markChatMessageRemoved(id) {
     }
   }
 
-  io.emit("chat:message_removed", { id, removed: true, name: target.name, senderId: target.senderId });
-  io.emit("chat:message_deleted", { id, removed: true, name: target.name, senderId: target.senderId });
+  io.emit("chat:message_removed", { id, removed: true, name: target.name, sessionId: target.sessionId });
+  io.emit("chat:message_deleted", { id, removed: true, name: target.name, sessionId: target.sessionId });
 
   if (isDbConnected) {
     ChatModel.updateOne(
@@ -2862,9 +3106,13 @@ app.delete("/api/chat/:id", strictSubmissionLimiter, (req, res) => {
   if (!target) {
     return res.status(404).json({ ok: false, error: "Message not found" });
   }
-  const callerClientId = String(req.headers["x-client-id"] || "").trim();
-  const isOwner = Boolean(target.senderId && callerClientId && target.senderId === callerClientId);
-  if (!isOwner && !isAdminRequest(req)) {
+  const verified = getVerifiedSessionFromReq(req);
+  const admin = isAdminRequest(req);
+  if (!verified && !admin) {
+    return res.status(401).json({ ok: false, error: "Valid session token required." });
+  }
+  const isOwner = Boolean(verified && target.sessionId && target.sessionId === verified.sessionId);
+  if (!isOwner && !admin) {
     return res.status(403).json({ ok: false, error: "You can only remove your own messages." });
   }
   markChatMessageRemoved(id);
@@ -2876,21 +3124,38 @@ app.get("/api/chat/export", (req, res) => {
   res.json({
     exportedAt: new Date().toISOString(),
     totalMessages: chatHistory.length,
-    messages: chatHistory
+    messages: chatHistory.map(toPublicChatMessage)
   });
+});
+
+io.use((socket, next) => {
+  const authToken = socket.handshake?.auth?.token;
+  const verified = verifySessionToken(authToken);
+  if (verified) {
+    socket.data.sessionId = verified.sessionId;
+    socket.data.sessionToken = verified.token;
+    socket.data.sessionIssued = false;
+  } else {
+    const fresh = issueSessionToken();
+    socket.data.sessionId = fresh.sessionId;
+    socket.data.sessionToken = fresh.token;
+    socket.data.sessionIssued = true;
+  }
+  next();
 });
 
 io.on("connection", (socket) => {
   pruneExpiredSessions();
 
+  const sessionId = socket.data.sessionId;
+  const sessionToken = socket.data.sessionToken;
   const auth = socket.handshake?.auth || {};
-  const query = socket.handshake?.query || {};
-  const incomingClientId = String(auth.clientId || query.clientId || socket.id);
-  const incomingName = sanitizePlain(auth.name || query.name || "", 20);
+  const rawIncomingName = sanitizePlain(auth.name || "", 20);
+  const incomingName = rawIncomingName && !isReservedDisplayName(rawIncomingName) ? rawIncomingName : "";
 
   let guestName = incomingName;
-  if (!guestName && knownSessions.has(incomingClientId)) {
-    guestName = knownSessions.get(incomingClientId).name;
+  if (!guestName && knownSessions.has(sessionId)) {
+    guestName = knownSessions.get(sessionId).name;
   }
   if (!guestName) {
     guestName = randomName();
@@ -2898,13 +3163,12 @@ io.on("connection", (socket) => {
 
   socket.data.name = guestName;
   socket.data.id = socket.id;
-  socket.data.clientId = incomingClientId;
   socket.data.joinedAt = Date.now();
 
-  knownSessions.set(incomingClientId, { name: guestName, lastActive: Date.now() });
+  knownSessions.set(sessionId, { name: guestName, lastActive: Date.now() });
   connectedUsers.set(socket.id, {
     id: socket.id,
-    clientId: incomingClientId,
+    sessionId,
     name: guestName,
     joinedAt: socket.data.joinedAt,
     lastActive: Date.now()
@@ -2913,9 +3177,11 @@ io.on("connection", (socket) => {
   totalVisitorSessions++;
 
   socket.emit("chat:init", {
+    sessionId,
+    token: sessionToken,
     name: guestName,
-    history: chatHistory,
-    pinned: pinnedChatMessages,
+    history: chatHistory.map(toPublicChatMessage),
+    pinned: pinnedChatMessages.map(toPublicChatMessage),
     online: getRealOnlineCount(),
     users: getUserList()
   });
@@ -2926,35 +3192,35 @@ io.on("connection", (socket) => {
   socket.on("chat:join", (payload) => {
     pruneExpiredSessions();
 
-    const cId = (typeof payload === "object" && payload?.clientId)
-      ? String(payload.clientId)
-      : socket.data.clientId || socket.id;
-    const cName = (typeof payload === "object" && payload?.name)
+    const sId = socket.data.sessionId;
+    const rawName = (typeof payload === "object" && payload?.name)
       ? sanitizePlain(payload.name, 20)
       : "";
+    const cName = rawName && !isReservedDisplayName(rawName) ? rawName : "";
 
     let resolvedName = cName || socket.data.name;
-    if (!resolvedName && knownSessions.has(cId)) {
-      resolvedName = knownSessions.get(cId).name;
+    if (!resolvedName && knownSessions.has(sId)) {
+      resolvedName = knownSessions.get(sId).name;
     }
     if (!resolvedName) resolvedName = randomName();
 
     socket.data.name = resolvedName;
-    socket.data.clientId = cId;
 
-    knownSessions.set(cId, { name: resolvedName, lastActive: Date.now() });
+    knownSessions.set(sId, { name: resolvedName, lastActive: Date.now() });
     connectedUsers.set(socket.id, {
       id: socket.id,
-      clientId: cId,
+      sessionId: sId,
       name: resolvedName,
       joinedAt: socket.data.joinedAt || Date.now(),
       lastActive: Date.now()
     });
 
     socket.emit("chat:init", {
+      sessionId: sId,
+      token: socket.data.sessionToken,
       name: resolvedName,
-      history: chatHistory,
-      pinned: pinnedChatMessages,
+      history: chatHistory.map(toPublicChatMessage),
+      pinned: pinnedChatMessages.map(toPublicChatMessage),
       online: getRealOnlineCount(),
       users: getUserList()
     });
@@ -2962,20 +3228,29 @@ io.on("connection", (socket) => {
     broadcastPresence();
   });
 
-  socket.on("chat:rename", (newName) => {
+  socket.on("chat:rename", (newName, ack) => {
     const clean = sanitizePlain(newName, 20);
-    if (clean) {
-      socket.data.name = clean;
-      const cId = socket.data.clientId || socket.id;
-      knownSessions.set(cId, { name: clean, lastActive: Date.now() });
-
-      const user = connectedUsers.get(socket.id);
-      if (user) {
-        user.name = clean;
-        user.lastActive = Date.now();
-      }
-      broadcastPresence();
+    if (!clean) {
+      if (typeof ack === "function") ack({ ok: false, error: "Display name cannot be empty." });
+      return;
     }
+    if (isReservedDisplayName(clean)) {
+      const msg = "That display name is reserved. Please choose another name.";
+      socket.emit("chat:rename_rejected", { error: msg, name: socket.data.name });
+      if (typeof ack === "function") ack({ ok: false, error: msg });
+      return;
+    }
+    socket.data.name = clean;
+    const sId = socket.data.sessionId;
+    knownSessions.set(sId, { name: clean, lastActive: Date.now() });
+
+    const user = connectedUsers.get(socket.id);
+    if (user) {
+      user.name = clean;
+      user.lastActive = Date.now();
+    }
+    broadcastPresence();
+    if (typeof ack === "function") ack({ ok: true, name: clean });
   });
 
   socket.on("chat:message", (data, ack) => {
@@ -3002,20 +3277,16 @@ io.on("connection", (socket) => {
       return;
     }
 
-    const senderId = (isObj && data.senderId) ? String(data.senderId) : socket.data.clientId || socket.id;
-    const tempId = (isObj && data.tempId) ? String(data.tempId) : undefined;
-    const customName = (isObj && data.senderName) ? sanitizePlain(data.senderName, 20) : "";
-    const authorName = customName || socket.data.name || "Anonymous";
-    if (customName) socket.data.name = customName;
+    const sId = socket.data.sessionId;
+    const tempId = (isObj && typeof data.tempId === "string") ? data.tempId.slice(0, 64) : undefined;
+    const authorName = socket.data.name || knownSessions.get(sId)?.name || "Guest";
 
-    if (knownSessions.has(senderId)) {
-      knownSessions.get(senderId).lastActive = Date.now();
-      if (customName) knownSessions.get(senderId).name = customName;
+    if (knownSessions.has(sId)) {
+      knownSessions.get(sId).lastActive = Date.now();
     }
     const user = connectedUsers.get(socket.id);
     if (user) {
       user.lastActive = Date.now();
-      if (customName) user.name = customName;
     }
 
     const repliedTarget =
@@ -3032,11 +3303,12 @@ io.on("connection", (socket) => {
     const msg = {
       id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
       tempId,
-      senderId,
+      sessionId: sId,
       name: authorName,
       text: clean,
       ts: Date.now(),
       reactions: {},
+      userReactions: {},
       replyTo:
         replyTo && typeof replyTo === "object"
           ? {
@@ -3051,7 +3323,8 @@ io.on("connection", (socket) => {
     chatHistory.push(msg);
     if (chatHistory.length > MAX_HISTORY) chatHistory = chatHistory.slice(-MAX_HISTORY);
 
-    io.emit("chat:message", msg);
+    const publicMsg = toPublicChatMessage(msg);
+    io.emit("chat:message", publicMsg);
     addActivity("chat", `${authorName} sent a message in Chat`);
     if (isDbConnected) {
       ChatModel.create({
@@ -3060,35 +3333,37 @@ io.on("connection", (socket) => {
         userReactions: new Map(Object.entries(msg.userReactions || {}))
       }).catch((err) => console.error("[DB] Failed to save chat message:", err.message));
     }
-    if (typeof ack === "function") ack({ ok: true, message: msg });
+    if (typeof ack === "function") ack({ ok: true, message: publicMsg });
   });
 
   socket.on("chat:react", (data) => {
     if (!data || !data.id) return;
     const rawEmoji = String(data.emoji || data.key || "").trim();
-    const canonicalKey = EMOJI_MAP[rawEmoji] || rawEmoji;
+    const canonicalKey = EMOJI_MAP[rawEmoji];
     if (!canonicalKey) return;
 
-    const senderId = data.senderId || socket.data.clientId || socket.id;
+    const actorSessionId = socket.data.sessionId;
     const msg = chatHistory.find((m) => m.id === data.id);
-    if (msg) {
+    if (msg && !msg.removed) {
       if (!msg.reactions) msg.reactions = {};
       if (!msg.userReactions) msg.userReactions = {};
 
-      const current = msg.userReactions[senderId];
+      const current = msg.userReactions[actorSessionId];
       const isRemove = data.action === "remove" || (current === canonicalKey && data.action !== "add");
 
       if (isRemove) {
-        delete msg.userReactions[senderId];
-        if (msg.reactions[canonicalKey]) {
-          msg.reactions[canonicalKey] = Math.max(0, msg.reactions[canonicalKey] - 1);
-          if (msg.reactions[canonicalKey] === 0) delete msg.reactions[canonicalKey];
+        if (!current) return;
+        const removeKey = current;
+        delete msg.userReactions[actorSessionId];
+        if (msg.reactions[removeKey]) {
+          msg.reactions[removeKey] = Math.max(0, msg.reactions[removeKey] - 1);
+          if (msg.reactions[removeKey] === 0) delete msg.reactions[removeKey];
         }
         io.emit("chat:reacted", {
           id: data.id,
-          emoji: canonicalKey,
+          emoji: removeKey,
           reactions: msg.reactions,
-          senderId,
+          sessionId: actorSessionId,
           userReactions: msg.userReactions,
           removed: true
         });
@@ -3108,13 +3383,13 @@ io.on("connection", (socket) => {
         return;
       }
 
-      msg.userReactions[senderId] = canonicalKey;
+      msg.userReactions[actorSessionId] = canonicalKey;
       msg.reactions[canonicalKey] = (msg.reactions[canonicalKey] || 0) + 1;
       io.emit("chat:reacted", {
         id: data.id,
         emoji: canonicalKey,
         reactions: msg.reactions,
-        senderId,
+        sessionId: actorSessionId,
         userReactions: msg.userReactions,
         removed: false
       });
@@ -3130,15 +3405,20 @@ io.on("connection", (socket) => {
     }
   });
 
-  socket.on("chat:delete", ({ id, senderId } = {}) => {
+  socket.on("chat:delete", ({ id } = {}, ack) => {
     if (!id) return;
     const target = chatHistory.find((m) => m.id === id);
-    if (!target) return;
-    const callerId = socket.data.clientId || String(senderId || "");
-    if (target.senderId && callerId && target.senderId !== callerId) {
+    if (!target) {
+      if (typeof ack === "function") ack({ ok: false, error: "Message not found" });
+      return;
+    }
+    const callerSessionId = socket.data.sessionId;
+    if (!target.sessionId || target.sessionId !== callerSessionId) {
+      if (typeof ack === "function") ack({ ok: false, error: "You can only remove your own messages." });
       return;
     }
     markChatMessageRemoved(id);
+    if (typeof ack === "function") ack({ ok: true, id });
   });
 
   socket.on("chat:typing", () => {
@@ -3170,33 +3450,80 @@ app.use((err, req, res, next) => {
   });
 });
 
+async function mergeAndPersistCollection(dbDocs, memDocs, Model, transformForDb = (d) => d) {
+  const merged = new Map();
+  const dbIds = new Set();
+
+  for (const doc of dbDocs) {
+    if (!doc || !doc.id) continue;
+    merged.set(doc.id, doc);
+    dbIds.add(doc.id);
+  }
+
+  const memOnly = [];
+  for (const doc of memDocs) {
+    if (!doc || !doc.id) continue;
+    if (!merged.has(doc.id)) {
+      merged.set(doc.id, doc);
+      memOnly.push(doc);
+    }
+  }
+
+  if (memOnly.length > 0 && isDbConnected) {
+    await Promise.all(
+      memOnly.map((doc) =>
+        Model.updateOne(
+          { id: doc.id },
+          { $setOnInsert: transformForDb(doc) },
+          { upsert: true }
+        ).catch((err) => console.error(`[DB] Failed to backfill ${Model.modelName} (${doc.id}):`, err.message))
+      )
+    );
+  }
+
+  return Array.from(merged.values());
+}
+
 async function hydrateFromDatabase() {
   try {
     const dbChats = await ChatModel.find().sort({ ts: 1 }).limit(MAX_HISTORY).lean();
-    if (dbChats.length > 0) {
-      const normalizedChats = dbChats.map((doc) => {
-        const isRemoved = Boolean(doc.removed || isRemovedChatText(doc.text));
-        return {
-          ...doc,
-          removed: isRemoved,
-          text: isRemoved ? "Message removed" : doc.text,
-          reactions: isRemoved
-            ? {}
-            : doc.reactions
-              ? (doc.reactions instanceof Map ? Object.fromEntries(doc.reactions) : doc.reactions)
-              : {},
-          userReactions: isRemoved
-            ? {}
-            : doc.userReactions
-              ? (doc.userReactions instanceof Map ? Object.fromEntries(doc.userReactions) : doc.userReactions)
-              : {}
-        };
-      });
+    const normalizedDbChats = dbChats.map((doc) => {
+      const isRemoved = Boolean(doc.removed || isRemovedChatText(doc.text));
+      return {
+        ...doc,
+        sessionId: doc.sessionId || doc.senderId || "",
+        removed: isRemoved,
+        text: isRemoved ? "Message removed" : doc.text,
+        reactions: isRemoved
+          ? {}
+          : doc.reactions
+            ? (doc.reactions instanceof Map ? Object.fromEntries(doc.reactions) : doc.reactions)
+            : {},
+        userReactions: isRemoved
+          ? {}
+          : doc.userReactions
+            ? (doc.userReactions instanceof Map ? Object.fromEntries(doc.userReactions) : doc.userReactions)
+            : {}
+      };
+    });
 
-      const removedIds = new Set(normalizedChats.filter((m) => m.removed && m.id).map((m) => m.id));
+    const mergedChats = await mergeAndPersistCollection(
+      normalizedDbChats,
+      chatHistory,
+      ChatModel,
+      (m) => ({
+        ...m,
+        reactions: new Map(Object.entries(m.reactions || {})),
+        userReactions: new Map(Object.entries(m.userReactions || {}))
+      })
+    );
+    mergedChats.sort((a, b) => (a.ts || 0) - (b.ts || 0));
+
+    if (mergedChats.length > 0) {
+      const removedIds = new Set(mergedChats.filter((m) => m.removed && m.id).map((m) => m.id));
       const repliesToScrubInDb = [];
 
-      chatHistory = normalizedChats.map((m) => {
+      chatHistory = mergedChats.slice(-MAX_HISTORY).map((m) => {
         if (!m.replyTo) return m;
         const replyRemoved = Boolean(
           m.replyTo.removed ||
@@ -3226,30 +3553,36 @@ async function hydrateFromDatabase() {
 
       pinnedChatMessages = chatHistory.filter((m) => m.isPinned && !m.removed);
       io.emit("chat:init", {
-        history: chatHistory,
-        pinned: pinnedChatMessages,
+        history: chatHistory.map(toPublicChatMessage),
+        pinned: pinnedChatMessages.map(toPublicChatMessage),
         online: getRealOnlineCount(),
         users: getUserList()
       });
-      console.log(`[MongoDB] Loaded & synced ${chatHistory.length} chat messages.`);
+      console.log(`[MongoDB] Merged & synced ${chatHistory.length} chat messages.`);
     }
 
     const dbScores = await GameScoreModel.find().sort({ ts: -1 }).limit(200).lean();
-    if (dbScores.length > 0) {
-      arcadeLeaderboard = dbScores;
-      console.log(`[MongoDB] Loaded ${arcadeLeaderboard.length} arcade leaderboard scores.`);
+    const mergedScores = await mergeAndPersistCollection(dbScores, arcadeLeaderboard, GameScoreModel);
+    if (mergedScores.length > 0) {
+      mergedScores.sort((a, b) => (b.ts || 0) - (a.ts || 0));
+      arcadeLeaderboard = mergedScores.slice(0, 200);
+      console.log(`[MongoDB] Merged ${arcadeLeaderboard.length} arcade leaderboard scores.`);
     }
 
     const dbGuestbook = await GuestbookModel.find().sort({ ts: -1 }).limit(100).lean();
-    if (dbGuestbook.length > 0) {
-      guestbookEntries = dbGuestbook;
-      console.log(`[MongoDB] Loaded ${guestbookEntries.length} guestbook entries.`);
+    const mergedGuestbook = await mergeAndPersistCollection(dbGuestbook, guestbookEntries, GuestbookModel);
+    if (mergedGuestbook.length > 0) {
+      mergedGuestbook.sort((a, b) => (b.ts || 0) - (a.ts || 0));
+      guestbookEntries = mergedGuestbook.slice(0, 100);
+      console.log(`[MongoDB] Merged ${guestbookEntries.length} guestbook entries.`);
     }
 
     const dbInquiries = await ContactInquiryModel.find().sort({ ts: -1 }).limit(50).lean();
-    if (dbInquiries.length > 0) {
-      contactInquiries = dbInquiries;
-      console.log(`[MongoDB] Loaded ${contactInquiries.length} contact inquiries.`);
+    const mergedInquiries = await mergeAndPersistCollection(dbInquiries, contactInquiries, ContactInquiryModel);
+    if (mergedInquiries.length > 0) {
+      mergedInquiries.sort((a, b) => (b.ts || 0) - (a.ts || 0));
+      contactInquiries = mergedInquiries.slice(0, 50);
+      console.log(`[MongoDB] Merged ${contactInquiries.length} contact inquiries.`);
     }
   } catch (err) {
     console.error("[MongoDB] Error hydrating cache from database:", err.message);
