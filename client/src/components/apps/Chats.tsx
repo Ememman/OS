@@ -151,11 +151,9 @@ function playPing() {
     osc.start();
     osc.stop(ctx.currentTime + 0.25);
   } catch {
-    /* audio not available — ignore */
   }
 }
 
-// A short, stable-per-name hash so each guest gets a consistent "character" color.
 function nameColor(name: string) {
   const palette = ["#7F1D1D", "#14532D", "#1E3A8A", "#6B21A8", "#9A3412", "#0F766E"];
   let hash = 0;
@@ -180,7 +178,6 @@ function BgPicker({ current, onPick, onClose }: any) {
       className="absolute top-full right-0 mt-2 w-64 sm:w-72 z-[1300] bg-[#101524]/95 backdrop-blur-2xl rounded-2xl p-3 border border-white/15 shadow-[0_20px_50px_rgba(0,0,0,0.7)] text-white select-none"
       onClick={(e) => e.stopPropagation()}
     >
-      {/* Header */}
       <div className="flex items-center justify-between pb-2 mb-2 border-b border-white/10">
         <div className="flex items-center gap-1.5">
           <GIconSliders size={13} className="text-accent" />
@@ -195,7 +192,6 @@ function BgPicker({ current, onPick, onClose }: any) {
         </button>
       </div>
 
-      {/* Theme List */}
       <div className="space-y-1">
         {BG_OPTIONS.map((o) => {
           const isSelected = current === o.id;
@@ -216,7 +212,6 @@ function BgPicker({ current, onPick, onClose }: any) {
                   : "hover:bg-white/5 border border-transparent"
               }`}
             >
-              {/* Swatch Preview Pill */}
               <div
                 className={`w-7 h-7 rounded-lg border ${o.border} shadow-sm shrink-0 flex items-center justify-center`}
                 style={{ background: o.swatch }}
@@ -230,7 +225,6 @@ function BgPicker({ current, onPick, onClose }: any) {
                 )}
               </div>
 
-              {/* Label & Description */}
               <div className="flex-1 min-w-0">
                 <div className="text-xs font-medium text-white/95 flex items-center justify-between">
                   <span>{o.label}</span>
@@ -331,8 +325,6 @@ export default function Chats() {
     clearUnreadChat();
   }, [clearUnreadChat]);
 
-  // Word/name truncation: on mobile view truncates if > 10 chars (e.g. "BrightCommet..."),
-  // on desktop view shows full name unless it exceeds 20 or more characters
   const formatUsername = (rawName?: string) => {
     if (!rawName) return "Guest";
     const clean = rawName.trim();
@@ -364,12 +356,10 @@ export default function Chats() {
   const [bgPickerOpen, setBgPickerOpen] = useState(false);
   const [textScale, setTextScale] = useState(() => Number(localStorage.getItem("os_chat_text_scale") || 1));
 
-  // Search & Reply States
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [replyTarget, setReplyTarget] = useState<{ id: string; name: string; text: string } | null>(null);
 
-  // Messenger Reaction States
   const [activeReactionMenu, setActiveReactionMenu] = useState<string | null>(null);
   const [reactionPlacement, setReactionPlacement] = useState<Record<string, "top" | "bottom">>({});
   const [bursts, setBursts] = useState<Array<{ id: string; messageId: string; emoji: string; xOffset: number }>>([]);
@@ -395,7 +385,6 @@ export default function Chats() {
   const longPressTimer = useRef<any>(null);
   const touchStartCoords = useRef<{ x: number; y: number } | null>(null);
 
-  // Track IDs of all removed messages so replies to removed messages never expose old chat text
   const removedMessageIds = useMemo(() => {
     const ids = new Set<string>();
     for (const m of messages) {
@@ -407,7 +396,6 @@ export default function Chats() {
     return ids;
   }, [messages]);
 
-  // Filter messages based on search query with ID deduplication
   const displayedMessages = useMemo(() => {
     const seen = new Set<string>();
     const unique = messages.filter((m) => {
@@ -427,11 +415,9 @@ export default function Chats() {
     );
   }, [messages, searchQuery]);
 
-  // Track initial last read timestamp when opening chat
   const initialLastReadTsRef = useRef<number>(getLastReadChatTs());
   const [showNewDivider, setShowNewDivider] = useState(true);
 
-  // Identify index of the first unread message from other users
   const firstUnreadIndex = useMemo(() => {
     const lastRead = initialLastReadTsRef.current;
     if (!lastRead || !showNewDivider) return -1;
@@ -453,7 +439,6 @@ export default function Chats() {
     clearUnreadChat();
   }, [displayedMessages, clearUnreadChat]);
 
-  // Keep divider visible for 4s so user can notice where new messages start, then fade out
   useEffect(() => {
     if (firstUnreadIndex === -1) {
       if (displayedMessages.length > 0) {
@@ -469,7 +454,6 @@ export default function Chats() {
     return () => clearTimeout(timer);
   }, [firstUnreadIndex, markAsRead, displayedMessages]);
 
-  // When unmounting or closing the chat window, mark current messages as read
   useEffect(() => {
     return () => {
       if (displayedMessages.length > 0) {
@@ -479,7 +463,6 @@ export default function Chats() {
     };
   }, [displayedMessages, clearUnreadChat]);
 
-  // Toggle reaction tray with smart vertical placement (avoids overlapping sticky topbar on mobile/desktop)
   const toggleReactionMenu = (id: string) => {
     setActiveReactionMenu((curr) => {
       if (curr === id) return null;
@@ -488,7 +471,6 @@ export default function Chats() {
       if (el && container) {
         const elRect = el.getBoundingClientRect();
         const containerRect = container.getBoundingClientRect();
-        // If message bubble is within 90px of container top or near top of window, render below bubble
         const isNearTop = (elRect.top - containerRect.top) < 90 || elRect.top < 115;
         setReactionPlacement((prev) => ({ ...prev, [id]: isNearTop ? "bottom" : "top" }));
       }
@@ -592,10 +574,8 @@ export default function Chats() {
     const onMessage = (msg: any) => {
       touchChatActivity();
       setMessages((m) => {
-        // If we already have this exact server message id, don't duplicate
         if (m.some((x) => x.id === msg.id)) return m;
 
-        // Check if this incoming message corresponds to one sent by this client
         const isFromThisClient = Boolean(
           (msg.tempId && mySentIds.current.has(msg.tempId)) ||
           (msg.senderId && msg.senderId === clientIdRef.current) ||
@@ -632,7 +612,6 @@ export default function Chats() {
           reactions: isRemoved ? {} : normalizeReactions(msg.reactions),
         };
 
-        // Find pending optimistic message placeholder to replace
         const pendingIdx = m.findIndex(
           (x) =>
             x.pending &&
@@ -813,7 +792,6 @@ export default function Chats() {
   }, [chatSound]);
 
   useEffect(() => {
-    // If an unread divider exists on load, scroll so the divider is visible
     const dividerEl = document.getElementById("chat-unread-divider");
     if (dividerEl) {
       dividerEl.scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "center" });
@@ -861,10 +839,8 @@ export default function Chats() {
     const currentReaction = userReactions[id];
     const unicodeEmoji = KEY_TO_UNICODE[canonicalKey] || canonicalKey;
 
-    // If the user already reacted on this message:
     if (currentReaction) {
       if (currentReaction === canonicalKey) {
-        // Remove reaction: user clicked their existing reaction to un-react
         setUserReactions((prev) => {
           const next = { ...prev };
           delete next[id];
@@ -882,7 +858,6 @@ export default function Chats() {
           action: "remove",
         });
 
-        // Optimistic local decrement
         setMessages((m) =>
           m.map((x) => {
             if (x.id === id) {
@@ -902,13 +877,11 @@ export default function Chats() {
         notify("Reaction Removed", "Removed your reaction.", "info", 1800);
         return;
       } else {
-        // User cannot react with a second different emoji
         notify("Already Reacted", "You have already reacted to this message. Tap your current reaction to remove it.", "info", 2500);
         return;
       }
     }
 
-    // Persist this user's reaction locally
     setUserReactions((prev) => {
       const next = { ...prev, [id]: canonicalKey };
       try {
@@ -917,7 +890,6 @@ export default function Chats() {
       return next;
     });
 
-    // Send both unicode and key so BOTH old Render server (expects ❤️) and new server accept it!
     getSocket().emit("chat:react", {
       id,
       emoji: unicodeEmoji,
@@ -926,7 +898,6 @@ export default function Chats() {
       action: "add",
     });
 
-    // Messenger burst animation on the message
     const burstId = `burst-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
     setBursts((prev) => [
       ...prev,
@@ -938,7 +909,6 @@ export default function Chats() {
 
     soundFx.playPop();
 
-    // Optimistic local update with normalized key
     setMessages((m) =>
       m.map((x) => {
         if (x.id === id) {
@@ -1003,7 +973,6 @@ export default function Chats() {
     mySentIds.current.add(tempId);
     pendingTexts.current.push({ tempId, text: t, ts: Date.now() });
 
-    // Local fallback bot ONLY when completely offline and not connecting
     if (!connected && !connecting) {
       const localMsg = {
         id: tempId,
@@ -1149,7 +1118,6 @@ export default function Chats() {
       data-chat-bg={chatBg}
       className={`flex flex-col h-full chat-surface chat-theme--${chatBg} relative select-none`}
     >
-      {/* Chat Topbar (Sticky Header) */}
       <div className="chat-topbar chat-header flex items-center justify-between px-3.5 py-2.5 border-b border-[var(--chat-border)] bg-[var(--chat-panel)] gap-2 shrink-0 sticky top-0 z-20 shadow-sm">
         <div className="flex items-center gap-2">
           <div className="font-semibold text-xs leading-none text-[var(--chat-text)]">Chats</div>
@@ -1166,9 +1134,7 @@ export default function Chats() {
           </span>
         </div>
 
-        {/* Right Tools Group */}
         <div className="flex items-center gap-1">
-          {/* Active Participants Button */}
           <div className="relative">
             <button
               onClick={() => {
@@ -1183,7 +1149,6 @@ export default function Chats() {
               <span className="font-semibold">{connected ? Math.max(1, online, activeUsers.length) : 1}</span>
             </button>
 
-            {/* Active Users Dropdown */}
             <AnimatePresence>
               {showUsersModal && (
                 <motion.div
@@ -1258,7 +1223,6 @@ export default function Chats() {
             </AnimatePresence>
           </div>
 
-          {/* Search Toggle */}
           <button
             onClick={() => setSearchOpen(!searchOpen)}
             className={`chat-icon-button ${searchOpen ? "ring-2 ring-accent" : ""}`}
@@ -1267,12 +1231,10 @@ export default function Chats() {
             <GIconSearch size={14} />
           </button>
 
-          {/* Export Chat */}
           <button onClick={exportChat} className="chat-icon-button" title="Export Chat Transcript">
             <GIconDownload size={14} />
           </button>
 
-          {/* Sound Mute */}
           <button
             onClick={toggleChatSound}
             aria-label={chatSound ? "Mute chat sounds" : "Enable chat sounds"}
@@ -1282,7 +1244,6 @@ export default function Chats() {
             {chatSound ? <GIconVolume size={14} /> : <GIconVolumeMute size={14} />}
           </button>
 
-          {/* Theme Picker */}
           <div className="relative">
             <button
               ref={themeButtonRef}
@@ -1302,7 +1263,6 @@ export default function Chats() {
         </div>
       </div>
 
-      {/* Pinned Messages Banner */}
       {pinnedList.length > 0 && (
         <div className="px-3.5 py-1.5 bg-amber-500/15 border-b border-amber-500/30 flex items-center justify-between gap-2 text-xs text-amber-700 dark:text-amber-200">
           <div className="flex items-center gap-1.5 truncate">
@@ -1319,7 +1279,6 @@ export default function Chats() {
         </div>
       )}
 
-      {/* Search Input Bar */}
       {searchOpen && (
         <div className="focus-stroke chat-search-bar p-2 border-b border-[var(--chat-border)] bg-[var(--chat-panel)] flex items-center gap-2 transition-all focus-within:border-[#0091ff] focus-within:ring-2 focus-within:ring-[#0091ff]/40 focus-within:shadow-[0_0_14px_rgba(0,145,255,0.28)]">
           <GIconSearch size={12} className="text-[var(--chat-muted)] ml-1" />
@@ -1342,7 +1301,6 @@ export default function Chats() {
         </div>
       )}
 
-      {/* Messages Thread */}
       <div
         ref={listRef}
         role="log"
@@ -1383,7 +1341,6 @@ export default function Chats() {
 
           return (
             <div key={m.id || m.tempId} className="w-full flex flex-col">
-              {/* Day separator header */}
               {isNewDay && (
                 <div className="w-full my-3 sm:my-3.5 flex items-center justify-center select-none" role="separator">
                   <div className="h-px flex-1 bg-white/10" />
@@ -1394,7 +1351,6 @@ export default function Chats() {
                 </div>
               )}
 
-              {/* Discord-style NEW unread message divider */}
               {isFirstUnread && (
                 <div
                   id="chat-unread-divider"
@@ -1435,7 +1391,6 @@ export default function Chats() {
                   {isPinned && <GIconPin size={10} className="text-amber-400" />}
                 </div>
 
-                {/* Quoted Message in Reply with Click to Jump */}
                 {!m.removed && m.replyTo && (() => {
                   const isQuotedRemoved = Boolean(
                     m.replyTo.removed ||
@@ -1471,7 +1426,6 @@ export default function Chats() {
                   );
                 })()}
 
-                {/* Bubble Container & Messenger Action Bar */}
                 {m.removed ? (
                   <div
                     className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-2xl text-xs sm:text-[13px] border border-dashed select-none transition-all ${
@@ -1486,7 +1440,6 @@ export default function Chats() {
                   </div>
                 ) : (
                   <div className="relative group/bubble flex items-center gap-1">
-                    {/* Action Bar for Own Message (left of bubble) */}
                     {isSelf && (
                       <div className="opacity-0 group-hover/bubble:opacity-100 focus-within:opacity-100 flex items-center gap-0.5 transition-opacity duration-150 order-first">
                         <button
@@ -1531,7 +1484,6 @@ export default function Chats() {
                       </div>
                     )}
 
-                  {/* Floating Messenger Reaction Tray */}
                   <AnimatePresence>
                     {activeReactionMenu === m.id && (
                       <motion.div
@@ -1600,7 +1552,6 @@ export default function Chats() {
                           );
                         })}
 
-                        {/* Messenger-style Remove/Unsend button on holding own message */}
                         {isSelf && (
                           <motion.button
                             initial={{ scale: 0 }}
@@ -1622,7 +1573,6 @@ export default function Chats() {
                     )}
                   </AnimatePresence>
 
-                  {/* Floating Burst Particles on Reaction */}
                   <AnimatePresence>
                     {bursts
                       .filter((b) => b.messageId === m.id)
@@ -1657,7 +1607,6 @@ export default function Chats() {
                       })}
                   </AnimatePresence>
 
-                  {/* The Chat Bubble */}
                   <div
                     onPointerDown={(e) => startLongPress(m.id, e)}
                     onPointerMove={cancelLongPressIfMoved}
@@ -1686,7 +1635,6 @@ export default function Chats() {
                     {m.text}
                   </div>
 
-                  {/* Action Bar for Incoming Message (right of bubble) */}
                   {!isSelf && (
                     <div className="opacity-0 group-hover/bubble:opacity-100 focus-within:opacity-100 flex items-center gap-0.5 transition-opacity duration-150 order-last">
                       <button
@@ -1724,7 +1672,6 @@ export default function Chats() {
                 </div>
                 )}
 
-                {/* Reaction Badges under Bubble */}
                 {!m.removed && m.reactions && Object.keys(m.reactions).length > 0 && (
                   <div className={`flex flex-wrap gap-1 mt-1 ${isSelf ? "justify-end" : "justify-start"}`}>
                     {Object.entries(m.reactions).map(([emo, count]: any) => {
@@ -1772,7 +1719,6 @@ export default function Chats() {
         );
       })}
 
-        {/* Messenger Animated Typing Indicator */}
         {typingName && typingName !== name && (
           <motion.div
             initial={{ opacity: 0, y: 6 }}
@@ -1796,7 +1742,6 @@ export default function Chats() {
         )}
       </div>
 
-      {/* Quoted Reply Banner */}
       {replyTarget && (
         <div className="px-3.5 py-1.5 bg-accent/15 border-t border-accent/30 flex items-center justify-between text-xs text-[var(--chat-text)]">
           <div className="truncate mr-2">
@@ -1813,7 +1758,6 @@ export default function Chats() {
         </div>
       )}
 
-      {/* Quick Responses Bar */}
       <div className="chat-quick-bar px-3 py-1.5 border-t border-[var(--chat-border)] bg-[var(--chat-panel)] flex items-center gap-1.5 overflow-x-auto thin-scroll">
         <span className="text-[10px] text-[var(--chat-muted)] uppercase font-mono mr-1 shrink-0">Quick:</span>
         {QUICK_RESPONSES.map((phrase) => (
@@ -1828,7 +1772,6 @@ export default function Chats() {
         ))}
       </div>
 
-      {/* Identity bar */}
       <div className="chat-identity flex items-center justify-between gap-2 px-4 py-2 border-t border-[var(--chat-border)] bg-[var(--chat-panel)]">
         {editingName ? (
           <form
@@ -1920,7 +1863,6 @@ export default function Chats() {
         )}
       </div>
 
-      {/* Composer */}
       <form
         onSubmit={(e) => {
           e.preventDefault();

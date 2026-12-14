@@ -1,10 +1,3 @@
-/**
- * Portfolio OS Knowledge Engine & Virtual Web Directory
- *
- * Powers Safari (macOS) and Google Chrome (Windows 11) with deep search capabilities
- * for both developer information (James Emmanuel E. Mendoza) and operating system architecture.
- */
-
 export interface SearchResultItem {
   id: string;
   category: "profile" | "experience" | "skills" | "projects" | "system" | "academics";
@@ -146,7 +139,6 @@ export const BROWSER_FAVORITES = [
 ];
 
 export const SEARCH_INDEX: SearchResultItem[] = [
-  // 1. Profile & Bio
   {
     id: "profile-main",
     category: "profile",
@@ -193,7 +185,6 @@ export const SEARCH_INDEX: SearchResultItem[] = [
     badge: "Verified Contact",
   },
 
-  // 2. Work Experience
   {
     id: "exp-dowinn",
     category: "experience",
@@ -286,7 +277,6 @@ export const SEARCH_INDEX: SearchResultItem[] = [
     badge: "OJT Honors",
   },
 
-  // 3. Technical Skills
   {
     id: "skills-all",
     category: "skills",
@@ -347,7 +337,6 @@ export const SEARCH_INDEX: SearchResultItem[] = [
     keywords: ["php", "laravel", "codeigniter", "mvc", "backend", "routing", "rest api", "eloquent", "blade"],
   },
 
-  // 4. Projects
   {
     id: "proj-sandrealee",
     category: "projects",
@@ -425,7 +414,6 @@ export const SEARCH_INDEX: SearchResultItem[] = [
     keywords: ["straive ims", "inventory", "management", "php", "mysql", "assets", "hardware", "tracking"],
   },
 
-  // 5. Academics & Honors
   {
     id: "academic-ntc",
     category: "academics",
@@ -461,7 +449,6 @@ export const SEARCH_INDEX: SearchResultItem[] = [
     keywords: ["certifications", "certificates", "sololearn", "html5", "web development", "awards", "research"],
   },
 
-  // 6. Portfolio OS System & Architecture
   {
     id: "sys-info",
     category: "system",
@@ -579,7 +566,6 @@ export const DEFAULT_EXPLORE_TOPICS: { title: string; query: string; category: s
 ];
 
 export const AUTOCOMPLETE_KEYWORDS: string[] = [
-  // TanStack & React Ecosystem
   "tan stack",
   "tan stack query",
   "tan stack query react docs",
@@ -594,7 +580,6 @@ export const AUTOCOMPLETE_KEYWORDS: string[] = [
   "tailwind css v4",
   "shadcn ui components",
 
-  // James Mendoza & Professional Background
   "james emmanuel mendoza",
   "james emmanuel e. mendoza",
   "james mendoza portfolio",
@@ -614,7 +599,6 @@ export const AUTOCOMPLETE_KEYWORDS: string[] = [
   "national teachers college magna cum laude",
   "salon 2026 best in research award",
 
-  // Backend, Databases & Testing
   "php mvc framework",
   "php laravel rest api",
   "php codeigniter legacy systems",
@@ -625,7 +609,6 @@ export const AUTOCOMPLETE_KEYWORDS: string[] = [
   "playwright automated e2e testing",
   "selenium and appium mobile testing",
 
-  // Projects & Portfolio OS Specs
   "sandrealee salon mobile application",
   "sandrealee salon customer portal",
   "sandrealee salon admin dashboard",

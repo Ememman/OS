@@ -14,32 +14,32 @@ import GameConfirmModal from "./GameConfirmModal";
 
 const SIZE = 8;
 const COLORS = [
-  "#e8543f", // Crimson
-  "#00c49f", // Emerald / Mint
-  "#8b5cf6", // Purple / Violet
-  "#f59e0b", // Amber / Gold
-  "#ec4899", // Pink
-  "#0ea5e9", // Sky Blue
-  "#10b981", // Lime
+  "#e8543f",
+  "#00c49f",
+  "#8b5cf6",
+  "#f59e0b",
+  "#ec4899",
+  "#0ea5e9",
+  "#10b981",
 ];
 
 const SHAPES = [
-  [[0, 0]], // 1x1
-  [[0, 0], [0, 1]], // 1x2
-  [[0, 0], [1, 0]], // 2x1
-  [[0, 0], [0, 1], [0, 2]], // 1x3
-  [[0, 0], [1, 0], [2, 0]], // 3x1
-  [[0, 0], [0, 1], [0, 2], [0, 3]], // 1x4
-  [[0, 0], [1, 0], [2, 0], [3, 0]], // 4x1
-  [[0, 0], [0, 1], [1, 0], [1, 1]], // 2x2 Square
-  [[0, 0], [0, 1], [0, 2], [1, 0], [1, 1], [1, 2], [2, 0], [2, 1], [2, 2]], // 3x3 Big Block
-  [[0, 0], [0, 1], [0, 2], [1, 0]], // L-shape
-  [[0, 0], [0, 1], [0, 2], [1, 2]], // J-shape
-  [[0, 0], [1, 0], [2, 0], [2, 1]], // L-tall
-  [[0, 1], [1, 1], [2, 1], [2, 0]], // J-tall
-  [[0, 0], [1, 0], [1, 1], [2, 1]], // Z-shape
-  [[0, 1], [1, 0], [1, 1], [2, 0]], // S-shape
-  [[0, 0], [0, 1], [0, 2], [1, 1]], // T-shape
+  [[0, 0]],
+  [[0, 0], [0, 1]],
+  [[0, 0], [1, 0]],
+  [[0, 0], [0, 1], [0, 2]],
+  [[0, 0], [1, 0], [2, 0]],
+  [[0, 0], [0, 1], [0, 2], [0, 3]],
+  [[0, 0], [1, 0], [2, 0], [3, 0]],
+  [[0, 0], [0, 1], [1, 0], [1, 1]],
+  [[0, 0], [0, 1], [0, 2], [1, 0], [1, 1], [1, 2], [2, 0], [2, 1], [2, 2]],
+  [[0, 0], [0, 1], [0, 2], [1, 0]],
+  [[0, 0], [0, 1], [0, 2], [1, 2]],
+  [[0, 0], [1, 0], [2, 0], [2, 1]],
+  [[0, 1], [1, 1], [2, 1], [2, 0]],
+  [[0, 0], [1, 0], [1, 1], [2, 1]],
+  [[0, 1], [1, 0], [1, 1], [2, 0]],
+  [[0, 0], [0, 1], [0, 2], [1, 1]],
 ];
 
 interface Piece {
@@ -77,7 +77,6 @@ function pieceFitsSomewhere(grid: (string | null)[][], shape: number[][]): boole
   return false;
 }
 
-// Procedural Synthetic Web Audio API Sound Engine
 function useGameAudio(enabled: boolean) {
   const ctxRef = useRef<AudioContext | null>(null);
 
@@ -167,8 +166,6 @@ export default function BlockBlast({
   const [popups, setPopups] = useState<{ id: number; text: string; r: number; c: number; big: boolean }[]>([]);
   const [shake, setShake] = useState(false);
 
-  // Dragging State
-  // Active dragging piece info
   interface DragInfo {
     index: number;
     piece: Piece;
@@ -178,10 +175,8 @@ export default function BlockBlast({
     startY: number;
   }
   const [activeDragPiece, setActiveDragPiece] = useState<DragInfo | null>(null);
-  // Grid hover target { r, c, isValid } updated ONLY when changing cells (zero React overhead)
   const [hoverTarget, setHoverTarget] = useState<{ r: number; c: number; isValid: boolean } | null>(null);
 
-  // Leaderboard states
   const [playerName, setPlayerName] = useState(() => getEffectiveChatName());
   const [submittingScore, setSubmittingScore] = useState(false);
   const [scoreSubmitted, setScoreSubmitted] = useState(false);
@@ -192,7 +187,6 @@ export default function BlockBlast({
   const boardRef = useRef<HTMLDivElement | null>(null);
   const ghostRef = useRef<HTMLDivElement | null>(null);
 
-  // Synchronous refs to prevent stale closure race conditions
   const trayRef = useRef(tray);
   useEffect(() => {
     trayRef.current = tray;
@@ -203,7 +197,6 @@ export default function BlockBlast({
     gridRef.current = grid;
   }, [grid]);
 
-  // Refs for drag tracking without triggering re-renders on every pixel
   const dragInfoRef = useRef<DragInfo | null>(null);
   const hoverTargetRef = useRef<{ r: number; c: number; isValid: boolean } | null>(null);
   const isClearingRef = useRef(false);
@@ -229,7 +222,6 @@ export default function BlockBlast({
     return trimmed;
   }, []);
 
-  // Safe game-over checker: verifies against current tray and grid
   const checkGameOverCondition = useCallback((currentGrid: (string | null)[][], currentTray: (Piece | null)[]) => {
     if (isClearingRef.current) return false;
     const remainingPieces = currentTray.filter((p): p is Piece => p !== null);
@@ -237,7 +229,6 @@ export default function BlockBlast({
     return !remainingPieces.some((p) => pieceFitsSomewhere(currentGrid, p.shape));
   }, []);
 
-  // Execute placement of a piece at grid coordinate (r, c)
   const placePieceAt = useCallback((pieceIndex: number, r: number, c: number) => {
     const currentTray = trayRef.current;
     const currentGrid = gridRef.current;
@@ -245,14 +236,12 @@ export default function BlockBlast({
     if (!piece || gameOver || isClearingRef.current) return false;
     if (!canPlace(currentGrid, piece.shape, r, c)) return false;
 
-    // Immediately remove piece from tray and sync ref atomically to prevent stuck piece in dock
     const nextTray: (Piece | null)[] = [currentTray[0] ?? null, currentTray[1] ?? null, currentTray[2] ?? null];
     nextTray[pieceIndex] = null;
     const finalTray = refillIfNeeded(nextTray);
     trayRef.current = finalTray;
     setTray(finalTray);
 
-    // Reset drag and selection immediately
     setSelected(null);
     setActiveDragPiece(null);
     setHoverTarget(null);
@@ -273,7 +262,6 @@ export default function BlockBlast({
     setDropCells(justDropped);
     setTimeout(() => setDropCells(new Set()), 200);
 
-    // Check full rows and full columns
     const fullRows: number[] = [];
     const fullCols: number[] = [];
     for (let i = 0; i < SIZE; i++) {
@@ -301,14 +289,12 @@ export default function BlockBlast({
       setShake(true);
       setTimeout(() => setShake(false), 200);
 
-      // Trigger combo banner
       if (newCombo >= 2) {
         const text = newCombo >= 4 ? `MEGA BLAST x${newCombo}!` : newCombo === 3 ? "SUPER COMBO x3!" : "COMBO x2!";
         setComboBanner(text);
         setTimeout(() => setComboBanner(null), 1100);
       }
 
-      // Finalize clearing lines smoothly
       setTimeout(() => {
         const finalGrid = next.map((row) => [...row]);
         fullRows.forEach((r2) => { for (let c2 = 0; c2 < SIZE; c2++) finalGrid[r2][c2] = null; });
@@ -318,7 +304,6 @@ export default function BlockBlast({
         setClearingCells(new Set());
         isClearingRef.current = false;
 
-        // Check game over ONLY on the final cleared board
         if (checkGameOverCondition(finalGrid, finalTray)) {
           setGameOver(true);
           sfx.gameOver();
@@ -354,7 +339,6 @@ export default function BlockBlast({
       setPopups((p) => [...p, { id, text: `+${gained}`, r, c, big: false }]);
       setTimeout(() => setPopups((p) => p.filter((x) => x.id !== id)), 650);
 
-      // Check game over on next grid
       if (checkGameOverCondition(next, finalTray)) {
         setGameOver(true);
         sfx.gameOver();
@@ -367,8 +351,6 @@ export default function BlockBlast({
     return true;
   }, [gameOver, comboCount, score, best, refillIfNeeded, sfx, checkGameOverCondition]);
 
-  // Precise Target Calculation
-  // Computes the grid origin (r, c) with exact inner-board measurement and symmetric cell centering
   const calculateGridTarget = useCallback((clientX: number, clientY: number, shape: number[][], isTouch: boolean) => {
     if (!boardRef.current) return { r: null, c: null, isValid: false };
     const rect = boardRef.current.getBoundingClientRect();
@@ -395,17 +377,13 @@ export default function BlockBlast({
     const shapeRows = maxR + 1;
     const shapeCols = maxC + 1;
 
-    // Mobile touch offset: floats ~68px above fingertip so finger does not obstruct the piece or target cells
-    // Desktop mouse: 0 offset (placed directly at mouse pointer)
     const touchOffsetY = isTouch ? -68 : 0;
     const pieceCenterX = clientX;
     const pieceCenterY = clientY + touchOffsetY;
 
-    // Board relative coordinate inside playable grid
     const xOnBoard = pieceCenterX - innerLeft;
     const yOnBoard = pieceCenterY - innerTop;
 
-    // Generous boundary margin to allow snapping to outer edges smoothly
     const margin = cellSizeX * 0.85;
     if (
       xOnBoard < -margin ||
@@ -416,13 +394,11 @@ export default function BlockBlast({
       return { r: null, c: null, isValid: false };
     }
 
-    // Exact grid coordinates so piece center aligns with pointer
     const cellX = xOnBoard / cellSizeX;
     const cellY = yOnBoard / cellSizeY;
     const targetC = Math.floor(cellX - shapeCols / 2 + 0.5);
     const targetR = Math.floor(cellY - shapeRows / 2 + 0.5);
 
-    // If completely outside playable grid bounds
     if (targetR < 0 || targetR + shapeRows > SIZE || targetC < 0 || targetC + shapeCols > SIZE) {
       return { r: targetR, c: targetC, isValid: false };
     }
@@ -432,7 +408,6 @@ export default function BlockBlast({
     return { r: targetR, c: targetC, isValid };
   }, [grid]);
 
-  // Pointer Down on Piece Tray Item
   const handlePiecePointerDown = (e: React.PointerEvent, pieceIndex: number) => {
     const currentTray = trayRef.current;
     const piece = currentTray[pieceIndex];
@@ -450,7 +425,6 @@ export default function BlockBlast({
     const startY = e.clientY;
     let hasMoved = false;
 
-    // Determine current board cell size for perfectly scaled 1:1 drag ghost
     let cellSize = 38;
     if (boardRef.current) {
       const rect = boardRef.current.getBoundingClientRect();
@@ -523,8 +497,6 @@ export default function BlockBlast({
         const target = calculateGridTarget(moveEvent.clientX, moveEvent.clientY, current.piece.shape, current.isTouch);
         const prev = hoverTargetRef.current;
 
-        // ONLY update React state when target coordinate or validity actually changes!
-        // This keeps dragging at locked 120 FPS without re-rendering the whole board on every pixel.
         if (
           !prev ||
           prev.r !== target.r ||
@@ -554,7 +526,6 @@ export default function BlockBlast({
       dragInfoRef.current = null;
 
       if (!hasMoved) {
-        // Simple click/tap without drag: toggle selection
         sfx.pick();
         setSelected((prev) => (prev === pieceIndex ? null : pieceIndex));
         setActiveDragPiece(null);
@@ -565,7 +536,6 @@ export default function BlockBlast({
 
       try {
         let finalTarget = calculateGridTarget(upEvent.clientX, upEvent.clientY, current?.piece.shape || [], isTouch);
-        // Fallback to the currently highlighted hover target if pointer release slightly shifted
         if ((finalTarget.r === null || finalTarget.c === null || !finalTarget.isValid) && hoverTargetRef.current?.isValid) {
           finalTarget = hoverTargetRef.current;
         }
@@ -593,13 +563,11 @@ export default function BlockBlast({
     window.addEventListener("pointercancel", handlePointerCancel);
   };
 
-  // Click on a grid cell when a piece is selected via tap
   const handleCellClick = (r: number, c: number) => {
     if (selected === null || gameOver || isClearingRef.current) return;
     placePieceAt(selected, r, c);
   };
 
-  // Sync score to backend leaderboard
   const syncTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const syncScoreToBackend = useCallback(async (scoreToSync: number) => {
     if (scoreToSync <= 0) return;
@@ -690,7 +658,6 @@ export default function BlockBlast({
     notify("Score Posted!", `Your Block Blast score of ${score} is live on the leaderboard!`, "success");
   };
 
-  // Preview cell calculation
   const activePiece = activeDragPiece ? activeDragPiece.piece : (selected !== null ? tray[selected] : null);
   const previewCells = new Set<string>();
   const isTargetValid = hoverTarget?.isValid ?? false;
@@ -707,7 +674,6 @@ export default function BlockBlast({
 
   return (
     <div className="p-3 sm:p-4 flex flex-col items-center justify-between gap-2.5 sm:gap-3.5 select-none h-full overflow-y-auto thin-scroll relative touch-none">
-      {/* Top Header Bar */}
       <div className="flex items-center justify-between w-full max-w-[min(92vw,360px,46vh)] text-sm shrink-0">
         <div className="flex items-center gap-3">
           <div>
@@ -744,14 +710,12 @@ export default function BlockBlast({
         </div>
       </div>
 
-      {/* Combo Banner Animation */}
       {comboBanner && (
         <div className="absolute top-12 z-30 px-4 py-1 rounded-full bg-gradient-to-r from-amber-500 to-rose-500 text-white font-display font-black text-xs shadow-xl shadow-amber-500/40 animate-bounce tracking-wider uppercase pointer-events-none">
           {comboBanner}
         </div>
       )}
 
-      {/* 8x8 Board Container */}
       <div
         ref={boardRef}
         className={`relative grid gap-[3px] p-2 sm:p-2.5 rounded-2xl bg-[#0b0f19] border-2 border-white/15 shadow-2xl transition-transform w-full max-w-[min(92vw,360px,46vh)] aspect-square shrink-0 select-none ${
@@ -804,7 +768,6 @@ export default function BlockBlast({
                       : "inset 0 0 0 1px rgba(255,255,255,0.03)",
                 }}
               >
-                {/* 3D Glass Highlight on placed blocks */}
                 {cell && !isClearing && (
                   <div className="absolute inset-x-0 top-0 h-1/3 bg-white/20 rounded-t-[4px] pointer-events-none" />
                 )}
@@ -813,7 +776,6 @@ export default function BlockBlast({
           })
         )}
 
-        {/* Floating Score Popups */}
         {popups.map((p) => (
           <div
             key={p.id}
@@ -832,7 +794,6 @@ export default function BlockBlast({
         ))}
       </div>
 
-      {/* Piece Tray with Drag & Drop Handles */}
       <div className="w-full max-w-[min(92vw,360px,46vh)] flex flex-col items-center gap-1.5 shrink-0">
         <div className="flex justify-center items-center gap-2.5 sm:gap-3.5 w-full">
           {tray.slice(0, 3).map((p, i) => {
@@ -866,13 +827,11 @@ export default function BlockBlast({
           })}
         </div>
 
-        {/* Guidance tip */}
         <p className="text-[10px] sm:text-[11px] text-white/40 text-center font-medium">
           Drag any block onto the grid and release to place.
         </p>
       </div>
 
-      {/* Hardware-Accelerated Floating Drag Ghost */}
       {activeDragPiece && (
         <div
           ref={ghostRef}
@@ -902,7 +861,6 @@ export default function BlockBlast({
         </div>
       )}
 
-      {/* End / Restart Confirmation Warning */}
       <GameConfirmModal
         open={confirmEndOpen}
         title="End Current Game?"
@@ -913,7 +871,6 @@ export default function BlockBlast({
         onCancel={() => setConfirmEndOpen(false)}
       />
 
-      {/* Game Over Dialog */}
       {gameOver && (
         <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-4 animate-in fade-in duration-200">
           <div className="glass rounded-2xl p-5 sm:p-6 text-center max-w-xs w-full shadow-2xl border border-white/15">
@@ -1004,7 +961,6 @@ function MiniShape({
             stroke="rgba(255,255,255,0.4)"
             strokeWidth="1"
           />
-          {/* Glass highlight on mini block */}
           <rect
             x={c * cellSize + pad + 1}
             y={r * cellSize + pad + 1}

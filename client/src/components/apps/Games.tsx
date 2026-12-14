@@ -269,7 +269,6 @@ export default function Games() {
 
   return (
     <div className="games-hub-container p-3.5 sm:p-5 pb-8 sm:pb-10 space-y-4 text-white select-none h-full overflow-y-auto thin-scroll">
-      {/* Arcade Header Banner with Category Filter Pills */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-white/10 pb-3.5">
         <div>
           <div className="flex items-center gap-2 mb-1 flex-wrap">
@@ -286,7 +285,6 @@ export default function Games() {
         </div>
 
         <div className="flex items-center gap-2 flex-wrap">
-          {/* Quick Segmented Tabs */}
           <div className="flex items-center gap-1 bg-white/5 border border-white/10 p-0.5 rounded-xl text-xs">
             <button
               onClick={() => setArcadeTab("all")}
@@ -324,7 +322,6 @@ export default function Games() {
         </div>
       </div>
 
-      {/* Primary Playable Games Grid */}
       {(arcadeTab === "all" || arcadeTab === "playable") && (
         <div className="space-y-3">
           <div className="text-xs text-white/60 uppercase tracking-wider font-bold flex items-center justify-between">
@@ -338,7 +335,6 @@ export default function Games() {
           </div>
 
           <div className="games-minigames-grid">
-            {/* Block Blast */}
             <button
               onClick={() => setOpen("blockblast")}
               className="flex flex-col justify-between min-h-[180px] p-4 rounded-2xl border border-accent/40 bg-gradient-to-b from-accent/15 to-accent/5 hover:from-accent/25 hover:to-accent/10 transition-all text-left group cursor-pointer shadow-lg hover:shadow-accent/20 active:scale-[0.98] overflow-hidden"
@@ -367,7 +363,6 @@ export default function Games() {
               </div>
             </button>
 
-            {/* 2048 Puzzle */}
             <button
               onClick={() => setOpen("2048")}
               className="flex flex-col justify-between min-h-[180px] p-4 rounded-2xl border border-amber-500/40 bg-gradient-to-b from-amber-500/15 to-amber-500/5 hover:from-amber-500/25 hover:to-amber-500/10 transition-all text-left group cursor-pointer shadow-lg hover:shadow-amber-500/20 active:scale-[0.98] overflow-hidden"
@@ -396,7 +391,6 @@ export default function Games() {
               </div>
             </button>
 
-            {/* Snake Retro */}
             <button
               onClick={() => setOpen("snake")}
               className="flex flex-col justify-between min-h-[180px] p-4 rounded-2xl border border-white/20 bg-gradient-to-b from-white/10 to-white/5 hover:from-white/15 hover:to-white/10 transition-all text-left group cursor-pointer shadow-lg hover:shadow-white/10 active:scale-[0.98] overflow-hidden"
@@ -425,7 +419,6 @@ export default function Games() {
               </div>
             </button>
 
-            {/* Minesweeper */}
             <button
               onClick={() => setOpen("minesweeper")}
               className="flex flex-col justify-between min-h-[180px] p-4 rounded-2xl border border-rose-500/40 bg-gradient-to-b from-rose-500/15 to-rose-500/5 hover:from-rose-500/25 hover:to-rose-500/10 transition-all text-left group cursor-pointer shadow-lg hover:shadow-rose-500/20 active:scale-[0.98] overflow-hidden"
@@ -457,7 +450,6 @@ export default function Games() {
         </div>
       )}
 
-      {/* Enhanced Upcoming Games Section */}
       {(arcadeTab === "all" || arcadeTab === "upcoming") && (
         <div className="pt-2 space-y-3">
           <div className="flex items-center justify-between">
@@ -515,7 +507,6 @@ export default function Games() {
         </div>
       )}
 
-      {/* Upcoming Game Preview Modal */}
       {previewGame && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-md p-4 animate-in fade-in duration-200">
           <div className="bg-[#141824] border border-white/15 rounded-2xl p-5 sm:p-6 max-w-sm w-full shadow-2xl relative">

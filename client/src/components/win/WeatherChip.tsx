@@ -32,7 +32,6 @@ export default function WeatherChip({ compact = false }: { compact?: boolean }) 
   useEffect(() => {
     let active = true;
     const fetchChipWeather = async () => {
-      // 1. Try local/cloud backend proxy first
       try {
         const res = await fetch(`${API_URL}/api/weather?lat=${loc.lat}&lon=${loc.lon}`);
         if (res.ok) {
@@ -44,7 +43,6 @@ export default function WeatherChip({ compact = false }: { compact?: boolean }) 
         }
       } catch {}
 
-      // 2. Direct external API fallback
       try {
         const url = `https://api.open-meteo.com/v1/forecast?latitude=${loc.lat}&longitude=${loc.lon}&current=temperature_2m,weather_code&timezone=auto`;
         const res = await fetch(url);

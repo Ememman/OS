@@ -323,28 +323,25 @@ export function resolveAppFromQuery(): { app: string | null; mode: OSMode | null
 
 const INITIAL_DEEP_LINK = resolveAppFromQuery();
 
-const DEFAULT_ACCENT = "59 130 246"; // System Electric Blue calibrated for active, click, and hover
+const DEFAULT_ACCENT = "59 130 246";
 
 const ACCENTS: AccentColor[] = [
-  { name: "Electric Blue", value: "59 130 246" },   // #3b82f6 - Default macOS/Windows Signature
-  { name: "Cyber Emerald", value: "16 185 129" },   // #10b981 - Matrix Mint
-  { name: "Cosmic Violet", value: "139 92 246" },   // #8b5cf6 - Radiant Purple
-  { name: "Sunset Amber", value: "245 158 11" },    // #f59e0b - Warm Amber
-  { name: "Crimson Rose", value: "244 63 94" },     // #f43f5e - Vivid Coral
-  { name: "Electric Cyan", value: "6 182 212" },    // #06b6d4 - Aqua Neon
-  { name: "Radiant Fuchsia", value: "236 72 153" }, // #ec4899 - Neon Pink
-  { name: "Solar Orange", value: "249 115 22" },    // #f97316 - Dynamic Orange
-  { name: "Titanium Steel", value: "148 163 184" }, // #94a3b8 - Clean Platinum
+  { name: "Electric Blue", value: "59 130 246" },
+  { name: "Cyber Emerald", value: "16 185 129" },
+  { name: "Cosmic Violet", value: "139 92 246" },
+  { name: "Sunset Amber", value: "245 158 11" },
+  { name: "Crimson Rose", value: "244 63 94" },
+  { name: "Electric Cyan", value: "6 182 212" },
+  { name: "Radiant Fuchsia", value: "236 72 153" },
+  { name: "Solar Orange", value: "249 115 22" },
+  { name: "Titanium Steel", value: "148 163 184" },
 ];
 
 const WALLPAPERS = [
-  // Live dynamic rotating show
   { id: "liveshow", name: "Dark Nature Live Show" },
-  // Your custom images
   { id: "bg1", name: "Balloon Sunset" },
   { id: "bg2", name: "Cyborg Dark" },
   { id: "bg3", name: "Balloon Night" },
-  // Nature and artistic aesthetics
   { id: "nature", name: "Dark Nature Aesthetic" },
   { id: "ocean", name: "Night Ocean & Balloon" },
   { id: "galaxy", name: "Deep Galaxy" },
@@ -380,7 +377,6 @@ const INITIAL_APP_UPDATES: Record<string, number> = {};
 const loadInitialAppUpdates = (): Record<string, number> => {
   if (typeof window === "undefined") return INITIAL_APP_UPDATES;
   try {
-    // Purge legacy artificial update keys so offline apps never show fake badges
     localStorage.removeItem("os_viewed_app_updates");
     const raw = localStorage.getItem("os_app_updates");
     if (raw) {
@@ -388,7 +384,6 @@ const loadInitialAppUpdates = (): Record<string, number> => {
       if (parsed && typeof parsed === "object") {
         const clean: Record<string, number> = {};
         for (const [k, v] of Object.entries(parsed)) {
-          // Only permit genuine dynamic real-time apps to hold badges
           if (
             typeof v === "number" &&
             v > 0 &&
@@ -473,7 +468,6 @@ export const useOS = create<OSState>((set, get) => ({
     notification: null,
   notifications: [],
   notify: (title, message, variant = "info", durationMs = 3800) => {
-    // Notifications automatically dismiss within at most 5 seconds (5000ms max)
     const effectiveDuration = Math.min(5000, Math.max(1500, durationMs));
     const id = Date.now() + Math.floor(Math.random() * 1000);
     const item: SystemNotification = { id, title, message, variant, durationMs: effectiveDuration };
@@ -522,7 +516,6 @@ export const useOS = create<OSState>((set, get) => ({
   accents: ACCENTS,
   wallpapers: WALLPAPERS,
 
-  // boot / OS style flow (skip boot & picker directly into desktop when opened via ?app=<id> deep link)
   booted: Boolean(INITIAL_DEEP_LINK.app),
   osChosen: Boolean(INITIAL_DEEP_LINK.app),
   osMode: INITIAL_DEEP_LINK.mode || (localStorage.getItem("os_mode") === "win" ? "win" : "mac"),
@@ -591,7 +584,6 @@ export const useOS = create<OSState>((set, get) => ({
   },
   setSleeping: (sleep: boolean) => set({ isSleeping: sleep }),
 
-  // Dark Nature Live Show Wallpaper & Screensaver
   liveShowEnabled: typeof window !== "undefined" ? localStorage.getItem("os_liveshow_enabled") !== "off" : true,
   setLiveShowEnabled: (enabled: boolean) => {
     localStorage.setItem("os_liveshow_enabled", enabled ? "on" : "off");
@@ -620,7 +612,6 @@ export const useOS = create<OSState>((set, get) => ({
   startLiveShow: () => set({ isLiveShowActive: true }),
   stopLiveShow: () => set({ isLiveShowActive: false }),
 
-  // Dark Nature Live Desktop Wallpaper Scene Navigation
   liveWallpaperSceneIndex: typeof window !== "undefined" ? (Number(localStorage.getItem("os_live_wallpaper_scene")) || 0) : 0,
   setLiveWallpaperSceneIndex: (idx: number) => {
     const clean = ((idx % DARK_NATURE_SCENES.length) + DARK_NATURE_SCENES.length) % DARK_NATURE_SCENES.length;
@@ -649,14 +640,12 @@ export const useOS = create<OSState>((set, get) => ({
     set({ liveWallpaperAutoCycle: enabled });
   },
 
-  // Lock Screen Live Show Wallpaper
   lockScreenLiveShow: typeof window !== "undefined" ? localStorage.getItem("os_lockscreen_liveshow") !== "off" : true,
   setLockScreenLiveShow: (enabled: boolean) => {
     localStorage.setItem("os_lockscreen_liveshow", enabled ? "on" : "off");
     set({ lockScreenLiveShow: enabled });
   },
 
-  // Desktop celestial starfield & particles animation
   particlesEnabled: localStorage.getItem("os_particles") !== "off",
   toggleParticles: () => {
     const next = !get().particlesEnabled;
@@ -670,7 +659,6 @@ export const useOS = create<OSState>((set, get) => ({
     set({ widgetsVisible: next });
   },
 
-  // Dynamic Island (iPhone Style for macOS & Windows)
   dynamicIslandEnabled: typeof window !== "undefined" ? localStorage.getItem("os_dynamic_island") !== "off" : true,
   setDynamicIslandEnabled: (enabled: boolean) => {
     localStorage.setItem("os_dynamic_island", enabled ? "on" : "off");
@@ -683,16 +671,13 @@ export const useOS = create<OSState>((set, get) => ({
   dynamicIslandExpanded: false,
   setDynamicIslandExpanded: (expanded: boolean) => set({ dynamicIslandExpanded: expanded }),
 
-  // Night Shift Mode (disabled/removed)
   nightShift: false,
   toggleNightShift: () => {},
 
-  // Control Center
   controlCenterOpen: false,
   toggleControlCenter: () => set((s) => ({ controlCenterOpen: !s.controlCenterOpen })),
   closeControlCenter: () => set({ controlCenterOpen: false }),
 
-  // Mission Control / Exposé Overview
   missionControlOpen: false,
   toggleMissionControl: () => {
     if (get().systemSounds) soundFx.playPop();
@@ -700,7 +685,6 @@ export const useOS = create<OSState>((set, get) => ({
   },
   closeMissionControl: () => set({ missionControlOpen: false }),
 
-  // Window snap layout engine
   snapWindow: (id, layout) => {
     if (get().systemSounds) soundFx.playClick();
     const innerW = window.innerWidth;
@@ -787,13 +771,11 @@ export const useOS = create<OSState>((set, get) => ({
     set({ windows: cascaded });
   },
 
-  // System-wide Spotlight / Search
   spotlightOpen: false,
   openSpotlight: () => set({ spotlightOpen: true }),
   closeSpotlight: () => set({ spotlightOpen: false }),
   toggleSpotlight: () => set((s) => ({ spotlightOpen: !s.spotlightOpen })),
 
-  // Power & Session Dialog
   powerDialogOpen: false,
   openPowerDialog: () => set({ powerDialogOpen: true }),
   closePowerDialog: () => set({ powerDialogOpen: false }),
@@ -905,7 +887,6 @@ export const useOS = create<OSState>((set, get) => ({
 
   appUpdates: loadInitialAppUpdates(),
   setAppBadge: (app: string, count: number) => {
-    // Only real apps that support notifications can set badges
     if (["calculator", "notes", "terminal", "activity", "games", "library", "resume", "codeplay", "music", "gallery", "files", "settings"].includes(app)) {
       return;
     }
@@ -1021,7 +1002,6 @@ export const useOS = create<OSState>((set, get) => ({
     if (get().systemSounds) soundFx.playOpen();
     if (app === "chats") get().clearUnreadChat();
     get().clearAppUpdate(app);
-    // Remove any existing instance of this app so React mounts a clean fresh instance
     const remaining = get().windows.filter((w) => w.app !== app);
     const count = remaining.length;
     const id = `${app}-sandbox-${Date.now()}`;
@@ -1125,7 +1105,6 @@ export const useOS = create<OSState>((set, get) => ({
     if (typeof window === "undefined") return DEFAULT_DOCK_APPS;
     const shouldPersist = localStorage.getItem("os_persist_dock_order") === "true";
     if (!shouldPersist) {
-      // By default, do NOT persist dragged dock across browser sessions - always start in default positions!
       try {
         localStorage.removeItem("os_dock_apps_order");
       } catch {}
@@ -1167,12 +1146,10 @@ export const useOS = create<OSState>((set, get) => ({
     current.splice(fromIdx, 1);
     current.splice(toIdx, 0, fromApp);
 
-    // Save for the current browser session
     try {
       sessionStorage.setItem("os_dock_apps_order", JSON.stringify(current));
     } catch {}
 
-    // Only persist across browser sessions if explicitly enabled in Settings
     if (get().persistDockOrder) {
       try {
         localStorage.setItem("os_dock_apps_order", JSON.stringify(current));

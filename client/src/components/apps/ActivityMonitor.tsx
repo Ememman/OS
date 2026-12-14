@@ -88,10 +88,7 @@ export interface PackageInfo {
   url: string;
 }
 
-// Complete registry of all 32 active packages & dependencies used in this system
-// Derived strictly from client/package.json and server/package.json
 const RUNTIME_PACKAGES: PackageInfo[] = [
-  // Client Ecosystem (client/package.json)
   {
     name: "React 19",
     pkgName: "react",
@@ -280,7 +277,6 @@ const RUNTIME_PACKAGES: PackageInfo[] = [
     url: "https://www.npmjs.com/package/autoprefixer",
   },
 
-  // Server Ecosystem (server/package.json)
   {
     name: "Express.js 5",
     pkgName: "express",
@@ -470,9 +466,7 @@ export interface ApiEndpointInfo {
   sampleResponse: Record<string, any>;
 }
 
-// Complete registry of REST hypermedia endpoints covering GET, POST, PUT, PATCH, and DELETE
 const DEFAULT_ENDPOINTS: ApiEndpointInfo[] = [
-  // 1. System & Kernel Endpoints
   {
     path: "/api/health",
     method: "GET",
@@ -650,7 +644,6 @@ const DEFAULT_ENDPOINTS: ApiEndpointInfo[] = [
     sampleResponse: { pong: true, time: Date.now() }
   },
 
-  // 2. Portfolio & Showcase Endpoints
   {
     path: "/api/projects",
     method: "GET",
@@ -706,7 +699,6 @@ const DEFAULT_ENDPOINTS: ApiEndpointInfo[] = [
     sampleResponse: { ok: true, prNumber: 160, emoji: "🚀", totalReactions: 14 }
   },
 
-  // 3. Notes & Productivity Endpoints
   {
     path: "/api/notes",
     method: "GET",
@@ -784,7 +776,6 @@ const DEFAULT_ENDPOINTS: ApiEndpointInfo[] = [
     }
   },
 
-  // 4. Guestbook & Social Endpoints
   {
     path: "/api/guestbook",
     method: "GET",
@@ -828,7 +819,6 @@ const DEFAULT_ENDPOINTS: ApiEndpointInfo[] = [
     }
   },
 
-  // 5. Files & Storage Endpoints
   {
     path: "/api/files",
     method: "GET",
@@ -871,7 +861,6 @@ const DEFAULT_ENDPOINTS: ApiEndpointInfo[] = [
     }
   },
 
-  // 6. Realtime, Chat & Utilities
   {
     path: "/api/chat/users",
     method: "GET",
@@ -1115,12 +1104,10 @@ export default function ActivityMonitor() {
   const [networkData, setNetworkData] = useState<NetworkTelemetry | null>(null);
   const [loading, setLoading] = useState(true);
 
-  // Processes filtering & callout state
   const [procSearchQuery, setProcSearchQuery] = useState("");
   const [procCategory, setProcCategory] = useState<"all" | "windows" | "daemons">("all");
   const [showCompositorBanner, setShowCompositorBanner] = useState(true);
 
-  // APIs & Packages state & filters
   const [apiSearchQuery, setApiSearchQuery] = useState("");
   const [apiCategory, setApiCategory] = useState<"all" | "api" | "packages">("all");
   const [apiMethodFilter, setApiMethodFilter] = useState<"ALL" | "GET" | "POST" | "PUT" | "PATCH" | "DELETE">("ALL");
@@ -1136,7 +1123,6 @@ export default function ActivityMonitor() {
     simulated?: boolean;
   }>>({});
 
-  // Inspector & Sandbox Playground state
   const [selectedEndpoint, setSelectedEndpoint] = useState<ApiEndpointInfo | null>(null);
   const [inspectPayloadText, setInspectPayloadText] = useState<string>("{}");
   const [inspectResponse, setInspectResponse] = useState<{
@@ -1152,23 +1138,19 @@ export default function ActivityMonitor() {
   const [copiedResponse, setCopiedResponse] = useState(false);
   const [showSecurityNotice, setShowSecurityNotice] = useState(true);
 
-  // Diagnostics & Ping tool state
   const [pingLatency, setPingLatency] = useState<number | null>(null);
   const [testingPing, setTestingPing] = useState(false);
   const [restartingPid, setRestartingPid] = useState<number | null>(null);
   const [killingPid, setKillingPid] = useState<number | null>(null);
   const [clearingLogs, setClearingLogs] = useState(false);
 
-  // Benchmark state
   const [benchmarkResult, setBenchmarkResult] = useState<any | null>(null);
   const [runningBenchmark, setRunningBenchmark] = useState(false);
 
-  // Log filter states
   const [logLevelFilter, setLogLevelFilter] = useState<string>("all");
   const [logSearchQuery, setLogSearchQuery] = useState("");
   const logsContainerRef = useRef<HTMLDivElement>(null);
 
-  // Fetch telemetry, processes, logs, storage, network, APIs
   const fetchDiagnostics = async () => {
     try {
       const [infoRes, metricsRes, procRes, storageRes, logsRes, netRes, apiRes] = await Promise.all([
@@ -1245,7 +1227,6 @@ export default function ActivityMonitor() {
         }
       }
     } catch {
-      // Fallback metrics preserving last known values if server is momentarily unreachable
       setMetrics((prev) => {
         const now = Date.now();
         const last = prev.length > 0 ? prev[prev.length - 1] : { cpuPercent: 0, memoryMb: 0, systemPercent: 0 };
@@ -1268,7 +1249,6 @@ export default function ActivityMonitor() {
     return () => clearInterval(interval);
   }, []);
 
-  // Real-time socket events for system log streaming, process updates, and log clearing
   useEffect(() => {
     const socket = getSocket();
 
@@ -1317,14 +1297,12 @@ export default function ActivityMonitor() {
     }
   };
 
-  // Close open user application window
   const handleEndTask = (winId: string, title: string) => {
     if (systemSounds) soundFx.playClose();
     closeWindow(winId);
     notify("Process Terminated", `Closed "${title}" successfully.`, "delete");
   };
 
-  // Restart an OS background process
   const restartProcess = async (pid: number, name: string) => {
     if (systemSounds) soundFx.playClick();
     setRestartingPid(pid);
@@ -1345,7 +1323,6 @@ export default function ActivityMonitor() {
     }
   };
 
-  // Terminate an OS background process
   const killProcess = async (pid: number, name: string) => {
     if (systemSounds) soundFx.playClose();
     setKillingPid(pid);
@@ -1366,7 +1343,6 @@ export default function ActivityMonitor() {
     }
   };
 
-  // Clear system logs buffer
   const handleClearLogs = async () => {
     if (systemSounds) soundFx.playClick();
     setClearingLogs(true);
@@ -1380,7 +1356,6 @@ export default function ActivityMonitor() {
     }
   };
 
-  // Run benchmark stress test
   const runBenchmark = async () => {
     if (systemSounds) soundFx.playClick();
     setRunningBenchmark(true);
@@ -1394,7 +1369,6 @@ export default function ActivityMonitor() {
         throw new Error();
       }
     } catch {
-      // Client-side fallback benchmark computation
       const start = performance.now();
       let count = 0;
       for (let i = 2; i <= 25000; i++) {
@@ -1429,7 +1403,6 @@ export default function ActivityMonitor() {
     }
   };
 
-  // Live & Sandbox hypermedia endpoint testing
   const testEndpoint = async (ep: ApiEndpointInfo, customPayload?: any) => {
     if (systemSounds) soundFx.playClick();
     const key = `${ep.method}-${ep.path}`;
@@ -1482,7 +1455,6 @@ export default function ActivityMonitor() {
           });
         }
       } catch {
-        // Fallback for static GitHub Pages or server standby
         const elapsed = Math.round(performance.now() - start);
         const resultObj = {
           status: "200 OK (Standby)",
@@ -1502,7 +1474,6 @@ export default function ActivityMonitor() {
         }
       }
     } else {
-      // POST, PUT, PATCH, DELETE: Sandbox testing execution
       await new Promise((r) => setTimeout(r, 80));
       const elapsed = Math.round(performance.now() - start);
 
@@ -1518,7 +1489,6 @@ export default function ActivityMonitor() {
         statusText = "200 OK (Deleted in Sandbox)";
       }
 
-      // If restarting process in sandbox:
       if (ep.path.includes("process") && ep.path.includes("restart")) {
         const targetPid = 101;
         setOsProcesses((prev) =>
@@ -1613,7 +1583,6 @@ export default function ActivityMonitor() {
     setInspecting(false);
   };
 
-  // Filtered window compositor tasks
   const filteredWindows = useMemo(() => {
     if (!procSearchQuery.trim()) return windows;
     const q = procSearchQuery.toLowerCase();
@@ -1622,7 +1591,6 @@ export default function ActivityMonitor() {
     );
   }, [windows, procSearchQuery]);
 
-  // Filtered background daemons
   const filteredDaemons = useMemo(() => {
     if (!procSearchQuery.trim()) return osProcesses;
     const q = procSearchQuery.toLowerCase();
@@ -1634,7 +1602,6 @@ export default function ActivityMonitor() {
     );
   }, [osProcesses, procSearchQuery]);
 
-  // Filtered hypermedia endpoints
   const filteredEndpoints = useMemo(() => {
     let list = apiEndpoints;
     if (apiMethodFilter !== "ALL") {
@@ -1653,7 +1620,6 @@ export default function ActivityMonitor() {
     return list;
   }, [apiEndpoints, apiMethodFilter, apiSearchQuery]);
 
-  // Filtered packages
   const filteredPackages = useMemo(() => {
     let list = RUNTIME_PACKAGES;
     if (packageEnvFilter === "Client") {
@@ -1685,7 +1651,6 @@ export default function ActivityMonitor() {
     sysInfo?.memory?.heapUsedMb ||
     (metrics.length > 0 ? metrics[metrics.length - 1].memoryMb : 48);
 
-  // Filtered system logs
   const filteredLogs = useMemo(() => {
     let result = [...systemLogs];
     if (logLevelFilter !== "all") {
@@ -1702,7 +1667,6 @@ export default function ActivityMonitor() {
 
   return (
     <div className="flex flex-col h-full select-none bg-black/40 text-white text-xs">
-      {/* Tab Navigation (Sticky Header with Touch Momentum Scrolling) */}
       <div className="flex items-center justify-between border-b border-white/10 px-2 sm:px-3 py-1.5 bg-[#0d1017]/95 backdrop-blur-md gap-2 shrink-0 sticky top-0 z-20 shadow-sm min-w-0">
         <div className="flex-1 flex items-center gap-1 sm:gap-1.5 overflow-x-auto no-scrollbar touch-pan-x py-0.5 min-w-0">
           <button
@@ -1811,16 +1775,13 @@ export default function ActivityMonitor() {
         </button>
       </div>
 
-      {/* Main Content View */}
       <div className="flex-1 overflow-auto thin-scroll p-3 sm:p-4">
         {loading && !sysInfo && metrics.length === 0 ? (
           <ActivityMonitorSkeleton />
         ) : (
           <>
-            {/* Processes Tab */}
             {activeTab === "processes" && (
           <div className="space-y-4">
-            {/* Telemetry KPI Cards */}
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
               <div className="p-3 rounded-xl border border-white/10 bg-white/[0.03]">
                 <div className="text-[10px] text-white/40 uppercase font-mono tracking-wider">Compositor Tasks</div>
@@ -1848,7 +1809,6 @@ export default function ActivityMonitor() {
               </div>
             </div>
 
-            {/* Dismissible Explanatory Callout Banner */}
             {showCompositorBanner && (
               <div className="p-3 rounded-xl border border-accent/25 bg-accent/[0.06] flex items-start justify-between gap-3 relative">
                 <div className="flex items-start gap-2.5">
@@ -1877,7 +1837,6 @@ export default function ActivityMonitor() {
               </div>
             )}
 
-            {/* Search and Category Filter */}
             <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5">
               <div className="flex items-center gap-1 bg-white/5 p-0.5 rounded-lg border border-white/10 w-fit">
                 <button
@@ -1918,7 +1877,6 @@ export default function ActivityMonitor() {
               </div>
             </div>
 
-            {/* Active Application Windows */}
             {(procCategory === "all" || procCategory === "windows") && (
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
@@ -1942,7 +1900,6 @@ export default function ActivityMonitor() {
                   </div>
                 ) : (
                   <>
-                    {/* Desktop View: Full Tabular Layout */}
                     <div className="hidden sm:block rounded-xl border border-white/10 overflow-x-auto thin-scroll bg-black/20">
                       <table className="w-full min-w-[680px] text-left text-[11px]">
                         <thead className="bg-white/5 border-b border-white/10 text-white/40 uppercase font-mono text-[9px] tracking-wider">
@@ -2037,7 +1994,6 @@ export default function ActivityMonitor() {
                       </table>
                     </div>
 
-                    {/* Mobile View: Responsive Card Grid (No horizontal clipping!) */}
                     <div className="sm:hidden space-y-2">
                       {filteredWindows.map((win) => {
                         const meta = getAppMeta(win.app, isWin);
@@ -2108,7 +2064,6 @@ export default function ActivityMonitor() {
               </div>
             )}
 
-            {/* Background System Daemons */}
             {(procCategory === "all" || procCategory === "daemons") && (
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
@@ -2122,7 +2077,6 @@ export default function ActivityMonitor() {
                   </div>
                 </div>
 
-                {/* Desktop View: Full Tabular Layout */}
                 <div className="hidden sm:block rounded-xl border border-white/10 overflow-x-auto thin-scroll bg-black/20">
                   <table className="w-full min-w-[500px] text-left text-[11px]">
                     <thead className="bg-white/5 border-b border-white/10 text-white/40 uppercase font-mono text-[9px] tracking-wider">
@@ -2203,7 +2157,6 @@ export default function ActivityMonitor() {
                   </table>
                 </div>
 
-                {/* Mobile View: Responsive Card Grid (No horizontal clipping!) */}
                 <div className="sm:hidden space-y-2">
                   {filteredDaemons.map((p) => {
                     const isRestarting = restartingPid === p.pid || p.status === "restarting";
@@ -2269,10 +2222,8 @@ export default function ActivityMonitor() {
           </div>
         )}
 
-        {/* APIs & Packages Tab */}
         {activeTab === "apis" && (
           <div className="space-y-4">
-            {/* Header & Overview Stats */}
             <div className="p-3.5 sm:p-4 rounded-xl border border-white/10 bg-white/[0.03] space-y-3">
               <div className="flex items-center justify-between flex-wrap gap-2">
                 <div className="flex items-center gap-2.5">
@@ -2297,7 +2248,6 @@ export default function ActivityMonitor() {
                 </div>
               </div>
 
-              {/* Security Architecture & Precautions Callout (Collapsible) */}
               {showSecurityNotice && (
                 <div className="p-3 sm:p-3.5 rounded-xl border border-amber-500/25 bg-amber-500/[0.04] space-y-2.5 transition-all">
                   <div className="flex items-center justify-between">
@@ -2341,7 +2291,6 @@ export default function ActivityMonitor() {
                 </div>
               )}
 
-              {/* Quick Metrics Grid */}
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1">
                 <div className="p-2.5 rounded-lg bg-black/20 border border-white/5">
                   <div className="text-[9px] uppercase font-mono text-white/40">Total Endpoints</div>
@@ -2362,7 +2311,6 @@ export default function ActivityMonitor() {
               </div>
             </div>
 
-            {/* Filter Navigation Bar */}
             <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5">
               <div className="flex items-center gap-1 bg-white/5 p-0.5 rounded-lg border border-white/10 w-fit flex-wrap">
                 <button
@@ -2391,7 +2339,6 @@ export default function ActivityMonitor() {
                 </button>
               </div>
 
-              {/* Search Bar with Active Stroke */}
               <div className="focus-stroke relative w-full sm:w-72 flex items-center bg-white/5 border border-white/10 rounded-lg px-2.5 py-1.5 focus-within:border-[#0091ff] focus-within:ring-2 focus-within:ring-[#0091ff]/40 focus-within:shadow-[0_0_14px_rgba(0,145,255,0.28)] transition-all">
                 <GIconSearch size={13} className="text-white/40 shrink-0 mr-2" />
                 <input
@@ -2412,7 +2359,6 @@ export default function ActivityMonitor() {
               </div>
             </div>
 
-            {/* Section 1: Endpoints */}
             {(apiCategory === "all" || apiCategory === "api") && (
               <div className="space-y-2.5">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
@@ -2423,7 +2369,6 @@ export default function ActivityMonitor() {
                     <span className="text-[10px] text-white/40 hidden sm:inline">· Click "Inspect / Try" to test live or in sandbox</span>
                   </div>
 
-                  {/* HTTP Method Filters: ALL, GET, POST, PUT, PATCH, DELETE */}
                   <div className="flex items-center gap-1 bg-black/40 p-0.5 rounded-lg border border-white/10 text-[10px] overflow-x-auto no-scrollbar">
                     {(["ALL", "GET", "POST", "PUT", "PATCH", "DELETE"] as const).map((method) => {
                       const isSelected = apiMethodFilter === method;
@@ -2450,7 +2395,6 @@ export default function ActivityMonitor() {
                   </div>
                 </div>
 
-                {/* Desktop View: Full Tabular Endpoints View */}
                 <div className="hidden sm:block rounded-xl border border-white/10 overflow-x-auto thin-scroll bg-black/20">
                   <table className="w-full min-w-[720px] text-left text-[11px]">
                     <thead className="bg-white/5 border-b border-white/10 text-white/40 uppercase font-mono text-[9px] tracking-wider">
@@ -2551,7 +2495,6 @@ export default function ActivityMonitor() {
                   </table>
                 </div>
 
-                {/* Mobile View: Responsive Card Grid (No horizontal overflow!) */}
                 <div className="sm:hidden space-y-2.5">
                   {filteredEndpoints.map((ep) => {
                     const key = `${ep.method}-${ep.path}`;
@@ -2629,7 +2572,6 @@ export default function ActivityMonitor() {
               </div>
             )}
 
-            {/* Section 2: Packages */}
             {(apiCategory === "all" || apiCategory === "packages") && (
               <div className="space-y-2.5">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
@@ -2640,7 +2582,6 @@ export default function ActivityMonitor() {
                     <p className="text-[10px] text-white/40">Verified active dependencies strictly derived from client/package.json & server/package.json</p>
                   </div>
 
-                  {/* Environment Filters */}
                   <div className="flex items-center gap-1 bg-black/40 p-0.5 rounded-lg border border-white/10 text-[10px] overflow-x-auto no-scrollbar">
                     {(["ALL", "Client", "Server", "Production", "DevTooling"] as const).map((env) => (
                       <button
@@ -2707,7 +2648,6 @@ export default function ActivityMonitor() {
           </div>
         )}
 
-        {/* Live Logs Tab */}
         {activeTab === "logs" && (
           <div className="space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -2720,7 +2660,6 @@ export default function ActivityMonitor() {
                 </p>
               </div>
 
-              {/* Log Level Filters & Clear */}
               <div className="flex items-center gap-2">
                 <div className="flex items-center gap-1 bg-black/40 border border-white/10 rounded-lg p-0.5 text-[10px]">
                   {["all", "info", "warn", "error", "debug"].map((lvl) => (
@@ -2749,7 +2688,6 @@ export default function ActivityMonitor() {
               </div>
             </div>
 
-            {/* Search filter input */}
             <div className="relative">
               <GIconSearch size={12} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-white/40" />
               <input
@@ -2761,7 +2699,6 @@ export default function ActivityMonitor() {
               />
             </div>
 
-            {/* Rolling Log Output Viewer */}
             <div
               ref={logsContainerRef}
               className="rounded-xl border border-white/10 bg-slate-950/80 p-3 h-80 overflow-y-auto thin-scroll font-mono text-[11px] space-y-1.5 select-text"
@@ -2801,7 +2738,6 @@ export default function ActivityMonitor() {
           </div>
         )}
 
-        {/* Storage Breakdown Tab */}
         {activeTab === "storage" && (
           <div className="space-y-4">
             <div>
@@ -2813,7 +2749,6 @@ export default function ActivityMonitor() {
               </p>
             </div>
 
-            {/* Storage Progress Meter */}
             <div className="p-4 rounded-xl border border-white/10 bg-white/5 space-y-3">
               <div className="flex items-center justify-between text-xs">
                 <span className="font-semibold text-white">
@@ -2824,7 +2759,6 @@ export default function ActivityMonitor() {
                 </span>
               </div>
 
-              {/* Multi-segment capacity bar */}
               <div className="h-4 w-full bg-black/40 rounded-full overflow-hidden flex p-0.5 border border-white/10">
                 <div
                   title={`Occupied Space: ${storageData?.usedGb ?? 0} GB (${storageData?.percentUsed ?? 0}%)`}
@@ -2844,7 +2778,6 @@ export default function ActivityMonitor() {
                 />
               </div>
 
-              {/* Legend & Details */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
                 <div className="p-2.5 rounded-lg bg-black/25 border border-white/5 flex items-start gap-2.5">
                   <span className="w-3 h-3 rounded-full mt-0.5 shrink-0 bg-[#38bdf8]" />
@@ -2864,7 +2797,6 @@ export default function ActivityMonitor() {
                 </div>
               </div>
 
-              {/* Sector & Filesystem Telemetry */}
               <div className="p-3 rounded-lg bg-white/[0.03] border border-white/5 grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
                 <div>
                   <div className="text-[10px] text-white/40">Filesystem Type</div>
@@ -2887,7 +2819,6 @@ export default function ActivityMonitor() {
           </div>
         )}
 
-        {/* Performance Tab */}
         {activeTab === "performance" && (
           <div className="space-y-4">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -2924,7 +2855,6 @@ export default function ActivityMonitor() {
               </div>
             </div>
 
-            {/* Sparkline History Chart */}
             <div className="p-4 rounded-xl border border-white/10 bg-white/5 space-y-2">
               <span className="font-medium text-white/80">CPU Activity History (30s)</span>
               <div className="h-28 w-full flex items-end gap-1.5 pt-3">
@@ -2942,10 +2872,8 @@ export default function ActivityMonitor() {
           </div>
         )}
 
-        {/* Network & Ping Tab */}
         {activeTab === "network" && (
           <div className="space-y-4">
-            {/* Live Traffic Statistics Grid */}
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
               <div className="p-3.5 rounded-xl border border-white/10 bg-white/5 space-y-1">
                 <div className="text-[10px] text-white/50 uppercase font-mono">Inbound Speed</div>
@@ -2986,7 +2914,6 @@ export default function ActivityMonitor() {
               </div>
             </div>
 
-            {/* Network Adapter Information */}
             <div className="p-4 rounded-xl border border-white/10 bg-white/5 space-y-3">
               <div className="flex items-center justify-between">
                 <h4 className="font-display text-sm font-semibold text-white/90">
@@ -3016,7 +2943,6 @@ export default function ActivityMonitor() {
               </div>
             </div>
 
-            {/* Ping & Round-Trip Latency Tool */}
             <div className="p-4 rounded-xl border border-accent/30 bg-accent/5 space-y-3">
               <div className="flex items-center justify-between">
                 <div>
@@ -3064,7 +2990,6 @@ export default function ActivityMonitor() {
           </div>
         )}
 
-        {/* System Specs Tab */}
         {activeTab === "specs" && (
           <div className="space-y-4">
             <div className="p-4 sm:p-5 rounded-xl border border-white/10 bg-white/5 space-y-3">
@@ -3134,7 +3059,6 @@ export default function ActivityMonitor() {
           </div>
         )}
 
-        {/* Benchmark Tab */}
         {activeTab === "benchmark" && (
           <div className="space-y-4">
             <div className="p-4 rounded-xl border border-accent/40 bg-accent/5 space-y-3">
@@ -3221,9 +3145,7 @@ export default function ActivityMonitor() {
         )}
       </div>
 
-      
-      {/* Endpoint Inspector & Testing Playground Modal */}
-      {selectedEndpoint && (
+{selectedEndpoint && (
         <div
           className="fixed inset-0 z-[1300] bg-black/70 backdrop-blur-xl flex items-center justify-center p-3 sm:p-5"
           onClick={(e) => {
@@ -3234,7 +3156,6 @@ export default function ActivityMonitor() {
           }}
         >
           <div className="relative w-full max-w-xl max-h-[88vh] bg-[#0c101d]/98 border border-white/20 rounded-2xl p-4 sm:p-5 shadow-[0_24px_70px_rgba(0,0,0,0.85)] flex flex-col space-y-3.5 overflow-hidden">
-            {/* Modal Header */}
             <div className="flex items-start justify-between gap-3 border-b border-white/10 pb-3">
               <div className="space-y-1">
                 <div className="flex items-center gap-2 flex-wrap">
@@ -3280,7 +3201,6 @@ export default function ActivityMonitor() {
               </button>
             </div>
 
-            {/* Description & Execution Mode */}
             <div className="p-3 rounded-xl bg-white/[0.03] border border-white/5 space-y-1.5 text-[11px]">
               <div className="text-white/80 leading-relaxed font-sans">{selectedEndpoint.description}</div>
               <div className="text-[10px] text-white/50 flex items-center gap-1.5">
@@ -3293,7 +3213,6 @@ export default function ActivityMonitor() {
               </div>
             </div>
 
-            {/* Request URL & Editable Payload for mutating methods */}
             <div className="space-y-2 overflow-y-auto thin-scroll pr-1">
               <div>
                 <label className="text-[10px] font-semibold text-white/40 uppercase tracking-wider block mb-1">
@@ -3330,7 +3249,6 @@ export default function ActivityMonitor() {
                 </div>
               )}
 
-              {/* Execution Action Button */}
               <div className="pt-1 flex items-center justify-between gap-3">
                 <button
                   onClick={runInspectorTest}
@@ -3348,7 +3266,6 @@ export default function ActivityMonitor() {
                 </button>
               </div>
 
-              {/* Response Panel */}
               {inspectResponse && (
                 <div className="space-y-1.5 pt-2">
                   <div className="flex items-center justify-between">
@@ -3402,7 +3319,6 @@ export default function ActivityMonitor() {
         </div>
       )}
 
-      {/* Footer bar */}
       <div className="border-t border-white/10 px-3 sm:px-4 py-2 bg-white/5 flex items-center justify-between text-[11px] text-white/40">
         <span>Portfolio OS Kernel v2.4</span>
         <span className="font-mono text-emerald-400/80 flex items-center gap-1.5">

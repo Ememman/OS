@@ -60,7 +60,6 @@ export default function CustomDropdown<T extends string = string>({
     }
   };
 
-  // Size variations
   const sizeClasses = {
     xs: "px-2 py-0.5 text-[10px] rounded-md gap-1",
     sm: "px-2.5 py-1 text-xs rounded-lg gap-1.5",
@@ -84,7 +83,6 @@ export default function CustomDropdown<T extends string = string>({
       ref={containerRef}
       className={`relative ${containerClassName || "inline-block"} text-left ${isOpen ? "z-50" : "z-10"}`}
     >
-      {/* Trigger Button */}
       <button
         type="button"
         disabled={disabled}
@@ -126,7 +124,6 @@ export default function CustomDropdown<T extends string = string>({
         </motion.span>
       </button>
 
-      {/* Floating Glass Dropdown Menu */}
       <AnimatePresence>
         {isOpen && (
           <motion.div

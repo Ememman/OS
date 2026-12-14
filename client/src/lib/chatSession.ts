@@ -1,9 +1,4 @@
-// Session and inactivity management for Portfolio OS Chat
-// Rules: User identity persists across refreshes and tabs.
-// User identity and chat history remain intact even if user doesn't open the system for days.
-// After 1 week (7 days / 604800000ms) of complete inactivity, a fresh user session is generated.
-
-const SESSION_EXPIRY_MS = 7 * 24 * 60 * 60 * 1000; // 7 days (1 week) of inactivity
+const SESSION_EXPIRY_MS = 7 * 24 * 60 * 60 * 1000;
 
 export interface ChatSession {
   clientId: string;
@@ -25,10 +20,9 @@ export function getChatSession(): ChatSession {
   const isExpired = !lastActive || now - lastActive > SESSION_EXPIRY_MS || !storedClientId;
 
   if (isExpired) {
-    // Generate a fresh session after 1 week (7 days) of inactivity or on first visit
     const newClientId = "c_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 8);
     localStorage.setItem("os_chat_client_id", newClientId);
-    localStorage.removeItem("os_chat_name"); // Clears old identity so a new user is created
+    localStorage.removeItem("os_chat_name");
     localStorage.setItem("os_chat_last_active", String(now));
     return {
       clientId: newClientId,
@@ -37,7 +31,6 @@ export function getChatSession(): ChatSession {
     };
   }
 
-  // Still active within 1 week (7 days): maintain identity and refresh activity timestamp
   localStorage.setItem("os_chat_last_active", String(now));
   return {
     clientId: storedClientId,
@@ -72,11 +65,6 @@ export function generateRandomGuestName(): string {
   return `${adj}${animal}${num}`;
 }
 
-/**
- * Returns the user's active chat name / nickname.
- * If not set yet, automatically establishes an identical random nickname (e.g. SwiftFalcon123)
- * and saves it into localStorage (`os_chat_name`), ensuring 100% sync across Chats and Games.
- */
 export function getEffectiveChatName(): string {
   if (typeof window === "undefined") return "Player";
   const session = getChatSession();
@@ -88,18 +76,12 @@ export function getEffectiveChatName(): string {
   return generated;
 }
 
-/**
- * Returns timestamp of the most recent message read by this user.
- */
 export function getLastReadChatTs(): number {
   if (typeof window === "undefined") return 0;
   const stored = localStorage.getItem("os_chat_last_read_ts");
   return stored ? Number(stored) : 0;
 }
 
-/**
- * Records the timestamp of the latest read message.
- */
 export function setLastReadChatTs(ts: number): void {
   if (typeof window !== "undefined" && ts > 0) {
     const current = getLastReadChatTs();

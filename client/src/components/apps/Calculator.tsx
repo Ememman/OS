@@ -126,7 +126,6 @@ export default function Calculator() {
   const [angleUnit, setAngleUnit] = useState<"deg" | "rad">("deg");
   const [isSecond, setIsSecond] = useState(false);
 
-  // Modals & Panels
   const [showHistory, setShowHistory] = useState(false);
   const [showConstants, setShowConstants] = useState(false);
   const [constants, setConstants] = useState<MathConstant[]>(DEFAULT_CONSTANTS);
@@ -134,14 +133,12 @@ export default function Calculator() {
   const [constantCategory, setConstantCategory] = useState<string>("All");
   const [copiedField, setCopiedField] = useState<string | null>(null);
 
-  // Unit Converter States
   const [convertType, setConvertType] = useState<"length" | "weight" | "data" | "temp">("length");
   const [convertFromUnit, setConvertFromUnit] = useState("m");
   const [convertToUnit, setConvertToUnit] = useState("ft");
   const [convertInput, setConvertInput] = useState("1");
   const [convertResult, setConvertResult] = useState<number | string>("3.28084");
 
-  // Calculation History Stack
   const [historyList, setHistoryList] = useState<CalcHistoryItem[]>(() => {
     try {
       const saved = localStorage.getItem("os_calc_history");
@@ -157,7 +154,6 @@ export default function Calculator() {
     } catch {}
   }, [historyList]);
 
-  // Fetch server-provided constants
   useEffect(() => {
     fetch(`${API_URL}/api/calc/constants`)
       .then((r) => r.json())
@@ -307,7 +303,6 @@ export default function Calculator() {
     }
   }, [display, prevValue, operation, playClick]);
 
-  // Scientific Single-Operand Functions
   const performScientific = (func: string) => {
     playClick();
     const val = parseFloat(display);
@@ -368,7 +363,6 @@ export default function Calculator() {
     }
   }, [display, waitingForOperand, playClick]);
 
-  // Insert Constant
   const insertConstant = (c: MathConstant) => {
     playClick();
     setDisplay(String(c.value));
@@ -377,7 +371,6 @@ export default function Calculator() {
     notify("Constant Inserted", `${c.name} (${c.symbol}) = ${c.value}`, "info");
   };
 
-  // Unit Converter Engine
   const runConversion = useCallback((valStr: string, type: string, from: string, to: string) => {
     const num = parseFloat(valStr);
     if (isNaN(num)) {
@@ -430,7 +423,6 @@ export default function Calculator() {
     runConversion(convertInput, convertType, convertFromUnit, convertToUnit);
   }, [convertInput, convertType, convertFromUnit, convertToUnit, runConversion]);
 
-  // Export History
   const exportHistory = () => {
     if (systemSounds) soundFx.playPop();
     const text = historyList
@@ -448,7 +440,6 @@ export default function Calculator() {
     notify("Exported", "Calculation history saved to Downloads.", "success");
   };
 
-  // Keyboard navigation
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if ((e.target as HTMLElement)?.tagName === "INPUT" || (e.target as HTMLElement)?.tagName === "TEXTAREA") return;
@@ -496,7 +487,6 @@ export default function Calculator() {
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [inputDigit, inputDecimal, performOperation, handleEquals, handleBackspace, clearAll, inputPercent, showConstants, showHistory]);
 
-  // Programmer mode computed conversions
   const parsedNum = Math.floor(parseFloat(display) || 0);
   const hexVal = (parsedNum >>> 0).toString(16).toUpperCase();
   const decVal = parsedNum.toString(10);
@@ -504,7 +494,6 @@ export default function Calculator() {
   const rawBinVal = (parsedNum >>> 0).toString(2);
   const binVal = formatBinaryNibbles(rawBinVal.padStart(Math.max(8, Math.ceil(rawBinVal.length / 4) * 4), "0"));
 
-  // Dynamic Display font sizing
   const displayFontSize = useMemo(() => {
     const len = display.length;
     if (len > 18) return "text-lg";
@@ -513,7 +502,6 @@ export default function Calculator() {
     return "text-3xl sm:text-4xl";
   }, [display]);
 
-  // Filtered Constants
   const filteredConstants = useMemo(() => {
     return constants.filter((c) => {
       const matchesCategory = constantCategory === "All" || c.category.toLowerCase() === constantCategory.toLowerCase();
@@ -536,9 +524,7 @@ export default function Calculator() {
 
   return (
     <div className="flex flex-col h-full bg-[#0a0a0f] p-2.5 sm:p-3 pb-6 text-white select-none relative overflow-y-auto thin-scroll">
-      {/* Top Header Mode Bar */}
       <div className="flex items-center justify-between pb-2 mb-2 border-b border-white/10 text-xs gap-1.5 shrink-0 sticky top-0 bg-[#0a0a0f]/95 backdrop-blur-md z-10">
-        {/* Responsive Segmented Mode Tabs: Equal width grid prevents ANY truncation */}
         <div className="flex-1 min-w-0 grid grid-cols-4 gap-0.5 bg-white/[0.04] p-0.5 rounded-xl border border-white/10 text-[9.5px] sm:text-[10px]">
           {MODES.map((m) => {
             const isActive = mode === m.id;
@@ -560,7 +546,6 @@ export default function Calculator() {
           })}
         </div>
 
-        {/* Right Action Icons: Deg/Rad Toggle, Scientific Constants Modal Toggle, Calculation History */}
         <div className="flex items-center gap-1 shrink-0 ml-1">
           {mode === "scientific" && (
             <button
@@ -611,10 +596,8 @@ export default function Calculator() {
         </div>
       </div>
 
-      {/* Scientific Constants Modal / Drawer */}
       {showConstants && (
         <div className="absolute inset-x-2 top-11 bottom-2 bg-slate-950/95 backdrop-blur-2xl border border-white/15 rounded-2xl p-3 shadow-2xl z-50 flex flex-col animate-scaleIn">
-          {/* Modal Header */}
           <div className="flex items-center justify-between pb-2 mb-2 border-b border-white/10 shrink-0">
             <div className="flex items-center gap-1.5">
               <span className="w-5 h-5 rounded-md bg-amber-400/20 text-amber-400 flex items-center justify-center font-bold">
@@ -634,7 +617,6 @@ export default function Calculator() {
             </button>
           </div>
 
-          {/* Search Bar */}
           <div className="relative mb-2 shrink-0">
             <GIconSearch size={12} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-white/40" />
             <input
@@ -654,7 +636,6 @@ export default function Calculator() {
             )}
           </div>
 
-          {/* Category Chips */}
           <div className="flex items-center gap-1 mb-2 overflow-x-auto no-scrollbar shrink-0 pb-0.5">
             {categories.map((cat) => (
               <button
@@ -671,7 +652,6 @@ export default function Calculator() {
             ))}
           </div>
 
-          {/* Constants Grid: Two-column cards with strictly stacked layouts to eliminate ANY overlapping */}
           <div className="flex-1 overflow-y-auto overflow-x-hidden thin-scroll pr-0.5 min-h-0">
             {filteredConstants.length === 0 ? (
               <div className="h-full flex flex-col items-center justify-center text-center p-4 text-white/40 space-y-2">
@@ -693,7 +673,6 @@ export default function Calculator() {
                     className="group relative flex flex-col justify-between p-2 rounded-xl bg-white/[0.04] hover:bg-white/[0.09] active:bg-white/[0.14] border border-white/10 hover:border-amber-400/40 transition-all text-left overflow-hidden shadow-sm cursor-pointer"
                     title={`${c.name} (${c.symbol})\nValue: ${c.value} ${c.unit || ""}\n${c.desc || ""}\nClick to insert`}
                   >
-                    {/* Top Row: Symbol badge + Name + Unit */}
                     <div className="flex items-center justify-between gap-1 mb-1.5 w-full min-w-0">
                       <div className="flex items-center gap-1.5 min-w-0 flex-1">
                         <span className="shrink-0 w-5 h-5 rounded-md bg-amber-400/15 border border-amber-400/30 text-amber-300 font-mono font-bold text-xs flex items-center justify-center">
@@ -710,7 +689,6 @@ export default function Calculator() {
                       )}
                     </div>
 
-                    {/* Dedicated Bottom Monospace Value Pill */}
                     <div className="flex items-center justify-between bg-black/40 px-2 py-1 rounded-lg border border-white/5 text-amber-300/90 font-mono text-[9.5px] tracking-tight w-full min-w-0">
                       <span className="truncate">{formatConstantDisplay(c.value)}</span>
                       <span className="opacity-0 group-hover:opacity-100 text-[8.5px] text-amber-400 font-sans shrink-0 ml-1 font-semibold uppercase tracking-wider transition-opacity">
@@ -725,10 +703,8 @@ export default function Calculator() {
         </div>
       )}
 
-      {/* Main Display Area (Standard, Scientific, Programmer) */}
       {mode !== "converter" ? (
         <div className="bg-white/[0.03] backdrop-blur-md rounded-2xl border border-white/10 p-3 mb-2 flex flex-col justify-end text-right relative group shadow-inner">
-          {/* Top Tape & Action Controls */}
           <div className="flex items-center justify-between text-[11px] text-white/40 font-mono h-5 mb-0.5">
             <div className="flex items-center gap-1">
               <button
@@ -755,12 +731,10 @@ export default function Calculator() {
             </div>
           </div>
 
-          {/* Primary Numeric Display with Dynamic Resizing */}
           <div className={`${displayFontSize} font-mono font-medium tracking-tight truncate text-white transition-all select-text`}>
             {display}
           </div>
 
-          {/* Programmer Base Readout in Programmer Mode */}
           {mode === "programmer" && (
             <div className="mt-2 pt-2 border-t border-white/10 text-left font-mono text-[10px] space-y-1">
               <div
@@ -812,10 +786,8 @@ export default function Calculator() {
         </div>
       ) : null}
 
-      {/* Converter Mode View */}
       {mode === "converter" && (
         <div className="flex-1 bg-white/[0.03] backdrop-blur-md rounded-2xl border border-white/10 p-3.5 space-y-3.5 flex flex-col justify-between overflow-y-auto thin-scroll">
-          {/* Unit Category Pills */}
           <div className="grid grid-cols-4 gap-1">
             {(["length", "weight", "data", "temp"] as const).map((t) => (
               <button
@@ -839,7 +811,6 @@ export default function Calculator() {
             ))}
           </div>
 
-          {/* From Input Card */}
           <div className="bg-black/30 rounded-xl border border-white/10 p-2.5">
             <div className="flex justify-between items-center mb-1">
               <label className="text-[10.5px] uppercase tracking-wider text-white/50 font-semibold">From</label>
@@ -864,7 +835,6 @@ export default function Calculator() {
             </div>
           </div>
 
-          {/* Swap Units Button */}
           <div className="flex justify-center -my-1">
             <button
               onClick={swapUnits}
@@ -875,7 +845,6 @@ export default function Calculator() {
             </button>
           </div>
 
-          {/* To Converted Result Card */}
           <div className="bg-black/30 rounded-xl border border-white/10 p-2.5">
             <div className="flex justify-between items-center mb-1">
               <label className="text-[10.5px] uppercase tracking-wider text-white/50 font-semibold">To</label>
@@ -912,10 +881,8 @@ export default function Calculator() {
         </div>
       )}
 
-      {/* Keypad Grid for Standard, Scientific & Programmer Modes */}
       {mode !== "converter" && (
         <div className="flex-1 flex flex-col justify-end gap-1.5">
-          {/* Scientific Mode Extra Rows */}
           {mode === "scientific" && (
             <div className="grid grid-cols-4 gap-1 text-xs font-mono">
               <button
@@ -1004,7 +971,6 @@ export default function Calculator() {
             </div>
           )}
 
-          {/* Programmer Bitwise Extras Row */}
           {mode === "programmer" && (
             <div className="grid grid-cols-4 gap-1 text-[11px] font-mono">
               <button
@@ -1073,7 +1039,6 @@ export default function Calculator() {
             </div>
           )}
 
-          {/* Standard Numeric Keypad with macOS / Fluent Polish */}
           <div className="grid grid-cols-4 gap-1.5 text-sm sm:text-base font-medium pb-2 sm:pb-3">
             <button
               onClick={display === "0" && prevValue === null ? clearAll : clearEntry}
@@ -1216,7 +1181,6 @@ export default function Calculator() {
         </div>
       )}
 
-      {/* History Drawer Modal */}
       {showHistory && (
         <div className="absolute inset-x-2 top-11 bottom-2 bg-slate-950/95 backdrop-blur-2xl rounded-2xl border border-white/15 p-3 flex flex-col z-40 shadow-2xl animate-scaleIn">
           <div className="flex items-center justify-between pb-2 mb-2 border-b border-white/10 text-xs shrink-0">

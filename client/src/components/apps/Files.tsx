@@ -76,10 +76,6 @@ const PROTECTED_SYSTEM_FILENAMES = new Set([
   "browser.app",
 ]);
 
-/**
- * Checks whether an item is a pre-existing default / system file.
- * Default files cannot be edited, deleted, or renamed.
- */
 function isDefaultFile(item: any): boolean {
   if (!item) return false;
   if (item.isDefault === true || item.readOnly === true) return true;
@@ -96,17 +92,14 @@ function resolvePath(path: string[], customFiles: FileItem[]): FolderNode {
     node = child;
   }
 
-  // Filter custom user files and cloud files that belong to this path
   const currentPathStr = "/" + path.join("/");
   const matchingCustom = customFiles.filter((f) => {
     const fPath = (f as any).path || "/";
     return fPath === currentPathStr;
   });
 
-  // Strict deduplication map keyed by normalized lowercase filename
   const map = new Map<string, any>();
 
-  // 1. Add static folder children
   node.children.forEach((c) => {
     const key = c.name.toLowerCase().trim();
     map.set(key, {
@@ -116,7 +109,6 @@ function resolvePath(path: string[], customFiles: FileItem[]): FolderNode {
     });
   });
 
-  // 2. Merge matching custom / cloud files without creating duplicates
   matchingCustom.forEach((item) => {
     const key = item.name.toLowerCase().trim();
     const existing = map.get(key);
@@ -124,7 +116,7 @@ function resolvePath(path: string[], customFiles: FileItem[]): FolderNode {
       map.set(key, {
         ...existing,
         ...item,
-        name: existing.name, // Keep official canonical name
+        name: existing.name,
         isDefault: existing.isDefault ?? item.isDefault ?? true,
         readOnly: existing.readOnly ?? item.readOnly ?? true,
       });
@@ -186,7 +178,6 @@ export default function Files() {
   const [mobileSidebar, setMobileSidebar] = useState(false);
   const { openApp, systemSounds, notify } = useOS();
 
-  // Navigation state with full history stack (back/forward)
   const [path, setPath] = useState<string[]>([]);
   const [history, setHistory] = useState<string[][]>([[]]);
   const [historyIdx, setHistoryIdx] = useState(0);
@@ -195,7 +186,6 @@ export default function Files() {
   const [filterType, setFilterType] = useState<"all" | "system" | "custom" | "docs">("all");
   const [sortBy, setSortBy] = useState<"name" | "type" | "size">("name");
 
-  // Active text preview & editor state
   const [openText, setOpenText] = useState<{
     id?: string;
     name: string;
@@ -207,7 +197,6 @@ export default function Files() {
   const [editBuffer, setEditBuffer] = useState("");
   const [previewMode, setPreviewMode] = useState<"rendered" | "source">("rendered");
 
-  // Search & New File / Rename state
   const [searchQuery, setSearchQuery] = useState("");
   const [creatingFile, setCreatingFile] = useState(false);
   const [newFileName, setNewFileName] = useState("");
@@ -219,12 +208,10 @@ export default function Files() {
 
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  // Cloud & local files state
   const [cloudFiles, setCloudFiles] = useState<CloudFile[]>([]);
   const [storageStats, setStorageStats] = useState<{ totalKb: number; allocatedDriveMb: number; totalFiles: number } | null>(null);
   const [syncingCloud, setSyncingCloud] = useState(false);
 
-  // Local storage for user-created offline files (strips any accidentally saved default duplicates)
   const [localCustomFiles, setLocalCustomFiles] = useState<any[]>(() => {
     try {
       const saved = localStorage.getItem("os_custom_files");
@@ -239,7 +226,6 @@ export default function Files() {
     }
   });
 
-  // Container width observation for flawless container-level responsiveness
   const containerRef = useRef<HTMLDivElement>(null);
   const [containerWidth, setContainerWidth] = useState(800);
 
@@ -259,14 +245,12 @@ export default function Files() {
 
   const isNarrow = containerWidth < 620;
 
-  // Sync local files to localStorage whenever updated
   useEffect(() => {
     try {
       localStorage.setItem("os_custom_files", JSON.stringify(localCustomFiles));
     } catch {}
   }, [localCustomFiles]);
 
-  // Fetch cloud files from server
   const fetchCloudFiles = useCallback(async () => {
     setSyncingCloud(true);
     try {
@@ -289,7 +273,6 @@ export default function Files() {
         });
       }
     } catch {
-      // Offline fallback
     } finally {
       setSyncingCloud(false);
     }
@@ -299,7 +282,6 @@ export default function Files() {
     fetchCloudFiles();
   }, [fetchCloudFiles]);
 
-  // Real-time socket sync for files
   useEffect(() => {
     const handleFileUpdated = (updated: CloudFile) => {
       setCloudFiles((prev) => {
@@ -329,7 +311,6 @@ export default function Files() {
     };
   }, [openText]);
 
-  // Combine local custom files with server cloud files with normalized lowercase keys
   const combinedCustomFiles = useMemo(() => {
     const map = new Map<string, any>();
     const normalizeKey = (name: string) => (name || "").toLowerCase().trim();
@@ -383,7 +364,6 @@ export default function Files() {
     return unique;
   }, [node]);
 
-  // Dynamic grid column calculation based on actual container width
   const gridColsClass = useMemo(() => {
     if (isNarrow) {
       if (containerWidth < 360) return "grid-cols-2";
@@ -399,7 +379,6 @@ export default function Files() {
     }
   }, [containerWidth, isNarrow]);
 
-  // Navigation Helpers (History Back / Forward / Up)
   const navigateTo = (newPath: string[]) => {
     if (systemSounds) soundFx.playClick();
     setPath(newPath);
@@ -429,17 +408,14 @@ export default function Files() {
     }
   };
 
-  // Filtered & Sorted items
   const filteredItems = useMemo(() => {
     let list = [...allItems];
 
-    // Search query filter
     if (searchQuery.trim()) {
       const q = searchQuery.toLowerCase();
       list = list.filter((i) => i.name.toLowerCase().includes(q));
     }
 
-    // Category filter
     if (filterType === "system") {
       list = list.filter((i) => isDefaultFile(i));
     } else if (filterType === "custom") {
@@ -448,9 +424,7 @@ export default function Files() {
       list = list.filter((i) => i.type === "text" || i.name.endsWith(".txt") || i.name.endsWith(".md"));
     }
 
-    // Sort order
     list.sort((a, b) => {
-      // Folders first
       if (a.type === "folder" && b.type !== "folder") return -1;
       if (b.type === "folder" && a.type !== "folder") return 1;
 
@@ -519,7 +493,6 @@ export default function Files() {
     }
   };
 
-  // Create new user file (only user-created files are editable)
   const handleCreateFile = async (e: React.FormEvent) => {
     e.preventDefault();
     const cleanName = newFileName.trim();
@@ -543,7 +516,6 @@ export default function Files() {
 
     const currentPathStr = "/" + path.join("/");
 
-    // Post to server API
     try {
       const res = await fetch(`${API_URL}/api/files`, {
         method: "POST",
@@ -563,7 +535,6 @@ export default function Files() {
         }
       }
     } catch {
-      // Local fallback
     }
 
     const localFile = {
@@ -585,7 +556,6 @@ export default function Files() {
     notify("File Created", `"${formattedName}" created as an editable document.`, "add");
   };
 
-  // Duplicate file (allows user to make an editable copy of any file, including default files!)
   const handleDuplicateFile = (item: any) => {
     const baseName = item.name.replace(/\.[^/.]+$/, "");
     const ext = item.name.includes(".") ? `.${item.name.split(".").pop()}` : "";
@@ -605,7 +575,6 @@ export default function Files() {
 
     setLocalCustomFiles((prev) => [newCustomFile, ...prev]);
 
-    // Also sync to cloud API
     fetch(`${API_URL}/api/files`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -625,7 +594,6 @@ export default function Files() {
     if (systemSounds) soundFx.playPop();
     notify("Editable Copy Created", `Created "${copyName}". You can edit this copy freely.`, "add");
 
-    // Open the new editable copy immediately
     setOpenText({
       name: copyName,
       content,
@@ -636,7 +604,6 @@ export default function Files() {
     setIsEditingText(true);
   };
 
-  // Save changes to an existing user-created file
   const handleSaveFileEdit = async () => {
     if (!openText) return;
     if (openText.readOnly) {
@@ -646,12 +613,10 @@ export default function Files() {
 
     if (systemSounds) soundFx.playPop();
 
-    // 1. Update local custom files
     setLocalCustomFiles((prev) =>
       prev.map((f) => (f.name === openText.name ? { ...f, content: editBuffer, updatedAt: Date.now() } : f))
     );
 
-    // 2. Sync to cloud API
     try {
       await fetch(`${API_URL}/api/files`, {
         method: "POST",
@@ -671,7 +636,6 @@ export default function Files() {
     notify("File Saved", `Changes to "${openText.name}" saved successfully.`, "success");
   };
 
-  // Rename a custom user file
   const handleRenameSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!renamingItem) return;
@@ -711,7 +675,6 @@ export default function Files() {
     notify("File Renamed", `Renamed to "${newName}".`, "update");
   };
 
-  // Delete user-created file
   const handleDeleteFile = async (item: any, e?: React.MouseEvent) => {
     if (e) e.stopPropagation();
 
@@ -734,7 +697,6 @@ export default function Files() {
     notify("File Removed", `Deleted "${item.name}" from documents.`, "delete");
   };
 
-  // Upload external files from computer
   const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files;
     if (!files || files.length === 0) return;
@@ -759,7 +721,6 @@ export default function Files() {
 
         setLocalCustomFiles((prev) => [newCustom, ...prev]);
 
-        // Sync to cloud
         fetch(`${API_URL}/api/files`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -778,7 +739,6 @@ export default function Files() {
     e.target.value = "";
   };
 
-  // Download file locally to browser
   const handleDownloadFile = (fileName: string, content: string) => {
     if (systemSounds) soundFx.playClick();
     const blob = new Blob([content], { type: "text/plain;charset=utf-8" });
@@ -793,7 +753,6 @@ export default function Files() {
     notify("Download Started", `Saving "${fileName}" to downloads.`, "info");
   };
 
-  // Copy file content
   const handleCopyContent = (content: string) => {
     navigator.clipboard?.writeText(content);
     notify("Copied", "File content copied to clipboard.", "success", 2000);
@@ -818,7 +777,6 @@ export default function Files() {
         }
       }}
     >
-      {/* Hidden File Input for Upload */}
       <input
         ref={fileInputRef}
         type="file"
@@ -827,7 +785,6 @@ export default function Files() {
         onChange={handleFileUpload}
       />
 
-      {/* Drag & Drop Visual Overlay */}
       {isDraggingOver && (
         <div className="absolute inset-0 z-50 bg-accent/20 border-2 border-dashed border-accent backdrop-blur-xs flex flex-col items-center justify-center pointer-events-none">
           <GIconUpload size={36} className="text-accent animate-bounce mb-2" />
@@ -836,7 +793,6 @@ export default function Files() {
         </div>
       )}
 
-      {/* Mobile / Narrow Sidebar Overlay Backdrop */}
       {isNarrow && mobileSidebar && (
         <div
           onClick={() => setMobileSidebar(false)}
@@ -844,7 +800,6 @@ export default function Files() {
         />
       )}
 
-      {/* Sidebar */}
       <div
         className={`${
           isNarrow
@@ -888,7 +843,6 @@ export default function Files() {
             </div>
           </div>
 
-          {/* Quick Filter Section */}
           <div>
             <div className="text-[10px] uppercase tracking-wider text-white/40 mb-2 px-1 font-semibold">
               Filter By
@@ -917,7 +871,6 @@ export default function Files() {
           </div>
         </div>
 
-        {/* Sidebar Actions */}
         <div className="space-y-2 pt-2 border-t border-white/5">
           <button
             onClick={() => {
@@ -950,11 +903,8 @@ export default function Files() {
         </div>
       </div>
 
-      {/* Main File Browser Area */}
       <div className="flex-1 flex flex-col min-w-0">
-        {/* Navigation & Toolbar Header */}
         <div className="sticky top-0 z-10 flex items-center justify-between px-2.5 sm:px-3 py-2 border-b border-white/10 shrink-0 gap-2 bg-[#0d111d]/95 backdrop-blur-md">
-          {/* Breadcrumbs & Navigation Controls */}
           <div className="flex items-center gap-1.5 text-xs text-white/60 min-w-0 flex-1 overflow-hidden">
             {isNarrow && (
               <button
@@ -967,7 +917,6 @@ export default function Files() {
               </button>
             )}
 
-            {/* Back / Forward / Up Buttons */}
             <div className="inline-flex items-center h-8 bg-white/5 border border-white/10 rounded-xl p-0.5 gap-0.5 shrink-0">
               <button
                 onClick={goBack}
@@ -998,7 +947,6 @@ export default function Files() {
               </button>
             </div>
 
-            {/* Breadcrumb Path Trail */}
             <div className="flex items-center gap-1 min-w-0 truncate px-1">
               <button
                 onClick={() => navigateTo([])}
@@ -1025,9 +973,7 @@ export default function Files() {
             </div>
           </div>
 
-          {/* Search bar, Sort & View Toggles */}
           <div className="flex items-center gap-1.5 shrink-0">
-            {/* Filter Search Input */}
             <div className="flex items-center h-8 bg-white/5 border border-white/10 rounded-xl px-2.5 gap-1.5 transition-all focus-within:border-accent focus-within:ring-1 focus-within:ring-accent">
               <GIconSearch size={13} className="text-white/40 shrink-0" />
               <input
@@ -1048,7 +994,6 @@ export default function Files() {
               )}
             </div>
 
-            {/* Sort Selector (Shown when container is wide enough) */}
             {containerWidth >= 540 && (
               <select
                 value={sortBy}
@@ -1062,7 +1007,6 @@ export default function Files() {
               </select>
             )}
 
-            {/* View Mode Toggle (Grid vs List) */}
             <div
               role="group"
               aria-label="View Mode"
@@ -1104,7 +1048,6 @@ export default function Files() {
           </div>
         </div>
 
-        {/* File Container Area */}
         <div className="flex-1 p-2.5 sm:p-3 overflow-y-auto thin-scroll">
           {filteredItems.length === 0 ? (
             <div className="h-full flex flex-col items-center justify-center text-white/40 text-xs space-y-2">
@@ -1118,7 +1061,6 @@ export default function Files() {
               </button>
             </div>
           ) : view === "grid" ? (
-            /* GRID VIEW */
             <div className={`grid ${gridColsClass} gap-2.5`}>
               {filteredItems.map((item: any, i) => {
                 const isDefault = isDefaultFile(item);
@@ -1128,7 +1070,6 @@ export default function Files() {
                     onClick={() => openItem(item)}
                     className="group relative flex flex-col justify-between items-center h-[126px] p-2.5 rounded-xl bg-white/[0.02] hover:bg-white/[0.07] border border-white/5 hover:border-white/15 transition-all duration-150 cursor-pointer text-center select-none shadow-xs"
                   >
-                    {/* Top row: Badges and Action buttons */}
                     <div className="w-full flex items-center justify-between shrink-0 h-4">
                       {isDefault ? (
                         <span
@@ -1144,7 +1085,6 @@ export default function Files() {
                         />
                       )}
 
-                      {/* Action buttons (hover) */}
                       <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
                         {!isDefault && (
                           <>
@@ -1182,12 +1122,10 @@ export default function Files() {
                       </div>
                     </div>
 
-                    {/* Centered File Icon */}
                     <div className="my-auto py-1 flex items-center justify-center transform group-hover:scale-105 transition-transform duration-150">
                       <FileIcon item={item} size={34} />
                     </div>
 
-                    {/* Bottom row: Name & Subtitle */}
                     <div className="w-full shrink-0 flex flex-col items-center">
                       <span
                         className="text-xs text-white/90 truncate w-full font-medium leading-tight"
@@ -1211,7 +1149,6 @@ export default function Files() {
               })}
             </div>
           ) : (
-            /* LIST VIEW */
             <div className="border border-white/10 rounded-xl overflow-hidden bg-white/[0.01]">
               <div className="grid grid-cols-12 px-3 py-2 text-[10px] uppercase font-semibold tracking-wider text-white/40 border-b border-white/10 bg-white/[0.03]">
                 <span className="col-span-6 sm:col-span-6">Name</span>
@@ -1283,7 +1220,6 @@ export default function Files() {
           )}
         </div>
 
-        {/* Bottom Storage Telemetry Bar */}
         <div className="px-2.5 sm:px-3 py-1.5 border-t border-white/5 bg-black/30 flex items-center justify-between text-[10px] sm:text-[11px] text-white/40 shrink-0 gap-2 overflow-hidden">
           <div className="flex items-center gap-1.5 sm:gap-2 truncate">
             <span className="truncate">
@@ -1296,7 +1232,6 @@ export default function Files() {
         </div>
       </div>
 
-      {/* New File Creation Modal */}
       {creatingFile && (
         <div
           className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-3 sm:p-4 backdrop-blur-xs"
@@ -1389,7 +1324,6 @@ export default function Files() {
         </div>
       )}
 
-      {/* Rename File Modal */}
       {renamingItem && (
         <div
           className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-3 sm:p-4 backdrop-blur-xs"
@@ -1445,7 +1379,6 @@ export default function Files() {
         </div>
       )}
 
-      {/* File Viewer / Editor Modal */}
       {openText && (
         <div
           className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-2.5 sm:p-6 backdrop-blur-xs"
@@ -1455,9 +1388,7 @@ export default function Files() {
             className="bg-[#101422] rounded-2xl w-full max-w-[95vw] sm:max-w-2xl p-3 sm:p-5 border border-white/15 shadow-2xl flex flex-col max-h-[92vh] sm:max-h-[88vh]"
             onClick={(e) => e.stopPropagation()}
           >
-            {/* Header: Responsive layout that never overlaps on mobile */}
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between pb-2.5 sm:pb-3 mb-2.5 sm:mb-3 border-b border-white/10 gap-2">
-              {/* Row 1 on Mobile / Left on Desktop: File icon, name, badge, and mobile close */}
               <div className="flex items-center justify-between gap-2 min-w-0">
                 <div className="flex items-center gap-2 min-w-0">
                   <GIconFileText size={17} className="text-accent shrink-0" />
@@ -1465,7 +1396,6 @@ export default function Files() {
                     {openText.name}
                   </span>
 
-                  {/* Read-Only Status Badge for Default System Files */}
                   {openText.readOnly ? (
                     <span className="inline-flex items-center gap-1 text-[9px] sm:text-[10px] px-2 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/30 text-amber-300 shrink-0 font-medium whitespace-nowrap">
                       <GIconShield size={10} />
@@ -1478,7 +1408,6 @@ export default function Files() {
                   )}
                 </div>
 
-                {/* Mobile top-right close button */}
                 <button
                   onClick={() => setOpenText(null)}
                   className="sm:hidden p-1 rounded-lg hover:bg-white/10 text-white/50 hover:text-white transition cursor-pointer shrink-0"
@@ -1488,9 +1417,7 @@ export default function Files() {
                 </button>
               </div>
 
-              {/* Row 2 on Mobile / Right on Desktop: Action Buttons */}
               <div className="flex items-center justify-between sm:justify-end gap-1.5 shrink-0 flex-wrap">
-                {/* Markdown Mode Toggle */}
                 {openText.name.endsWith(".md") && !isEditingText && (
                   <div className="flex bg-white/5 p-0.5 rounded-lg border border-white/10 text-[11px] shrink-0">
                     <button
@@ -1513,7 +1440,6 @@ export default function Files() {
                 )}
 
                 <div className="flex items-center gap-1.5 ml-auto sm:ml-0">
-                  {/* EDIT BUTTON: ONLY shown for user-created files! NEVER for default files! */}
                   {!openText.readOnly && (
                     <button
                       onClick={() => {
@@ -1530,7 +1456,6 @@ export default function Files() {
                     </button>
                   )}
 
-                  {/* DUPLICATE & EDIT: Allows user to make an editable copy of protected default files */}
                   {openText.readOnly && (
                     <button
                       onClick={() => handleDuplicateFile(openText)}
@@ -1542,7 +1467,6 @@ export default function Files() {
                     </button>
                   )}
 
-                  {/* Copy content button */}
                   <button
                     onClick={() => handleCopyContent(isEditingText ? editBuffer : openText.content)}
                     className="p-1.5 rounded-lg hover:bg-white/10 text-white/70 hover:text-white transition cursor-pointer shrink-0"
@@ -1551,7 +1475,6 @@ export default function Files() {
                     <GIconCopy size={14} />
                   </button>
 
-                  {/* Download button */}
                   <button
                     onClick={() => handleDownloadFile(openText.name, isEditingText ? editBuffer : openText.content)}
                     className="p-1.5 rounded-lg hover:bg-white/10 text-white/70 hover:text-white transition cursor-pointer shrink-0"
@@ -1560,7 +1483,6 @@ export default function Files() {
                     <GIconDownload size={14} />
                   </button>
 
-                  {/* Desktop close button */}
                   <button
                     onClick={() => setOpenText(null)}
                     className="hidden sm:inline-flex p-1.5 rounded-lg hover:bg-white/10 text-white/50 hover:text-white transition cursor-pointer shrink-0"
@@ -1572,7 +1494,6 @@ export default function Files() {
               </div>
             </div>
 
-            {/* Content / Editor Viewport */}
             {isEditingText ? (
               <div className="flex-1 flex flex-col min-h-[160px] sm:min-h-[280px]">
                 <textarea
@@ -1610,7 +1531,6 @@ export default function Files() {
               </pre>
             )}
 
-            {/* Footer with Metadata & Actions (Responsive wrap) */}
             <div className="mt-2.5 sm:mt-3 flex flex-col xs:flex-row justify-between items-start xs:items-center pt-2.5 border-t border-white/10 text-[10px] sm:text-[11px] text-white/40 gap-2">
               <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
                 <span>{(isEditingText ? editBuffer : openText.content).length} chars</span>

@@ -62,7 +62,6 @@ type TerminalEntry =
   | { type: "banner" | "system"; content: string }
   | { type: "output"; content: ReactNode };
 
-// Safe client-side math expression evaluator for instant calculations
 function evalMath(expr: string): { ok: boolean; result?: number | string; error?: string } {
   try {
     const sanitized = expr.replace(/\^/g, "**");
@@ -79,7 +78,6 @@ function evalMath(expr: string): { ok: boolean; result?: number | string; error?
   }
 }
 
-// Local fallback engine ensuring all commands work even when backend is offline or sleeping
 function getLocalCommandFallback(cmd: string, args: string[]): string {
   switch (cmd) {
     case "sysinfo":
@@ -184,12 +182,10 @@ function getLocalCommandFallback(cmd: string, args: string[]): string {
         "PID    USER     STATUS      CPU%    MEM(MB)  NAME / ACTIVE PROCESS",
         "------------------------------------------------------------------"
       ];
-      // Live Core Daemons
       lines.push("100    root     running     0.2%    18.4     kernel-compositor");
       lines.push("101    system   active      0.5%    32.1     window-manager");
       lines.push("102    system   running     0.1%    14.2     audio-subsystem");
       lines.push("103    network  connected   0.3%    21.5     websocket-poller");
-      // Live Composited User Windows
       liveWindows.forEach((w, idx) => {
         const pid = 200 + idx;
         const status = w.minimized ? "minimized" : (idx === liveWindows.length - 1 ? "focused" : "active");
@@ -304,19 +300,16 @@ export default function Terminal() {
   const inputRef = useRef<HTMLInputElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
-  // Auto-scroll to bottom of terminal
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [history, matrixActive]);
 
-  // Keep input focused safely without forcing disruptive page scrolls
   const focusInput = () => {
     if (!matrixActive) {
       inputRef.current?.focus({ preventScroll: true });
     }
   };
 
-  // Matrix digital rain animation
   useEffect(() => {
     if (!matrixActive) return;
     const canvas = canvasRef.current;
@@ -352,7 +345,6 @@ export default function Terminal() {
     return () => clearInterval(interval);
   }, [matrixActive]);
 
-  // Mobile virtual keyboard helpers
   const handleTabComplete = () => {
     const trimmed = inputVal.trimStart();
     if (!trimmed) return;
@@ -1080,7 +1072,6 @@ export default function Terminal() {
         );
         break;
 
-      // Backend-dispatched commands with automatic local resilience
       case "sysinfo":
       case "server":
       case "ping":
@@ -1123,7 +1114,6 @@ export default function Terminal() {
             }
           }
         } catch {
-          // If offline or timeout, local fallback handles it seamlessly
         }
 
         if (!textResult) {
@@ -1183,7 +1173,6 @@ export default function Terminal() {
       onClick={focusInput}
       className="relative flex flex-col h-full bg-[#0a0c14]/95 text-emerald-400 font-mono text-xs select-text overflow-hidden"
     >
-      {/* Matrix background canvas */}
       {matrixActive && (
         <canvas
           ref={canvasRef}
@@ -1191,7 +1180,6 @@ export default function Terminal() {
         />
       )}
 
-      {/* Terminal Header Bar — Single line on mobile, no wrapping */}
       <div className="z-10 sticky top-0 flex items-center justify-between px-3 py-1.5 bg-[#05070c]/95 backdrop-blur-md border-b border-white/10 shrink-0 select-none min-w-0">
         <div className="flex items-center gap-2 min-w-0">
           <GIconTerminal size={14} className="text-emerald-400 shrink-0" />
@@ -1208,17 +1196,14 @@ export default function Terminal() {
         </div>
       </div>
 
-      {/* Terminal Body */}
       <div className="relative z-10 flex-1 p-3 sm:p-4 overflow-y-auto thin-scroll space-y-2">
         {history.map((item, idx) => {
           if (item.type === "banner") {
             return (
               <div key={idx} className="select-none py-1">
-                {/* Desktop Banner: Full width */}
                 <pre className="hidden sm:block text-[10px] md:text-[11px] leading-tight text-emerald-400 font-mono whitespace-pre overflow-x-auto no-scrollbar">
                   {BANNER_DESKTOP}
                 </pre>
-                {/* Mobile Banner: Compact & beautifully fits 360px+ screens without cutoff */}
                 <pre className="sm:hidden text-[9px] leading-snug text-emerald-400 font-mono whitespace-pre overflow-x-hidden">
                   {BANNER_MOBILE}
                 </pre>
@@ -1251,7 +1236,6 @@ export default function Terminal() {
           return null;
         })}
 
-        {/* Current prompt input line */}
         <div className="flex items-center gap-1.5 sm:gap-2 pt-1 min-w-0">
           <span className="text-accent font-semibold shrink-0 hidden sm:inline">emman@portfolio-os:~$</span>
           <span className="text-accent font-semibold shrink-0 sm:hidden text-[11px]">emman@os:~$</span>
@@ -1271,9 +1255,7 @@ export default function Terminal() {
         <div ref={endRef} />
       </div>
 
-      {/* Quick command buttons & mobile keyboard helpers */}
       <div className="relative z-10 px-2 sm:px-3 py-1.5 bg-[#05070c]/95 border-t border-white/10 flex items-center justify-between gap-1.5 select-none shrink-0 min-w-0">
-        {/* Scrollable quick commands bar */}
         <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar min-w-0 py-0.5 flex-1 touch-pan-x">
           <span className="text-[10px] text-white/40 shrink-0 font-semibold pl-0.5">Quick:</span>
           {[
@@ -1306,7 +1288,6 @@ export default function Terminal() {
           ))}
         </div>
 
-        {/* Mobile-friendly helpers: Tab, Up, Down arrow history */}
         <div className="flex items-center gap-1 shrink-0 pl-1 border-l border-white/10">
           <button
             type="button"

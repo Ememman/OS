@@ -16,9 +16,6 @@ export interface ToastOptions {
   };
 }
 
-/**
- * Universal OS Toast Notification routed through OS-native notification toast system with sound effects.
- */
 export function showToast(type: ToastType, title: string, options?: ToastOptions) {
   const variant: NotificationVariant =
     type === "error" ? "delete" : type === "success" ? "success" : type === "warning" ? "warning" : "info";

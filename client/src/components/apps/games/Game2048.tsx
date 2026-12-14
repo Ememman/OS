@@ -56,7 +56,7 @@ function slideRow(row: number[]): { newRow: number[]; scoreGained: number; merge
       result.push(mergedVal);
       scoreGained += mergedVal;
       mergedIndices.push(result.length - 1);
-      i++; // skip next
+      i++;
     } else {
       result.push(filtered[i]);
     }
@@ -115,7 +115,6 @@ const TILE_STYLES: Record<number, { bg: string; text: string; glow?: string; bor
   4096: { bg: "bg-gradient-to-r from-fuchsia-600 via-purple-600 to-indigo-600", text: "text-white font-black", glow: "shadow-fuchsia-500/90 ring-2 ring-fuchsia-300", border: "border-fuchsia-300" },
 };
 
-// Procedural Audio Engine for 2048
 function use2048Audio(enabled: boolean) {
   const ctxRef = useRef<AudioContext | null>(null);
 
@@ -154,7 +153,6 @@ function use2048Audio(enabled: boolean) {
   return {
     slide: () => tone(240, 0.06, "triangle", 0.05),
     merge: (maxMerged: number) => {
-      // Ascending pitch based on merged tile tier
       const baseFreq = Math.min(300 + Math.log2(maxMerged) * 75, 1200);
       tone(baseFreq, 0.14, "triangle", 0.08);
       tone(baseFreq * 1.25, 0.18, "sine", 0.06);
@@ -240,7 +238,6 @@ export default function Game2048({
     } catch {}
   }, [board, playerName]);
 
-  // Real-time automatic score syncing to global leaderboard as the user plays
   useEffect(() => {
     if (score > 0) {
       if (syncTimerRef.current) clearTimeout(syncTimerRef.current);
@@ -253,7 +250,6 @@ export default function Game2048({
     };
   }, [score, syncScoreToBackend]);
 
-  // Immediate sync on Game Over or Reaching 2048
   useEffect(() => {
     if ((gameOver || won) && score > 0) {
       syncScoreToBackend(score);
@@ -358,7 +354,6 @@ export default function Game2048({
       }
 
       if (!boardsEqual(board, current)) {
-        // Save history for Undo
         setHistory((prev) => [...prev.slice(-4), { board: board.map((r) => [...r]), score }]);
 
         const newMergedCoords = new Set<string>();
@@ -403,7 +398,6 @@ export default function Game2048({
           localStorage.setItem("os_2048_best", String(newScore));
         }
 
-        // Check 2048 win
         if (!won && !keepPlaying) {
           for (let r = 0; r < SIZE; r++) {
             for (let c = 0; c < SIZE; c++) {
@@ -424,7 +418,6 @@ export default function Game2048({
     [board, score, bestScore, gameOver, won, keepPlaying, sfx]
   );
 
-  // Keyboard navigation (Arrow keys + WASD)
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (["ArrowUp", "KeyW"].includes(e.code)) {
@@ -449,7 +442,6 @@ export default function Game2048({
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [move, undoMove]);
 
-  // Touch swipe handling with non-passive cancelation
   const handleTouchStart = (e: React.TouchEvent) => {
     const t = e.touches[0];
     touchStartRef.current = { x: t.clientX, y: t.clientY };
@@ -477,7 +469,6 @@ export default function Game2048({
       onTouchStart={handleTouchStart}
       onTouchEnd={handleTouchEnd}
     >
-      {/* Top Header & Scoreboard */}
       <div className="w-full max-w-[min(88vw,340px,44vh)] flex items-center justify-between shrink-0">
         <div>
           <h3 className="font-display text-2xl font-black tracking-tight text-white flex items-center gap-1.5">
@@ -487,7 +478,6 @@ export default function Game2048({
         </div>
 
         <div className="flex items-center gap-1.5">
-          {/* Current Score with Popup Delta */}
           <div className="relative bg-white/10 px-3 py-1.5 rounded-xl text-center min-w-[56px] border border-white/10 shadow-sm">
             <div className="text-[9px] uppercase tracking-wider text-white/50 font-semibold">Score</div>
             <div className="font-mono font-bold text-sm text-white">{score}</div>
@@ -498,7 +488,6 @@ export default function Game2048({
             )}
           </div>
 
-          {/* Best Score */}
           <div className="bg-white/10 px-3 py-1.5 rounded-xl text-center min-w-[56px] border border-white/10 shadow-sm">
             <div className="text-[9px] uppercase tracking-wider text-amber-400 font-semibold flex items-center justify-center gap-0.5">
               <GIconTrophy size={10} /> Best
@@ -506,7 +495,6 @@ export default function Game2048({
             <div className="font-mono font-bold text-sm text-amber-300">{bestScore}</div>
           </div>
 
-          {/* Controls: Audio, Undo, Restart */}
           <div className="flex flex-col gap-1 ml-0.5">
             <div className="flex gap-1">
               <button
@@ -536,7 +524,6 @@ export default function Game2048({
         </div>
       </div>
 
-      {/* 4x4 Responsive Grid Board */}
       <div
         className="relative w-full max-w-[min(88vw,340px,44vh)] aspect-square bg-[#0d1220]/90 p-2 sm:p-2.5 rounded-2xl border-2 border-white/15 shadow-2xl flex flex-col justify-between shrink-0 touch-none"
         style={{ touchAction: "none" }}
@@ -575,7 +562,6 @@ export default function Game2048({
                       >
                         {val}
                       </span>
-                      {/* Gloss highlight */}
                       <div className="absolute inset-x-0 top-0 h-1/3 bg-white/15 rounded-t-xl pointer-events-none" />
                     </>
                   )}
@@ -585,7 +571,6 @@ export default function Game2048({
           </div>
         ))}
 
-        {/* Win / Game Over Overlay */}
         {(gameOver || (won && !keepPlaying)) && (
           <div className="absolute inset-0 bg-black/85 backdrop-blur-md rounded-2xl flex flex-col items-center justify-center p-4 text-center z-20 animate-in fade-in duration-200">
             {won && !keepPlaying ? (
@@ -688,7 +673,6 @@ export default function Game2048({
         )}
       </div>
 
-      {/* Tactile D-pad Navigation for Mouse & Touch */}
       <div className="flex flex-col items-center gap-1 shrink-0">
         <button
           onClick={() => move("up")}
@@ -721,7 +705,6 @@ export default function Game2048({
           </button>
         </div>
       </div>
-      {/* End / Restart Confirmation Warning */}
       <GameConfirmModal
         open={confirmEndOpen}
         title="End Current Game?"

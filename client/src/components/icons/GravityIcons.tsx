@@ -4,10 +4,6 @@ import * as GIcons from "@gravity-ui/icons";
 
 type GravityIconComponent = React.ComponentType<React.SVGProps<SVGSVGElement>>;
 
-/**
- * Universal wrapper for Gravity UI Icons.
- * Normalizes props (size, className, color) to integrate cleanly across Portfolio OS.
- */
 export function GravityIcon({
   icon: IconComponent,
   size = 16,
@@ -39,7 +35,6 @@ export function GravityIcon({
   );
 }
 
-// App Launch Icons
 export const GIconTerminal = (props: any) => <GravityIcon icon={GIcons.Terminal} {...props} />;
 export const GIconLibrary = (props: any) => <GravityIcon icon={GIcons.Books || GIcons.BookOpen} {...props} />;
 export const GIconMusic = (props: any) => <GravityIcon icon={GIcons.MusicNote} {...props} />;
@@ -55,7 +50,6 @@ export const GIconNotes = (props: any) => <GravityIcon icon={GIcons.PencilToSqua
 export const GIconActivity = (props: any) => <GravityIcon icon={GIcons.DisplayPulse || GIcons.ChartLine || GIcons.HeartPulse} {...props} />;
 export const GIconBookOpen = (props: any) => <GravityIcon icon={GIcons.BookOpen || GIcons.Books} {...props} />;
 
-// Window & Action Controls
 export const GIconClose = (props: any) => <GravityIcon icon={GIcons.Xmark} {...props} />;
 export const GIconMinus = (props: any) => <GravityIcon icon={GIcons.Minus} {...props} />;
 export const GIconSquare = (props: any) => <GravityIcon icon={GIcons.Square} {...props} />;
@@ -68,13 +62,11 @@ export const GIconCheckDouble = (props: any) => <GravityIcon icon={GIcons.CheckD
 export const GIconPlus = (props: any) => <GravityIcon icon={GIcons.Plus} {...props} />;
 export const GIconPercent = (props: any) => <GravityIcon icon={GIcons.Percent} {...props} />;
 
-// Snap Layout Icons
 export const GIconLayoutColumns = (props: any) => <GravityIcon icon={GIcons.LayoutColumns} {...props} />;
 export const GIconLayoutRows = (props: any) => <GravityIcon icon={GIcons.LayoutRows} {...props} />;
 export const GIconLayoutHeader = (props: any) => <GravityIcon icon={GIcons.LayoutHeader} {...props} />;
 export const GIconLayoutCells = (props: any) => <GravityIcon icon={GIcons.LayoutCells} {...props} />;
 
-// Files & Folders
 export const GIconFolder = (props: any) => <GravityIcon icon={GIcons.Folder} {...props} />;
 export const GIconFolderOpen = (props: any) => <GravityIcon icon={GIcons.FolderOpen || GIcons.Folder} {...props} />;
 export const GIconFile = (props: any) => <GravityIcon icon={GIcons.File} {...props} />;
@@ -82,7 +74,6 @@ export const GIconFileText = (props: any) => <GravityIcon icon={GIcons.FileText 
 export const GIconFileCode = (props: any) => <GravityIcon icon={GIcons.FileCode || GIcons.Code} {...props} />;
 export const GIconHardDrive = (props: any) => <GravityIcon icon={GIcons.HardDrive || GIcons.Folder} {...props} />;
 
-// Weather & Environment
 export const GIconCloud = (props: any) => <GravityIcon icon={GIcons.Cloud} {...props} />;
 export const GIconClouds = (props: any) => <GravityIcon icon={GIcons.Clouds || GIcons.Cloud} {...props} />;
 export const GIconSun = (props: any) => <GravityIcon icon={GIcons.Sun} {...props} />;
@@ -90,7 +81,6 @@ export const GIconMoon = (props: any) => <GravityIcon icon={GIcons.Moon} {...pro
 export const GIconDroplet = (props: any) => <GravityIcon icon={GIcons.Droplet} {...props} />;
 export const GIconSnowflake = (props: any) => <GravityIcon icon={GIcons.Snowflake} {...props} />;
 
-// Media & Audio Playback
 export const GIconPlay = (props: any) => <GravityIcon icon={GIcons.Play} {...props} />;
 export const GIconPause = (props: any) => <GravityIcon icon={GIcons.Pause} {...props} />;
 export const GIconForward = (props: any) => <GravityIcon icon={GIcons.ForwardStep || GIcons.Play} {...props} />;
@@ -101,7 +91,6 @@ export const GIconVolumeMute = (props: any) => <GravityIcon icon={GIcons.VolumeO
 export const GIconBarsPlay = (props: any) => <GravityIcon icon={GIcons.BarsPlay || GIcons.Play} {...props} />;
 export const GIconDisplayPulse = (props: any) => <GravityIcon icon={GIcons.DisplayPulse || GIcons.Display} {...props} />;
 
-// Navigation & Chevrons
 export const GIconChevronDown = (props: any) => <GravityIcon icon={GIcons.ArrowChevronDown} {...props} />;
 export const GIconChevronUp = (props: any) => <GravityIcon icon={GIcons.ArrowChevronUp} {...props} />;
 export const GIconChevronLeft = (props: any) => <GravityIcon icon={GIcons.ArrowChevronLeft} {...props} />;
@@ -110,7 +99,6 @@ export const GIconArrowLeft = (props: any) => <GravityIcon icon={GIcons.ArrowLef
 export const GIconRotateRight = (props: any) => <GravityIcon icon={GIcons.ArrowsRotateRight || GIcons.ArrowRotateRight} {...props} />;
 export const GIconRotateLeft = (props: any) => <GravityIcon icon={GIcons.ArrowsRotateLeft || GIcons.ArrowRotateLeft} {...props} />;
 
-// Status, Utility & Actions
 export const GIconClock = (props: any) => <GravityIcon icon={GIcons.Clock} {...props} />;
 export const GIconCalendar = (props: any) => <GravityIcon icon={GIcons.Calendar} {...props} />;
 export const GIconSparkles = (props: any) => <GravityIcon icon={GIcons.Sparkles} {...props} />;
@@ -181,7 +169,6 @@ export const GIconUpload = (props: any) => <GravityIcon icon={(GIcons as any).Ar
 export const GIconCircleInfo = (props: any) => <GravityIcon icon={GIcons.CircleInfo} {...props} />;
 export const GIconBell = (props: any) => <GravityIcon icon={GIcons.Bell} {...props} />;
 
-// Text Formatting & Editor
 export const GIconBold = (props: any) => <GravityIcon icon={(GIcons as any).Bold} {...props} />;
 export const GIconItalic = (props: any) => <GravityIcon icon={(GIcons as any).Italic} {...props} />;
 export const GIconUnderline = (props: any) => <GravityIcon icon={(GIcons as any).Underline || (GIcons as any).LetterAUnderline} {...props} />;
@@ -222,7 +209,6 @@ export const GIconServer = (props: any) => <GravityIcon icon={(GIcons as any).Se
 export const GIconShield = (props: any) => <GravityIcon icon={(GIcons as any).Shield || (GIcons as any).ShieldCheck} {...props} />;
 export const GIconCompass = (props: any) => <GravityIcon icon={(GIcons as any).Compass} {...props} />;
 
-// Browser Persona Launch Icons (Unified Gravity UI icon set)
 export const GIconSafari = (props: any) => <GravityIcon icon={GIcons.Compass} {...props} />;
 export const GIconChrome = (props: any) => <GravityIcon icon={GIcons.Globe} {...props} />;
 

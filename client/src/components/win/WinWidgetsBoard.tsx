@@ -49,7 +49,6 @@ export default function WinWidgetsBoard({ onClose }: WinWidgetsBoardProps) {
   const [activeTab, setActiveTab] = useState<"all" | "pinned" | "feed">("all");
   const [showAddMenu, setShowAddMenu] = useState(false);
 
-  // Widget visibility toggles with persistent localStorage
   const [visibleWidgets, setVisibleWidgets] = useState<Record<string, boolean>>(() => {
     if (typeof window === "undefined") return { weather: true, performance: true, calendar: true, note: true, news: true };
     try {
@@ -68,7 +67,6 @@ export default function WinWidgetsBoard({ onClose }: WinWidgetsBoardProps) {
     } catch {}
   };
 
-  // Sticky Note state with real local persistence and two-way sync with user notes
   const [stickyNote, setStickyNote] = useState(() => {
     if (typeof window === "undefined") return "";
     const saved = localStorage.getItem("portfolio_os_sticky_note");
@@ -92,7 +90,6 @@ export default function WinWidgetsBoard({ onClose }: WinWidgetsBoardProps) {
     } catch {}
   };
 
-  // 1. Real System Performance Telemetry
   const [perfData, setPerfData] = useState({
     cpuPercent: 12,
     usedRamGb: 4.2,
@@ -149,7 +146,6 @@ export default function WinWidgetsBoard({ onClose }: WinWidgetsBoardProps) {
           threads = infoRes.cpu.cores * 2;
         }
       } catch {
-        // Fallback to real browser performance API
         if (typeof window !== "undefined") {
           const mem = (performance as any).memory;
           const devMem = (navigator as any).deviceMemory || 16;
@@ -184,14 +180,12 @@ export default function WinWidgetsBoard({ onClose }: WinWidgetsBoardProps) {
     };
   }, []);
 
-  // 2. Real Updates & Project Records
   const [liveUpdatesList, setLiveUpdatesList] = useState<UpdateItem[]>(FALLBACK_UPDATES);
   const [liveProjectsList, setLiveProjectsList] = useState(fallbackProjects);
 
   useEffect(() => {
     let active = true;
 
-    // Fetch real updates
     fetch(`${API_URL}/api/updates`)
       .then((r) => (r.ok ? r.json() : null))
       .then((data) => {
@@ -201,7 +195,6 @@ export default function WinWidgetsBoard({ onClose }: WinWidgetsBoardProps) {
       })
       .catch(() => {});
 
-    // Fetch real projects
     fetch(`${API_URL}/api/projects`)
       .then((r) => (r.ok ? r.json() : null))
       .then((data) => {
@@ -216,7 +209,6 @@ export default function WinWidgetsBoard({ onClose }: WinWidgetsBoardProps) {
     };
   }, []);
 
-  // Upcoming Agenda derived from user notes (#todo or #work) + real repo milestones from /api/updates
   const agendaItems = useMemo(() => {
     const items: Array<{
       id: string;
@@ -227,7 +219,6 @@ export default function WinWidgetsBoard({ onClose }: WinWidgetsBoardProps) {
       action: () => void;
     }> = [];
 
-    // Check user notes first
     try {
       const notesData = localStorage.getItem("os_notes_data");
       if (notesData) {
@@ -252,7 +243,6 @@ export default function WinWidgetsBoard({ onClose }: WinWidgetsBoardProps) {
       }
     } catch {}
 
-    // Fill remaining slots with real updates / merged PR milestones
     const needed = 3 - items.length;
     if (needed > 0) {
       const updates = liveUpdatesList.slice(0, needed);
@@ -275,7 +265,6 @@ export default function WinWidgetsBoard({ onClose }: WinWidgetsBoardProps) {
     return items;
   }, [liveUpdatesList, onClose, openApp, systemSounds]);
 
-  // Real Top Stories & Releases derived from actual updates & real projects
   const feedStories = useMemo(() => {
     const stories: Array<{
       id: string;
@@ -286,7 +275,6 @@ export default function WinWidgetsBoard({ onClose }: WinWidgetsBoardProps) {
       action: () => void;
     }> = [];
 
-    // Take top 2 real updates
     const updates = liveUpdatesList.slice(0, 2);
     for (const u of updates) {
       stories.push({
@@ -303,7 +291,6 @@ export default function WinWidgetsBoard({ onClose }: WinWidgetsBoardProps) {
       });
     }
 
-    // Take top 2 real projects
     const projects = liveProjectsList.slice(0, 2);
     for (const p of projects) {
       stories.push({
@@ -323,7 +310,6 @@ export default function WinWidgetsBoard({ onClose }: WinWidgetsBoardProps) {
     return stories;
   }, [liveUpdatesList, liveProjectsList, onClose, openApp, systemSounds]);
 
-  // Dismiss on outside click or Escape
   useEffect(() => {
     const handleDown = (e: MouseEvent | TouchEvent) => {
       const target = e.target as HTMLElement | null;
@@ -347,7 +333,6 @@ export default function WinWidgetsBoard({ onClose }: WinWidgetsBoardProps) {
     };
   }, [onClose]);
 
-  // Current live formatted date
   const now = new Date();
   const dateStr = now.toLocaleDateString([], { weekday: "long", month: "short", day: "numeric" });
 
@@ -368,7 +353,6 @@ export default function WinWidgetsBoard({ onClose }: WinWidgetsBoardProps) {
       className="absolute bottom-14 sm:bottom-16 left-2 sm:left-4 w-[calc(100vw-16px)] sm:w-[560px] md:w-[680px] max-h-[82vh] bg-[#0c101d]/98 sm:bg-[#0c101d]/95 backdrop-blur-3xl rounded-2xl border border-white/20 shadow-[0_24px_70px_rgba(0,0,0,0.88)] ring-1 ring-white/10 p-3.5 sm:p-5 z-[1200] flex flex-col select-none overflow-hidden origin-bottom-left"
       style={POP_ANIM}
     >
-      {/* 1. Header Row */}
       <div className="flex items-center justify-between pb-3 border-b border-white/10 shrink-0">
         <div className="flex items-center gap-2.5">
           <div className="w-8 h-8 rounded-xl bg-gradient-to-tr from-sky-500 to-indigo-600 flex items-center justify-center text-white shadow-sm font-bold text-xs">
@@ -416,7 +400,6 @@ export default function WinWidgetsBoard({ onClose }: WinWidgetsBoardProps) {
         </div>
       </div>
 
-      {/* Add Widgets Popover Menu */}
       {showAddMenu && (
         <div className="mt-2.5 p-3 rounded-xl bg-black/70 border border-white/15 shadow-xl shrink-0 animate-fade-in">
           <div className="text-[11px] font-semibold text-white/80 uppercase tracking-wider mb-2">
@@ -451,7 +434,6 @@ export default function WinWidgetsBoard({ onClose }: WinWidgetsBoardProps) {
         </div>
       )}
 
-      {/* 2. Web Search Bar */}
       <form onSubmit={handleSearchSubmit} className="my-3 shrink-0">
         <div className="flex items-center gap-2.5 bg-black/60 rounded-xl px-3.5 h-10 border border-white/15 focus-within:border-sky-400 focus-within:ring-2 focus-within:ring-sky-400/30 transition-all shadow-inner">
           <GIconSearch size={15} className="text-white/40 shrink-0" />
@@ -473,7 +455,6 @@ export default function WinWidgetsBoard({ onClose }: WinWidgetsBoardProps) {
         </div>
       </form>
 
-      {/* 3. Category Filter Tabs */}
       <div className="flex items-center gap-1 mb-3 shrink-0">
         {[
           { id: "all", label: "All Widgets" },
@@ -495,18 +476,15 @@ export default function WinWidgetsBoard({ onClose }: WinWidgetsBoardProps) {
         ))}
       </div>
 
-      {/* 4. Scrollable Widgets Grid */}
       <div className="overflow-y-auto thin-scroll flex-1 pr-1 overscroll-contain space-y-3.5">
         {(activeTab === "all" || activeTab === "pinned") && (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5 items-start">
-            {/* Weather Widget Card */}
             {visibleWidgets.weather && (
               <div className="rounded-2xl overflow-hidden border border-white/15 shadow-md">
                 <WeatherWidget />
               </div>
             )}
 
-            {/* Performance / Task Manager Mini Widget */}
             {visibleWidgets.performance && (
               <div className="p-3.5 rounded-2xl bg-[#141b2d]/80 border border-white/15 shadow-md flex flex-col justify-between h-48">
                 <div className="flex items-center justify-between">
@@ -572,7 +550,6 @@ export default function WinWidgetsBoard({ onClose }: WinWidgetsBoardProps) {
               </div>
             )}
 
-            {/* Calendar & Agenda Widget */}
             {visibleWidgets.calendar && (
               <div className="p-3.5 rounded-2xl bg-[#141b2d]/80 border border-white/15 shadow-md flex flex-col justify-between h-48">
                 <div className="flex items-center justify-between">
@@ -608,7 +585,6 @@ export default function WinWidgetsBoard({ onClose }: WinWidgetsBoardProps) {
               </div>
             )}
 
-            {/* Sticky Scratchpad Note Widget */}
             {visibleWidgets.note && (
               <div className="p-3.5 rounded-2xl bg-amber-500/15 border border-amber-500/30 shadow-md flex flex-col justify-between h-48">
                 <div className="flex items-center justify-between">
@@ -647,7 +623,6 @@ export default function WinWidgetsBoard({ onClose }: WinWidgetsBoardProps) {
           </div>
         )}
 
-        {/* Top News & Project Updates Feed */}
         {(activeTab === "all" || activeTab === "feed") && visibleWidgets.news && (
           <div className="pt-2">
             <div className="flex items-center justify-between mb-2">

@@ -15,7 +15,6 @@ interface DesktopStoreState {
   activeFolderId: string | null;
   namingModal: { isOpen: boolean; folderId: string; initialName: string; isFolder?: boolean } | null;
 
-  // Actions
   addOrPositionApp: (appKey: string, x?: number, y?: number) => void;
   removeDesktopItem: (id: string) => void;
   renameDesktopItem: (id: string, newLabel: string) => void;
@@ -52,7 +51,6 @@ interface DesktopStoreState {
 const loadStoredItems = (): DesktopItem[] => {
   if (typeof window === "undefined") return DEFAULT_DESKTOP_ITEMS;
   try {
-    // If upgrading from v2, clear older layout so the clean 4 default items take effect
     if (!localStorage.getItem(STORAGE_KEY) && localStorage.getItem("portfolio_os_desktop_items_v2")) {
       try {
         localStorage.removeItem("portfolio_os_desktop_items_v2");
@@ -62,7 +60,6 @@ const loadStoredItems = (): DesktopItem[] => {
     if (!raw) return DEFAULT_DESKTOP_ITEMS;
     const parsed = JSON.parse(raw) as DesktopItem[];
     if (Array.isArray(parsed) && parsed.length > 0) {
-      // Validate structure
       const validated = parsed.map((item) => {
         if (item.type === "folder") {
           return {
@@ -92,7 +89,6 @@ const loadStoredItems = (): DesktopItem[] => {
         };
       });
 
-      // Auto-heal overlapping items if stored coordinates collide
       const occupied: { x: number; y: number }[] = [];
       return validated.map((item) => {
         if (typeof item.x !== "number" || typeof item.y !== "number") {
@@ -137,7 +133,6 @@ export const useDesktopStore = create<DesktopStoreState>((set, get) => ({
 
     const current = get().items;
 
-    // Calculate clamped coordinates on the desktop canvas
     let targetX = typeof x === "number" ? Math.round(x - 36) : 48;
     let targetY = typeof y === "number" ? Math.round(y - 40) : 56;
 
@@ -146,7 +141,6 @@ export const useDesktopStore = create<DesktopStoreState>((set, get) => ({
       targetY = Math.max(36, Math.min(window.innerHeight - 96, targetY));
     }
 
-    // 1. Check if the app is already on the root desktop -> move it to the new position
     const existingIdx = current.findIndex(
       (it) => it.type === "app" && it.app === appKey
     );
@@ -168,7 +162,6 @@ export const useDesktopStore = create<DesktopStoreState>((set, get) => ({
       return;
     }
 
-    // 2. Check if the app is inside a folder -> extract it to desktop at target position
     for (const item of current) {
       if (item.type === "folder") {
         const folder = item as DesktopFolderItem;
@@ -184,7 +177,6 @@ export const useDesktopStore = create<DesktopStoreState>((set, get) => ({
       }
     }
 
-    // 3. App is not on desktop yet -> add new desktop icon at target position
     const newItem: DesktopAppItem = {
       id: `app-${appKey}-${Date.now()}`,
       type: "app",
@@ -255,7 +247,6 @@ export const useDesktopStore = create<DesktopStoreState>((set, get) => ({
     let updatedItems: DesktopItem[] = [];
     let createdFolderId: string | null = null;
 
-    // Case 1: Both are individual apps -> Combine into a new Folder!
     if (dragged.type === "app" && target.type === "app") {
       const folderId = `folder-${Date.now()}`;
       createdFolderId = folderId;
@@ -263,18 +254,16 @@ export const useDesktopStore = create<DesktopStoreState>((set, get) => ({
       const newFolder: DesktopFolderItem = {
         id: folderId,
         type: "folder",
-        name: "Featured", // Matches user reference screenshot!
+        name: "Featured",
         apps: [target, dragged],
         x: target.x,
         y: target.y,
       };
 
-      // Replace target with new folder, and remove dragged item
       updatedItems = currentItems
         .map((it) => (it.id === targetId ? newFolder : it))
         .filter((it) => it.id !== draggedId);
     }
-    // Case 2: Target is already a folder, dragged is an app -> Add app to folder!
     else if (target.type === "folder" && dragged.type === "app") {
       const folder = target as DesktopFolderItem;
       const alreadyHas = folder.apps.some((a) => a.id === dragged.id || a.app === dragged.app);
@@ -289,7 +278,6 @@ export const useDesktopStore = create<DesktopStoreState>((set, get) => ({
         .map((it) => (it.id === targetId ? updatedFolder : it))
         .filter((it) => it.id !== draggedId);
     }
-    // Case 3: Dragged is a folder, target is an app -> Put target app inside folder!
     else if (dragged.type === "folder" && target.type === "app") {
       const folder = dragged as DesktopFolderItem;
       const alreadyHas = folder.apps.some((a) => a.id === target.id || a.app === target.app);
@@ -304,7 +292,6 @@ export const useDesktopStore = create<DesktopStoreState>((set, get) => ({
         .map((it) => (it.id === draggedId ? updatedFolder : it))
         .filter((it) => it.id !== targetId);
     }
-    // Case 4: Both are folders -> Merge them!
     else if (dragged.type === "folder" && target.type === "folder") {
       const targetFolder = target as DesktopFolderItem;
       const draggedFolder = dragged as DesktopFolderItem;
@@ -330,7 +317,6 @@ export const useDesktopStore = create<DesktopStoreState>((set, get) => ({
       persistItems(updatedItems);
       set({
         items: updatedItems,
-        // If a new folder was just formed, pop up the component naming modal!
         namingModal: createdFolderId
           ? { isOpen: true, folderId: createdFolderId, initialName: "Featured" }
           : null,
@@ -367,7 +353,6 @@ export const useDesktopStore = create<DesktopStoreState>((set, get) => ({
 
     const remainingApps = folder.apps.filter((a) => a.id !== appId);
 
-    // Determine target coordinates for the standalone app
     let finalX: number;
     let finalY: number;
 
@@ -378,14 +363,12 @@ export const useDesktopStore = create<DesktopStoreState>((set, get) => ({
       finalX = targetPos.x;
       finalY = targetPos.y;
     } else {
-      // Offset safely from folder position
       const folderX = typeof folder.x === "number" ? folder.x : 28;
       const folderY = typeof folder.y === "number" ? folder.y : 54;
       finalX = folderX + 92;
       finalY = folderY;
     }
 
-    // Resolve any collision with other desktop items so it never overlaps
     const otherPositions = current
       .filter((it) => it.id !== folderId)
       .map((it) => ({
@@ -426,12 +409,10 @@ export const useDesktopStore = create<DesktopStoreState>((set, get) => ({
 
     let updated: DesktopItem[];
     if (remainingApps.length === 0) {
-      // If folder is now empty, delete folder and put app in its place
       updated = current.map((it) =>
         it.id === folderId ? standaloneApp : it
       );
     } else {
-      // Keep folder with remaining apps and add standalone app to desktop
       const updatedFolder: DesktopFolderItem = {
         ...folder,
         apps: remainingApps,
@@ -480,7 +461,6 @@ export const useDesktopStore = create<DesktopStoreState>((set, get) => ({
     const folder = current.find((it) => it.id === folderId && it.type === "folder") as DesktopFolderItem | undefined;
     if (!folder) return;
 
-    // Check if already in folder
     if (folder.apps.some((a) => a.app === appKey)) return;
 
     const newApp: DesktopAppItem = {
@@ -491,7 +471,6 @@ export const useDesktopStore = create<DesktopStoreState>((set, get) => ({
       color: reg.color,
     };
 
-    // If app existed on root desktop, remove it
     const filteredRoot = current.filter((it) => it.type !== "app" || it.app !== appKey);
 
     const updated = filteredRoot.map((it) => {

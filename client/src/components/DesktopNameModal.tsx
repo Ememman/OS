@@ -13,7 +13,6 @@ export default function DesktopNameModal() {
   useEffect(() => {
     if (namingModal?.isOpen) {
       setName(namingModal.initialName || "Featured");
-      // Auto-focus and select all text after open
       setTimeout(() => {
         if (inputRef.current) {
           inputRef.current.focus();
@@ -38,7 +37,6 @@ export default function DesktopNameModal() {
   return (
     <AnimatePresence>
       <div className="fixed inset-0 z-[1300] bg-black/65 backdrop-blur-md flex items-center justify-center p-4">
-        {/* Backdrop click dismisses and saves current name */}
         <div className="absolute inset-0" onClick={handleSubmit} />
 
         <motion.div
@@ -48,7 +46,6 @@ export default function DesktopNameModal() {
           transition={{ type: "spring", stiffness: 450, damping: 28 }}
           className="relative w-full max-w-sm rounded-3xl bg-[#0c1220]/95 border border-white/20 p-5 sm:p-6 shadow-2xl backdrop-blur-2xl z-10"
         >
-          {/* Header */}
           <div className="flex items-center justify-between pb-3 mb-3 border-b border-white/10">
             <div className="flex items-center gap-2.5">
               <div className="w-8 h-8 rounded-xl bg-accent/20 border border-accent/40 flex items-center justify-center text-accent">
@@ -68,7 +65,6 @@ export default function DesktopNameModal() {
           </div>
 
           <form onSubmit={handleSubmit} className="space-y-4">
-            {/* Input with Global Active Focus Stroke */}
             <div>
               <label className="block text-[11px] font-medium text-white/70 mb-1.5">
                 Component Name
@@ -87,7 +83,6 @@ export default function DesktopNameModal() {
               </div>
             </div>
 
-            {/* Quick Suggestions */}
             <div>
               <span className="block text-[10px] uppercase font-semibold tracking-wider text-white/40 mb-1.5">
                 Quick Suggestions
@@ -110,7 +105,6 @@ export default function DesktopNameModal() {
               </div>
             </div>
 
-            {/* Action Buttons */}
             <div className="flex items-center justify-end gap-2 pt-2">
               <button
                 type="button"

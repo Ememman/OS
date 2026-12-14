@@ -37,7 +37,6 @@ export default function StarfieldCanvas() {
     };
     window.addEventListener("resize", onResize, { passive: true });
 
-    // On mobile screens, use 16 gentle stars; on desktop, 65 particles
     const particleCount = isMobile ? 16 : 65;
     const particles: Particle[] = [];
 
@@ -68,7 +67,6 @@ export default function StarfieldCanvas() {
     let frameCount = 0;
 
     const render = () => {
-      // Pause drawing on mobile if a fullscreen window is currently covering the screen
       const hasFullscreenWindow = isMobile && windows.some((w: any) => !w.minimized);
       if (hasFullscreenWindow) {
         animId = requestAnimationFrame(render);
@@ -76,7 +74,6 @@ export default function StarfieldCanvas() {
       }
 
       frameCount++;
-      // On mobile, render at 30fps (every 2nd tick) to save GPU fill rate & battery
       if (isMobile && frameCount % 2 !== 0) {
         animId = requestAnimationFrame(render);
         return;
@@ -85,7 +82,6 @@ export default function StarfieldCanvas() {
       tick += 0.02;
       ctx.clearRect(0, 0, width, height);
 
-      // Draw constellation connections ONLY on desktop screens (heavy O(N^2) GPU draw on mobile)
       if (!isMobile) {
         for (let i = 0; i < particles.length; i++) {
           for (let j = i + 1; j < particles.length; j++) {
@@ -106,7 +102,6 @@ export default function StarfieldCanvas() {
         }
       }
 
-      // Draw and update particles
       for (let i = 0; i < particles.length; i++) {
         const p = particles[i];
 
@@ -120,7 +115,6 @@ export default function StarfieldCanvas() {
           if (p.y > height) p.y = 0;
         }
 
-        // Mouse proximity glow (desktop only)
         let mouseBonus = 0;
         if (!isMobile && mouseX !== -1000) {
           const mdx = mouseX - p.x;

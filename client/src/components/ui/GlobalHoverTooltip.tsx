@@ -33,7 +33,6 @@ function findTooltipElement(start: EventTarget | null): HTMLElement | null {
     }
     const nativeTitle = el.getAttribute("title");
     if (nativeTitle && nativeTitle.trim()) {
-      // Suppress native browser white tooltip box while preserving accessibility
       el.dataset.tooltip = nativeTitle.trim();
       el.removeAttribute("title");
       if (!el.getAttribute("aria-label")) {
@@ -58,7 +57,6 @@ export default function GlobalHoverTooltip() {
   const [pillWidth, setPillWidth] = useState(120);
 
   useEffect(() => {
-    // Skip on coarse-pointer (touch-only) devices
     if (typeof window === "undefined") return;
     const isTouchPrimary = window.matchMedia?.("(pointer: coarse)").matches;
     if (isTouchPrimary) return;
@@ -78,7 +76,6 @@ export default function GlobalHoverTooltip() {
     };
 
     const handleMouseOver = (e: MouseEvent) => {
-      // Do not show while dragging or holding a mouse button
       if (e.buttons !== 0) {
         dismiss();
         return;
@@ -91,7 +88,6 @@ export default function GlobalHoverTooltip() {
       if (el === activeTargetRef.current) return;
 
       const rect = el.getBoundingClientRect();
-      // Ignore invisible auto-hide edge sensor strips
       if (rect.width <= 6 || rect.height <= 6) {
         dismiss();
         return;
@@ -109,7 +105,6 @@ export default function GlobalHoverTooltip() {
       const { label, shortcut } = splitLabelAndShortcut(rawText);
       const placement: "top" | "bottom" = rect.top < 62 ? "bottom" : "top";
 
-      // Short hover delay when opening fresh; instant switch when gliding across buttons
       const delay = isShowingRef.current ? 20 : 120;
       showTimerRef.current = window.setTimeout(() => {
         if (activeTargetRef.current !== el || !document.contains(el)) return;
@@ -228,7 +223,6 @@ export default function GlobalHoverTooltip() {
               </span>
             )}
 
-            {/* Dynamic pointer caret aligned directly with the hovered control */}
             <span
               aria-hidden="true"
               style={{ left: arrowLeft }}

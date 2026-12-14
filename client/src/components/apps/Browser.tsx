@@ -375,7 +375,6 @@ function SuggestionsDropdown({
               }`}
             >
               <div className="flex items-center gap-2.5 min-w-0 flex-1 truncate">
-                {/* Left icon per type */}
                 <div className="w-5 flex items-center justify-center shrink-0">
                   {entry.type === "recent" ? (
                     <GIconClock size={13} className="text-white/40 group-hover:text-white/70" />
@@ -404,7 +403,6 @@ function SuggestionsDropdown({
                   )}
                 </div>
 
-                {/* Text content */}
                 {entry.type === "search" ? (
                   <div className="flex items-center gap-1.5 truncate font-medium text-white">
                     <span>{entry.query}</span>
@@ -426,7 +424,6 @@ function SuggestionsDropdown({
                     )}
                   </div>
                 ) : (
-                  /* Site entry */
                   <div className="flex items-center gap-1.5 truncate min-w-0">
                     <span className="font-medium text-white truncate">
                       <HighlightedSuggestion text={entry.title} query={currentQuery} />
@@ -443,7 +440,6 @@ function SuggestionsDropdown({
                 )}
               </div>
 
-              {/* Remove item button for recent searches */}
               {entry.type === "recent" && (
                 <button
                   type="button"
@@ -463,7 +459,6 @@ function SuggestionsDropdown({
         );
       })}
 
-      {/* Footer helper (hidden on mobile touchscreens) */}
       <div className="hidden sm:flex items-center justify-between px-3 py-1 text-[10px] text-white/30 border-t border-white/5 pt-1.5 mt-1">
         <span>
           Press <kbd className="font-mono text-white/50">↑</kbd> <kbd className="font-mono text-white/50">↓</kbd> to navigate
@@ -489,7 +484,6 @@ export default function Browser() {
   const { osMode, systemSounds, notify, openApp } = useOS();
   const isWin = osMode === "win";
 
-  // Tab management
   const [tabs, setTabs] = useState<Tab[]>([
     {
       id: "tab-1",
@@ -501,20 +495,17 @@ export default function Browser() {
   ]);
   const [activeTabId, setActiveTabId] = useState<string>("tab-1");
 
-  // Active tab derived state
   const activeTab = useMemo(
     () => tabs.find((t) => t.id === activeTabId) || tabs[0],
     [tabs, activeTabId]
   );
 
-  // Address bar input state
   const [inputUrl, setInputUrl] = useState<string>("");
   const [isOmniboxFocused, setIsOmniboxFocused] = useState<boolean>(false);
   const [copiedUrl, setCopiedUrl] = useState<boolean>(false);
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [hoveredLink, setHoveredLink] = useState<string | null>(null);
 
-  // Browser theme & appearance state (persisted across sessions)
   const [browserThemeId, setBrowserThemeId] = useState<BrowserThemeId>(() => {
     try {
       const saved = localStorage.getItem("browser_theme");
@@ -542,7 +533,6 @@ export default function Browser() {
     }
   });
 
-  // Custom uploaded wallpaper (Data URL stored in localStorage)
   const [customWallpaper, setCustomWallpaper] = useState<string | null>(() => {
     try {
       return localStorage.getItem("browser_custom_wallpaper") || null;
@@ -551,7 +541,6 @@ export default function Browser() {
     }
   });
 
-  // Wallpaper dimming overlay percentage (0% to 80%)
   const [wallpaperDim, setWallpaperDim] = useState<number>(() => {
     try {
       const saved = localStorage.getItem("browser_wallpaper_dim");
@@ -605,7 +594,6 @@ export default function Browser() {
       const result = event.target?.result as string;
       if (!result) return;
 
-      // Check size: if larger than 1.5MB, resize via canvas to fit neatly in localStorage
       if (result.length > 1.5 * 1024 * 1024) {
         const img = new Image();
         img.onload = () => {
@@ -697,7 +685,6 @@ export default function Browser() {
     });
   };
 
-  // Bookmarks state (with localStorage persistence)
   const [bookmarks, setBookmarks] = useState<BrowserBookmark[]>(() => {
     try {
       const saved = localStorage.getItem("browser_bookmarks_list");
@@ -726,7 +713,6 @@ export default function Browser() {
     } catch {}
   }, [showBookmarksBar]);
 
-  // History Log state (with localStorage persistence)
   const [historyLog, setHistoryLog] = useState<HistoryEntry[]>(() => {
     try {
       const saved = localStorage.getItem("browser_history_entries");
@@ -746,22 +732,18 @@ export default function Browser() {
     } catch {}
   }, [historyLog]);
 
-  // Zoom level state
   const [zoomLevel, setZoomLevel] = useState<number>(100);
 
-  // Find in page state
   const [showFindInPage, setShowFindInPage] = useState<boolean>(false);
   const [findQuery, setFindQuery] = useState<string>("");
   const [findMatchIndex, setFindMatchIndex] = useState<number>(0);
   const findInputRef = useRef<HTMLInputElement>(null);
 
-  // Browser Menu & Drawer state
   const [showBrowserMenu, setShowBrowserMenu] = useState<boolean>(false);
   const [activeDrawer, setActiveDrawer] = useState<"none" | "history" | "downloads" | "bookmarks">("none");
   const [historyFilter, setHistoryFilter] = useState<string>("");
   const browserMenuRef = useRef<HTMLDivElement>(null);
 
-  // Downloads state
   const [downloads] = useState<DownloadItem[]>([
     {
       id: "dl-1",
@@ -792,7 +774,6 @@ export default function Browser() {
     },
   ]);
 
-  // Close browser menu on outside click
   useEffect(() => {
     if (!showBrowserMenu) return;
     const handleDown = (e: MouseEvent) => {
@@ -804,7 +785,6 @@ export default function Browser() {
     return () => window.removeEventListener("mousedown", handleDown);
   }, [showBrowserMenu]);
 
-  // Check whether current active tab is bookmarked
   const isCurrentPageBookmarked = useMemo(() => {
     const norm = (u: string) => u.replace(/^https?:\/\//, "").replace(/\/$/, "");
     const currentNorm = norm(activeTab.url);
@@ -835,7 +815,6 @@ export default function Browser() {
     }
   };
 
-  // Zoom handlers
   const handleZoomIn = () => {
     if (systemSounds) soundFx.playClick();
     setZoomLevel((prev) => {
@@ -867,7 +846,6 @@ export default function Browser() {
     setZoomLevel(100);
   };
 
-  // Find in page calculation
   const findMatchTotal = useMemo(() => {
     if (!findQuery.trim()) return 0;
     const q = findQuery.toLowerCase().trim();
@@ -922,31 +900,25 @@ export default function Browser() {
     notify("Download Complete", `${item.filename} saved.`, "success");
   };
 
-  // Interactive contact form state
   const [contactName, setContactName] = useState("");
   const [contactEmail, setContactEmail] = useState("");
   const [contactMessage, setContactMessage] = useState("");
   const [contactSent, setContactSent] = useState(false);
 
-  // Live diagnostics benchmark state
   const [benchmarkRunning, setBenchmarkRunning] = useState(false);
   const [benchmarkScore, setBenchmarkScore] = useState<number | null>(null);
 
-  // Home search bar state
   const [homeSearchQuery, setHomeSearchQuery] = useState<string>("");
   const [isHomeSearchFocused, setIsHomeSearchFocused] = useState<boolean>(false);
 
-  // Keyboard navigation for suggestions
   const [selectedSuggestionIdx, setSelectedSuggestionIdx] = useState<number>(-1);
 
-  // Recent searches with localStorage persistence & automatic sanitization of unrelated terms
   const [recentSearches, setRecentSearches] = useState<string[]>(() => {
     try {
       const saved = localStorage.getItem("browser_recent_searches");
       if (saved) {
         const parsed = JSON.parse(saved);
         const cleaned = sanitizeRecentSearches(parsed);
-        // Overwrite storage immediately with clean list to purge any legacy unrelated queries
         localStorage.setItem("browser_recent_searches", JSON.stringify(cleaned));
         return cleaned;
       }
@@ -960,7 +932,6 @@ export default function Browser() {
     } catch {}
   }, [recentSearches]);
 
-  // Synchronize tabs and persona when switching between Windows (Google Chrome) and macOS (Safari)
   useEffect(() => {
     setTabs((prev) =>
       prev.map((tab) => {
@@ -1010,12 +981,10 @@ export default function Browser() {
     );
   }, [isWin]);
 
-  // Search Results Page category filter
   const [searchCategory, setSearchCategory] = useState<string>("all");
 
   const omniboxRef = useRef<HTMLInputElement>(null);
 
-  // Split View & Tab Context Menu states
   const [splitTabId, setSplitTabId] = useState<string | null>(null);
   const [tabContextMenu, setTabContextMenu] = useState<{
     isOpen: boolean;
@@ -1044,7 +1013,6 @@ export default function Browser() {
     });
   };
 
-  // Close context menu on outside click or Escape
   useEffect(() => {
     if (!tabContextMenu.isOpen) return;
     const handleDown = (e: MouseEvent) => {
@@ -1080,7 +1048,6 @@ export default function Browser() {
     return url;
   };
 
-  // Synchronize address input with active tab URL (clean display without showing raw internal scheme on start pages)
   useEffect(() => {
     if (!isOmniboxFocused) {
       setInputUrl(formatAddressDisplay(activeTab.url));
@@ -1105,7 +1072,6 @@ export default function Browser() {
     return url.replace(/^https?:\/\//, "");
   };
 
-  // Navigate a specific tab to a URL (supports both active tab and split-view tabs)
   const navigateTabTo = (tabId: string, newUrl: string, title?: string) => {
     if (systemSounds) soundFx.playClick();
     setIsLoading(true);
@@ -1113,7 +1079,6 @@ export default function Browser() {
 
     const resolvedTitle = title || formatTabTitle(newUrl);
 
-    // Append to browsing history if not internal start pages
     if (newUrl !== "safari://start" && newUrl !== "google://home") {
       setHistoryLog((prev) => {
         const filtered = prev.filter((h) => h.url !== newUrl);
@@ -1144,12 +1109,10 @@ export default function Browser() {
     );
   };
 
-  // Navigate active tab to a URL
   const navigateTo = (newUrl: string, title?: string) => {
     navigateTabTo(activeTabId, newUrl, title);
   };
 
-  // History controls
   const canGoBack = activeTab.historyIndex > 0;
   const canGoForward = activeTab.historyIndex < activeTab.history.length - 1;
 
@@ -1200,7 +1163,6 @@ export default function Browser() {
     navigateTo(homeUrl, isWin ? "Google" : "Start Page");
   };
 
-  // Tab controls
   const handleNewTab = () => {
     if (systemSounds) soundFx.playClick();
     const newId = `tab-${Date.now()}`;
@@ -1223,7 +1185,6 @@ export default function Browser() {
       setSplitTabId(null);
     }
     if (tabs.length === 1) {
-      // If closing the only tab, reset to start page
       handleHome();
       return;
     }
@@ -1236,7 +1197,6 @@ export default function Browser() {
     }
   };
 
-  // Additional tab actions for Chrome & Safari context menu
   const handleNewTabToRight = (targetTabId: string) => {
     if (systemSounds) soundFx.playClick();
     const idx = tabs.findIndex((t) => t.id === targetTabId);
@@ -1306,7 +1266,6 @@ export default function Browser() {
       setSplitTabId(null);
     } else {
       if (tabs.length === 1) {
-        // Create a new tab to split with
         const newId = `tab-${Date.now()}`;
         const defaultUrl = isWin ? "google://home" : "safari://start";
         const newTab: Tab = {
@@ -1404,7 +1363,6 @@ export default function Browser() {
     }
   };
 
-  // Global Browser Keyboard Shortcuts (Ctrl/Cmd+W, Ctrl/Cmd+R, Ctrl/Cmd+T, Ctrl/Cmd+L, Ctrl/Cmd+D, Ctrl/Cmd+F, etc.)
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
@@ -1521,7 +1479,6 @@ export default function Browser() {
     setSelectedSuggestionIdx(-1);
   };
 
-  // Address submission / Search
   const handleSubmitUrl = (e: React.FormEvent) => {
     e.preventDefault();
     if (selectedSuggestionIdx >= 0 && selectedSuggestionIdx < omniboxSuggestions.length) {
@@ -1567,7 +1524,6 @@ export default function Browser() {
     setTimeout(() => setCopiedUrl(false), 2000);
   };
 
-  // Unified suggestions builder (matches Google & Safari)
   const getSuggestions = useCallback(
     (rawQuery: string): SuggestionEntry[] => {
       const q = (rawQuery || "").trim().toLowerCase();
@@ -1583,7 +1539,6 @@ export default function Browser() {
       if (isStartOrEmpty) {
         const entries: SuggestionEntry[] = [];
 
-        // 1. If user has actual recent searches, show up to 5
         if (validRecent.length > 0) {
           validRecent.slice(0, 5).forEach((r) => {
             entries.push({
@@ -1594,7 +1549,6 @@ export default function Browser() {
           });
         }
 
-        // 2. Default Explore topics featuring the most important info about developer & system
         const exploreCount = validRecent.length > 0 ? 4 : 8;
         DEFAULT_EXPLORE_TOPICS.slice(0, exploreCount).forEach((topic) => {
           entries.push({
@@ -1610,14 +1564,12 @@ export default function Browser() {
 
       const entries: SuggestionEntry[] = [];
 
-      // 1. Direct Search suggestion (matches Google top row)
       entries.push({
         type: "search",
         title: `${rawQuery} - ${isWin ? "Google Search" : "Safari Search"}`,
         query: rawQuery,
       });
 
-      // 2. Matching Recent Searches
       validRecent
         .filter((r) => r.toLowerCase().includes(q) && r.toLowerCase() !== q)
         .slice(0, 3)
@@ -1629,7 +1581,6 @@ export default function Browser() {
           });
         });
 
-      // 3. Keyword Completions
       const startsWith = AUTOCOMPLETE_KEYWORDS.filter((kw) =>
         kw.toLowerCase().startsWith(q)
       );
@@ -1650,7 +1601,6 @@ export default function Browser() {
         });
       });
 
-      // 4. Matching Web Sites & Documentation
       const siteMatches = SEARCH_INDEX.filter(
         (item) =>
           item.title.toLowerCase().includes(q) ||
@@ -1674,19 +1624,16 @@ export default function Browser() {
     [recentSearches, isWin]
   );
 
-  // Top omnibox suggestions
   const omniboxSuggestions = useMemo(() => {
     if (!isOmniboxFocused) return [];
     return getSuggestions(inputUrl);
   }, [isOmniboxFocused, inputUrl, getSuggestions]);
 
-  // Home search bar suggestions
   const homeSuggestions = useMemo(() => {
     if (!isHomeSearchFocused) return [];
     return getSuggestions(homeSearchQuery);
   }, [isHomeSearchFocused, homeSearchQuery, getSuggestions]);
 
-  // Filtered and ranked search results with multi-token relevance scoring
   const getScoredResults = useCallback((rawQ: string, category = "all") => {
     if (!rawQ) return [];
     const q = rawQ.toLowerCase().trim();
@@ -1698,14 +1645,12 @@ export default function Browser() {
       const snippetLower = item.snippet.toLowerCase();
       const urlLower = item.url.toLowerCase();
 
-      // 1. Exact match bonuses
       if (titleLower === q) score += 200;
       else if (titleLower.includes(q)) score += 100;
 
       if (item.keywords.some((kw) => kw.toLowerCase() === q)) score += 160;
       else if (item.keywords.some((kw) => kw.toLowerCase().includes(q))) score += 80;
 
-      // 2. Token matches
       let matchedTokensCount = 0;
       for (const token of qTokens) {
         let tokenScore = 0;
@@ -1720,7 +1665,6 @@ export default function Browser() {
         }
       }
 
-      // Bonus if all tokens matched
       if (matchedTokensCount === qTokens.length && qTokens.length > 1) {
         score += 80;
       }
@@ -1740,7 +1684,6 @@ export default function Browser() {
     return list;
   }, []);
 
-  // Determine Knowledge Panel to show for search query
   const getKnowledgePanel = useCallback((rawQ: string) => {
     if (!rawQ) return null;
     const q = rawQ.toLowerCase();
@@ -1790,7 +1733,6 @@ export default function Browser() {
         <div
           className="flex-1 min-h-full flex flex-col items-center justify-start p-3 sm:p-6 lg:p-8 max-w-4xl mx-auto w-full relative z-[1]"
         >
-          {/* Ambient Lighting Overlay from Active Theme */}
           {activeTheme.canvasOverlay && (
             <div
               className="absolute inset-0 pointer-events-none rounded-3xl opacity-80"
@@ -1798,10 +1740,8 @@ export default function Browser() {
             />
           )}
 
-          {/* Flexible top breathing spacer: shrinks to 8px on small screens, expands on tall screens to prevent any top cutoff */}
           <div className="flex-1 min-h-[8px] max-h-12 sm:max-h-16 shrink" />
 
-          {/* Header Brand */}
           {isWin ? (
             <motion.div
               initial={{ opacity: 0, y: -12, scale: 0.95 }}
@@ -1844,7 +1784,6 @@ export default function Browser() {
             </motion.div>
           )}
 
-          {/* Central Search Bar */}
           {!isSplit ? (
             <motion.div
               initial={{ opacity: 0, y: 8, scale: 0.98 }}
@@ -1944,7 +1883,6 @@ export default function Browser() {
                 </motion.button>
               </form>
 
-              {/* Suggestions embedded directly inside the same card with a clean divider */}
               <AnimatePresence>
                 {isHomeSearchFocused && homeSuggestions.length > 0 && (
                   <div className="border-t border-white/10">
@@ -1991,7 +1929,6 @@ export default function Browser() {
             </div>
           )}
 
-          {/* Quick Favorites / Shortcuts Tiles Grid */}
           {showFavoritesWidget && (
             <div className="w-full max-w-2xl px-2.5 sm:px-5 py-2.5 sm:py-4 rounded-2xl sm:rounded-3xl bg-black/35 hover:bg-black/40 backdrop-blur-xl border border-white/10 shadow-[0_12px_40px_rgba(0,0,0,0.4)] transition-all my-2 sm:my-3">
               <div className="flex items-center justify-between text-[10px] sm:text-[11px] font-semibold text-white/50 uppercase tracking-wider mb-2 sm:mb-3 px-1">
@@ -2075,7 +2012,6 @@ export default function Browser() {
             </div>
           )}
 
-          {/* Privacy Report (Safari) / Google Safe Browsing (Chrome) */}
           {showPrivacyWidget && !isSplit && (
             <motion.div
               initial={{ opacity: 0, y: 6 }}
@@ -2105,10 +2041,8 @@ export default function Browser() {
             </motion.div>
           )}
 
-          {/* Flexible bottom breathing spacer */}
           <div className="flex-1 min-h-[16px] max-h-16 shrink" />
 
-          {/* Customize Appearance Button */}
           {!isSplit && (
             <div className="w-full max-w-2xl flex justify-end mt-2 sm:mt-3">
               <motion.button
@@ -2141,7 +2075,6 @@ export default function Browser() {
     if (isSearchPage) {
       return (
         <div className={`flex-1 flex flex-col p-2.5 sm:p-6 max-w-5xl mx-auto w-full`}>
-          {/* Top Filter Tabs */}
           <div className="flex items-center gap-1 sm:gap-1.5 pb-2.5 sm:pb-3 border-b border-white/10 text-xs overflow-x-auto thin-scroll shrink-0">
             {[
               { id: "all", label: "All Results" },
@@ -2172,7 +2105,6 @@ export default function Browser() {
           </div>
 
           <div className={`flex flex-col ${isSplit ? "gap-4" : "lg:grid lg:grid-cols-12 gap-5 lg:gap-6"} mt-1`}>
-            {/* Left Column: Organic Results */}
             <div className={`${isSplit ? "space-y-4" : "lg:col-span-7 space-y-4 sm:space-y-5"}`}>
               {results.length === 0 ? (
                 <div className="p-6 sm:p-8 text-center space-y-2 border border-white/10 rounded-2xl bg-white/[0.02]">
@@ -2233,7 +2165,6 @@ export default function Browser() {
               )}
             </div>
 
-            {/* Right Column: Knowledge Graph Panel (Top on mobile, right column on desktop) */}
             {panel && (
               <div className={`${isSplit ? "w-full" : "lg:col-span-5 order-first lg:order-last"} self-start`}>
                 <div className="bg-[#151926] border border-white/10 rounded-2xl p-3.5 sm:p-5 shadow-xl space-y-3.5 sm:space-y-4">
@@ -2267,7 +2198,6 @@ export default function Browser() {
                     {panel.description}
                   </p>
 
-                  {/* Key Attributes Table */}
                   <div className="rounded-xl sm:rounded-2xl bg-white/[0.03] border border-white/10 divide-y divide-white/5 overflow-hidden text-xs">
                     {panel.attributes.map((attr, aIdx) => {
                       const isHonors = attr.label.toLowerCase().includes("honor");
@@ -2312,7 +2242,6 @@ export default function Browser() {
                     })}
                   </div>
 
-                  {/* Core Stack & Expertise Tag Pills */}
                   {panel.tags && panel.tags.length > 0 && (
                     <div className="border-t border-white/10 pt-3 sm:pt-3.5 space-y-2">
                       <div className="flex items-center justify-between text-[10.5px] sm:text-[11px] font-semibold text-white/50 uppercase tracking-wider">
@@ -2346,7 +2275,6 @@ export default function Browser() {
                     </div>
                   )}
 
-                  {/* Knowledge Graph Verified Action Buttons */}
                   <div className="grid grid-cols-3 gap-1.5 sm:gap-2.5 pt-3.5 border-t border-white/10 items-stretch">
                     {panel.links.map((link, lIdx) => {
                       let Icon = GIconExternalLink;
@@ -2416,10 +2344,8 @@ export default function Browser() {
       );
     }
 
-    // View 3: Virtual Simulated Webpages
     return (
       <div className={`flex-1 p-3 sm:p-6 lg:p-8 max-w-4xl mx-auto w-full space-y-4 sm:space-y-6`}>
-        {/* WEBPAGE 3A: ABOUT ME / PROFILE */}
         {(currentTab.url.includes("mendoza.dev/about") || currentTab.url === "https://mendoza.dev") && (
           <div className="space-y-4 sm:space-y-6">
             <div className="p-4 sm:p-8 rounded-2xl sm:rounded-3xl bg-gradient-to-tr from-white/[0.04] to-accent/10 border border-white/10 space-y-3 sm:space-y-4">
@@ -2473,7 +2399,6 @@ export default function Browser() {
           </div>
         )}
 
-        {/* WEBPAGE 3B: WORK EXPERIENCE */}
         {currentTab.url.includes("mendoza.dev/experience") && (
           <div className="space-y-5">
             <div>
@@ -2514,7 +2439,6 @@ export default function Browser() {
           </div>
         )}
 
-        {/* WEBPAGE 3C: TECHNICAL SKILLS */}
         {currentTab.url.includes("mendoza.dev/skills") && (
           <div className="space-y-5">
             <div>
@@ -2562,7 +2486,6 @@ export default function Browser() {
           </div>
         )}
 
-        {/* WEBPAGE 3C2: PROJECTS */}
         {currentTab.url.includes("mendoza.dev/projects") && (
           <div className="space-y-5">
             <div>
@@ -2616,7 +2539,6 @@ export default function Browser() {
           </div>
         )}
 
-        {/* WEBPAGE 3C3: CURRICULUM VITAE / PDF PREVIEW */}
         {(currentTab.url.includes("cv.pdf") || currentTab.url.includes("mendoza.dev/cv")) && (
           <div className="space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-2xl bg-white/[0.03] border border-white/10">
@@ -2659,7 +2581,6 @@ export default function Browser() {
           </div>
         )}
 
-        {/* WEBPAGE 3D: PORTFOLIO OS ARCHITECTURE */}
         {currentTab.url === "os://system-info" && (
           <div className="space-y-5">
             <div className="p-5 rounded-2xl bg-gradient-to-r from-sky-500/10 to-indigo-500/10 border border-sky-500/20">
@@ -2695,7 +2616,6 @@ export default function Browser() {
           </div>
         )}
 
-        {/* WEBPAGE 3E: KEYBOARD SHORTCUTS */}
         {currentTab.url === "os://shortcuts" && (
           <div className="space-y-5">
             <div>
@@ -2725,7 +2645,6 @@ export default function Browser() {
           </div>
         )}
 
-        {/* WEBPAGE 3F: CONTACT JAMES EMMANUEL MENDOZA */}
         {currentTab.url.includes("mendoza.dev/contact") && (
           <div className="space-y-4 sm:space-y-6">
             <div className="p-4 sm:p-8 rounded-2xl sm:rounded-3xl bg-gradient-to-tr from-white/[0.04] to-sky-500/10 border border-white/10 space-y-2.5 sm:space-y-3">
@@ -2741,7 +2660,6 @@ export default function Browser() {
               </p>
             </div>
 
-            {/* Direct Cards Grid */}
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 sm:gap-3 text-xs">
               <div className="p-3.5 sm:p-4 rounded-xl sm:rounded-2xl bg-white/[0.02] border border-white/10 space-y-1">
                 <div className="flex items-center gap-2 text-sky-400">
@@ -2781,7 +2699,6 @@ export default function Browser() {
               </div>
             </div>
 
-            {/* Interactive Dispatcher Form */}
             <div className="p-4 sm:p-6 rounded-xl sm:rounded-2xl bg-[#131724] border border-white/10 space-y-3.5 sm:space-y-4 shadow-xl">
               <h2 className="text-sm sm:text-base font-bold text-white flex items-center gap-2">
                 <GIconMail size={16} className="text-accent" />
@@ -2877,7 +2794,6 @@ export default function Browser() {
           </div>
         )}
 
-        {/* WEBPAGE 3G: ACADEMICS & HONORS */}
         {currentTab.url.includes("mendoza.dev/academics") && (
           <div className="space-y-6">
             <div className="p-6 sm:p-8 rounded-3xl bg-gradient-to-tr from-white/[0.04] to-accent/10 border border-white/10 space-y-3">
@@ -2915,7 +2831,6 @@ export default function Browser() {
               </div>
             </div>
 
-            {/* Certifications Box */}
             <div className="p-5 rounded-2xl bg-[#141824] border border-white/10 space-y-3">
               <h3 className="text-sm font-bold text-white">Verified Certifications</h3>
               <div className="divide-y divide-white/5">
@@ -2942,7 +2857,6 @@ export default function Browser() {
           </div>
         )}
 
-        {/* WEBPAGE 3H: SYSTEM DIAGNOSTICS & TELEMETRY */}
         {currentTab.url.includes("os://diagnostics") && (
           <div className="space-y-6">
             <div className="p-6 sm:p-7 rounded-3xl bg-gradient-to-tr from-white/[0.04] to-emerald-500/10 border border-white/10 space-y-3">
@@ -2981,7 +2895,6 @@ export default function Browser() {
               </div>
             </div>
 
-            {/* In-Browser Benchmark Card */}
             <div className="p-5 rounded-2xl bg-[#141824] border border-white/10 space-y-3">
               <div className="flex items-center justify-between">
                 <div>
@@ -3027,7 +2940,6 @@ export default function Browser() {
           </div>
         )}
 
-        {/* WEBPAGE 3I: UNIVERSAL SMART ARTICLE / DOCUMENT VIEWER (HANDLES ALL SEARCH DESTINATIONS) */}
         {!currentTab.url.includes("mendoza.dev/about") &&
           currentTab.url !== "https://mendoza.dev" &&
           !currentTab.url.includes("mendoza.dev/experience") &&
@@ -3057,7 +2969,6 @@ export default function Browser() {
 
             return (
               <div className="space-y-6">
-                {/* Article Header & Domain Verified Banner */}
                 <div className="p-5 sm:p-7 rounded-3xl bg-gradient-to-tr from-white/[0.04] to-accent/10 border border-white/10 space-y-3">
                   <div className="flex items-center gap-2 text-[11px] text-emerald-400 font-mono">
                     <GIconGlobe size={13} className="text-white/40" />
@@ -3108,7 +3019,6 @@ export default function Browser() {
                   </div>
                 </div>
 
-                {/* Sitelinks or Related Subsections */}
                 {matched?.sitelinks && matched.sitelinks.length > 0 && (
                   <div className="space-y-2">
                     <span className="text-[10px] text-white/40 font-bold uppercase tracking-wider px-1">
@@ -3133,7 +3043,6 @@ export default function Browser() {
                   </div>
                 )}
 
-                {/* Key Attributes / Fact Matrix */}
                 <div className="p-4 rounded-2xl bg-white/[0.02] border border-white/10 space-y-2">
                   <span className="text-[10px] text-white/40 font-bold uppercase tracking-wider">
                     Document Metadata
@@ -3166,9 +3075,6 @@ export default function Browser() {
 
   return (
     <div ref={browserContainerRef} className="relative flex flex-col h-full bg-[#10131c] text-white select-none overflow-hidden font-sans">
-      {/* ------------------------------------------------------------- */}
-      {/* CHROME TABS STRIP (WINDOWS MODE) */}
-      {/* ------------------------------------------------------------- */}
       {isWin && (
         <div
           onContextMenu={(e) => {
@@ -3285,15 +3191,11 @@ export default function Browser() {
         </div>
       )}
 
-      {/* ------------------------------------------------------------- */}
-      {/* TOP NAVIGATION & OMNIBOX ROW (CHROME / SAFARI) */}
-      {/* ------------------------------------------------------------- */}
       <div
         className={`relative z-40 flex items-center px-1.5 sm:px-3 py-1 sm:py-1.5 border-b border-white/10 shrink-0 gap-1 sm:gap-2 ${
           isWin ? "bg-[#282d3c]" : "bg-[#181d28]/95 backdrop-blur-md"
         }`}
       >
-        {/* Navigation Arrows */}
         <div className="flex items-center gap-0.5 shrink-0">
           {!isWin && (
             <motion.button
@@ -3343,7 +3245,6 @@ export default function Browser() {
           </motion.button>
         </div>
 
-        {/* Omnibox / Unified Address Bar */}
         <div className="relative flex-1 min-w-0">
           <form
             onSubmit={handleSubmitUrl}
@@ -3411,7 +3312,6 @@ export default function Browser() {
               className="w-full bg-transparent text-[11.5px] sm:text-xs text-white placeholder:text-white/35 outline-none font-mono selection:bg-accent/40"
             />
 
-            {/* Zoom Indicator Pill in Omnibox */}
             {zoomLevel !== 100 && (
               <button
                 type="button"
@@ -3423,7 +3323,6 @@ export default function Browser() {
               </button>
             )}
 
-            {/* Bookmark Star Button */}
             <motion.button
               type="button"
               whileTap={{ scale: 0.85 }}
@@ -3449,7 +3348,6 @@ export default function Browser() {
             )}
           </form>
 
-          {/* Predictive Search Suggestions Dropdown */}
           {isOmniboxFocused && omniboxSuggestions.length > 0 && (
             <SuggestionsDropdown
               entries={omniboxSuggestions}
@@ -3467,7 +3365,6 @@ export default function Browser() {
           )}
         </div>
 
-        {/* Action icons right */}
         <div className="flex items-center gap-0.5 sm:gap-1 shrink-0">
           <motion.button
             whileTap={{ scale: 0.9 }}
@@ -3538,7 +3435,6 @@ export default function Browser() {
             </div>
           )}
 
-          {/* Browser Menu Button (Chrome 3-Dot or Safari Action) */}
           <div className="relative">
             <motion.button
               whileTap={{ scale: 0.9 }}
@@ -3559,7 +3455,6 @@ export default function Browser() {
               )}
             </motion.button>
 
-            {/* Dropdown Menu */}
             <AnimatePresence>
               {showBrowserMenu && (
                 <motion.div
@@ -3647,7 +3542,6 @@ export default function Browser() {
 
                   <div className="h-px bg-white/10 my-1 mx-2" />
 
-                  {/* Zoom controls in menu */}
                   <div className="flex items-center justify-between px-3.5 py-1.5 text-xs">
                     <span className="text-white/70">Zoom</span>
                     <div className="flex items-center gap-1.5 bg-black/40 rounded-lg p-0.5 border border-white/10">
@@ -3743,9 +3637,6 @@ export default function Browser() {
         </div>
       </div>
 
-      {/* ------------------------------------------------------------- */}
-      {/* BOOKMARKS BAR (CUSTOMIZABLE, PERSISTENT, ONE-CLICK ACCESS)    */}
-      {/* ------------------------------------------------------------- */}
       {showBookmarksBar && (
         <div
           className={`relative z-30 flex items-center px-2 sm:px-3 py-1 gap-1.5 overflow-x-auto thin-scroll shrink-0 text-xs text-white/80 select-none ${
@@ -3798,7 +3689,6 @@ export default function Browser() {
 
           <div className="flex-1" />
 
-          {/* Quick add current tab bookmark & shortcut hint */}
           <div className="flex items-center gap-1.5 shrink-0 text-[10px] text-white/40 font-mono">
             <button
               type="button"
@@ -3814,9 +3704,6 @@ export default function Browser() {
         </div>
       )}
 
-      {/* ------------------------------------------------------------- */}
-      {/* SAFARI TABS BAR (MACOS MODE ONLY) */}
-      {/* ------------------------------------------------------------- */}
       {!isWin && (
         <div
           onContextMenu={(e) => {
@@ -3907,11 +3794,7 @@ export default function Browser() {
         </div>
       )}
 
-      {/* ------------------------------------------------------------- */}
-      {/* MAIN VIEWPORT / RENDERING CANVAS (SINGLE OR DUAL SPLIT VIEW) */}
-      {/* ------------------------------------------------------------- */}
       <div className="relative z-0 flex-1 flex flex-col min-h-0 overflow-hidden">
-        {/* Floating Find in Page Widget */}
         <AnimatePresence>
           {showFindInPage && (
             <motion.div
@@ -3974,7 +3857,6 @@ export default function Browser() {
           )}
         </AnimatePresence>
 
-        {/* Side Drawers (History / Downloads / Bookmarks) */}
         <AnimatePresence>
           {activeDrawer !== "none" && (
             <motion.div
@@ -3984,7 +3866,6 @@ export default function Browser() {
               transition={{ type: "spring", stiffness: 450, damping: 32 }}
               className="absolute top-0 right-0 bottom-0 z-40 w-72 sm:w-80 bg-[#141824]/98 backdrop-blur-2xl border-l border-white/15 shadow-[0_0_50px_rgba(0,0,0,0.8)] flex flex-col select-none"
             >
-              {/* Drawer Header */}
               <div className="p-3.5 border-b border-white/10 flex items-center justify-between">
                 <div className="flex items-center gap-2">
                   {activeDrawer === "history" ? (
@@ -4007,7 +3888,6 @@ export default function Browser() {
                 </button>
               </div>
 
-              {/* Drawer Content */}
               {activeDrawer === "history" && (
                 <div className="flex-1 flex flex-col min-h-0">
                   <div className="p-2.5 border-b border-white/5">
@@ -4167,9 +4047,7 @@ export default function Browser() {
 
         {splitTab ? (
           <div className="flex-1 flex flex-col md:flex-row overflow-hidden divide-y md:divide-y-0 md:divide-x divide-white/10">
-            {/* Split Tab 1 Pane */}
             <div className="flex-1 flex flex-col min-w-0 relative overflow-hidden">
-              {/* Fixed Wallpaper & Dimming Overlay: never scrolls away, remains 100% visible across full height */}
               {browserThemeId === "custom" && customWallpaper ? (
                 <div className="absolute inset-0 pointer-events-none z-0 overflow-hidden">
                   <div
@@ -4201,9 +4079,7 @@ export default function Browser() {
               </div>
             </div>
 
-            {/* Split Tab 2 Pane */}
             <div className="flex-1 flex flex-col min-w-0 relative overflow-hidden">
-              {/* Fixed Wallpaper & Dimming Overlay */}
               {browserThemeId === "custom" && customWallpaper ? (
                 <div className="absolute inset-0 pointer-events-none z-0 overflow-hidden">
                   <div
@@ -4244,7 +4120,6 @@ export default function Browser() {
           </div>
         ) : (
           <div className="flex-1 flex flex-col min-w-0 relative overflow-hidden">
-            {/* Fixed Wallpaper & Dimming Overlay: stays 100% visible across the entire viewport even when scrolling down to the footer */}
             {browserThemeId === "custom" && customWallpaper ? (
               <div className="absolute inset-0 pointer-events-none z-0 overflow-hidden">
                 <div
@@ -4260,7 +4135,6 @@ export default function Browser() {
               <div className={`absolute inset-0 pointer-events-none z-0 ${activeTheme.bgClass}`} />
             )}
 
-            {/* Scrollable Tab Canvas */}
             <div className="relative z-[1] flex-1 overflow-y-auto thin-scroll flex flex-col bg-transparent">
               <AnimatePresence mode="wait">
                 <motion.div
@@ -4280,9 +4154,6 @@ export default function Browser() {
         )}
       </div>
 
-      {/* ------------------------------------------------------------- */}
-      {/* BOTTOM STATUS BAR (FOOTER) */}
-      {/* ------------------------------------------------------------- */}
       <div className="relative z-10 flex items-center justify-between px-2.5 sm:px-3 py-0.5 sm:py-1 border-t border-white/10 bg-[#0d1017]/90 backdrop-blur-md text-[10px] sm:text-[10.5px] text-white/50 shrink-0">
         <div className="flex items-center gap-1.5 sm:gap-2 truncate">
           <span className="truncate">{isWin ? "Google Chrome" : "Safari"} 128.0</span>
@@ -4304,16 +4175,12 @@ export default function Browser() {
         </div>
       </div>
 
-      {/* Floating Hover Link URL Preview Pill */}
       {hoveredLink && (
         <div className="absolute bottom-2 left-2 z-40 max-w-sm sm:max-w-md px-2.5 py-0.5 rounded-md bg-[#161a25]/95 backdrop-blur-md border border-white/15 text-[11px] font-mono text-white/85 shadow-lg pointer-events-none truncate animate-in fade-in duration-100">
           {hoveredLink}
         </div>
       )}
 
-      {/* ------------------------------------------------------------- */}
-      {/* TAB CONTEXT MENU (CHROME / SAFARI RIGHT-CLICK ("SECOND CLICK") */}
-      {/* ------------------------------------------------------------- */}
       <AnimatePresence>
         {tabContextMenu.isOpen && (
           <div
@@ -4537,9 +4404,6 @@ export default function Browser() {
         )}
       </AnimatePresence>
 
-      {/* ------------------------------------------------------------- */}
-      {/* CUSTOMIZE APPEARANCE & THEME MODAL (IN-COMPONENT DIALOG)      */}
-      {/* ------------------------------------------------------------- */}
       <AnimatePresence>
         {showCustomizeModal && (
           <motion.div
@@ -4562,7 +4426,6 @@ export default function Browser() {
               className="w-full max-w-lg max-h-[88vh] sm:max-h-[92%] overflow-y-auto thin-scroll bg-[#141824] border border-white/20 rounded-2xl sm:rounded-3xl shadow-[0_25px_60px_rgba(0,0,0,0.9)] p-3.5 sm:p-6 space-y-3.5 sm:space-y-5 text-white text-left relative"
               onClick={(e) => e.stopPropagation()}
             >
-              {/* Hidden file input for wallpaper upload */}
               <input
                 ref={fileInputRef}
                 type="file"
@@ -4571,7 +4434,6 @@ export default function Browser() {
                 className="hidden"
               />
 
-              {/* Header */}
               <div className="flex items-center justify-between border-b border-white/10 pb-3 sm:pb-4">
                 <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">
                   <div className="w-8 h-8 rounded-xl bg-accent/20 border border-accent/40 flex items-center justify-center text-accent shrink-0">
@@ -4596,7 +4458,6 @@ export default function Browser() {
                 </button>
               </div>
 
-              {/* SECTION 1: CUSTOM WALLPAPER UPLOAD */}
               <div className="space-y-2 sm:space-y-2.5">
                 <div className="flex items-center justify-between text-xs">
                   <span className="font-semibold text-white/70 uppercase tracking-wider text-[10.5px] sm:text-[11px] flex items-center gap-1.5">
@@ -4628,7 +4489,6 @@ export default function Browser() {
                       </div>
                     </div>
 
-                    {/* Responsive 3-button grid spanning full card width without horizontal overflow */}
                     <div className="grid grid-cols-3 gap-1.5 sm:gap-2 pt-0.5">
                       <button
                         type="button"
@@ -4669,7 +4529,6 @@ export default function Browser() {
                       </button>
                     </div>
 
-                    {/* Dimming Slider */}
                     <div className="pt-2 border-t border-white/10 space-y-1.5">
                       <div className="flex items-center justify-between text-[11px]">
                         <span className="text-white/70">Background Dimming Overlay</span>
@@ -4710,7 +4569,6 @@ export default function Browser() {
                 )}
               </div>
 
-              {/* SECTION 2: PRESET THEMES GRID */}
               <div className="space-y-2.5 pt-2 border-t border-white/10">
                 <div className="flex items-center justify-between text-xs">
                   <span className="font-semibold text-white/70 uppercase tracking-wider text-[10.5px] sm:text-[11px]">
@@ -4761,7 +4619,6 @@ export default function Browser() {
                 </div>
               </div>
 
-              {/* SECTION 3: WIDGET TOGGLES */}
               <div className="space-y-2 pt-2 border-t border-white/10">
                 <span className="font-semibold text-white/70 uppercase tracking-wider text-[10.5px] sm:text-[11px] block">
                   Start Page Widgets
@@ -4830,7 +4687,6 @@ export default function Browser() {
                 </div>
               </div>
 
-              {/* Footer Buttons */}
               <div className="flex items-center justify-between pt-2 border-t border-white/10">
                 <button
                   type="button"

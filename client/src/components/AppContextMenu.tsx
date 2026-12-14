@@ -59,7 +59,6 @@ export default function AppContextMenu() {
     if (h > 0 && h !== measuredH) setMeasuredH(h);
   }, [appContextMenu, measuredH]);
 
-  // Dismiss on outside click or Escape
   useEffect(() => {
     if (!appContextMenu) return;
 
@@ -110,13 +109,11 @@ export default function AppContextMenu() {
 
   const appColor = customColor || (app === "browser" && isWin ? "#4285F4" : reg?.color || "#38bdf8");
 
-  // Check active window state
   const existingWin = windows.find((w) => w.app === app);
   const isRunning = Boolean(existingWin);
   const isMinimized = existingWin?.minimized ?? false;
   const isPinned = isAppPinnedToDock(app);
 
-  // Smart positioning anchored cleanly next to the clicked taskbar/dock icon or cursor
   const menuW = 230;
   const vw = typeof window !== "undefined" ? window.innerWidth : 800;
   const vh = typeof window !== "undefined" ? window.innerHeight : 600;
@@ -284,7 +281,6 @@ export default function AppContextMenu() {
     closeAppContextMenu();
   };
 
-  // Quick jump actions per app
   const renderAppJumpActions = () => {
     if (isFolder) {
       return (
@@ -541,7 +537,6 @@ export default function AppContextMenu() {
           : "rounded-2xl bg-[#181a20]/95 backdrop-blur-3xl border border-white/15 shadow-[0_24px_70px_rgba(0,0,0,0.8)] text-white/95"
       }`}
     >
-      {/* App Header Badge */}
       <div className="flex items-center gap-2 px-2 py-1 mb-1 border-b border-white/10">
         <div
           className="w-5 h-5 rounded-md flex items-center justify-center shrink-0 border border-white/10"
@@ -557,7 +552,6 @@ export default function AppContextMenu() {
         </div>
       </div>
 
-      {/* 1. Primary Open / Focus Button */}
       <button
         onClick={handleOpen}
         className={`w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg transition-colors text-left text-xs font-bold cursor-pointer ${
@@ -574,7 +568,6 @@ export default function AppContextMenu() {
         </span>
       </button>
 
-      {/* 2. Run as Administrator / Clean Sandbox (Windows 11 inspired) */}
       {!isFolder && (
         <button
           onClick={handleRunAsAdmin}
@@ -585,12 +578,10 @@ export default function AppContextMenu() {
         </button>
       )}
 
-      {/* App specific jump list tasks */}
       {renderAppJumpActions()}
 
       <div className="h-px bg-white/10 my-1" />
 
-      {/* 3. Window Controls (if running) */}
       {isRunning && existingWin && (
         <>
           <button
@@ -625,7 +616,6 @@ export default function AppContextMenu() {
         </>
       )}
 
-      {/* 4. Pinning Options */}
       {!isFolder && (
         <button
           onClick={handlePinToggle}
@@ -644,7 +634,6 @@ export default function AppContextMenu() {
         </button>
       )}
 
-      {/* 5. Desktop Shortcuts Management */}
       {source === "desktop" ? (
         <>
           <button
@@ -680,7 +669,6 @@ export default function AppContextMenu() {
         </button>
       )}
 
-      {/* 6. Copy URL link */}
       {!isFolder && (
         <button
           onClick={handleCopyLink}
@@ -693,7 +681,6 @@ export default function AppContextMenu() {
 
       <div className="h-px bg-white/10 my-1" />
 
-      {/* 7. Properties / Get Info Modal Trigger */}
       <button
         onClick={handleProperties}
         className="w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-white/80 hover:text-white hover:bg-white/10 transition-colors text-left text-xs cursor-pointer"

@@ -51,7 +51,6 @@ const NUMBER_COLORS: Record<number, string> = {
   8: "text-red-500 font-black",
 };
 
-// Procedural Audio Engine for Minesweeper
 function useMinesAudio(enabled: boolean) {
   const ctxRef = useRef<AudioContext | null>(null);
 
@@ -134,7 +133,6 @@ export default function MinesweeperRetro({
   const [faceState, setFaceState] = useState<"normal" | "surprised" | "won" | "lost">("normal");
   const [soundOn, setSoundOn] = useState(() => localStorage.getItem("os_mines_sound") !== "off");
 
-  // Persistent Best Time per difficulty
   const [bestTime, setBestTime] = useState<number | null>(() => {
     try {
       const saved = localStorage.getItem(`os_mines_best_${diff}`);
@@ -153,7 +151,6 @@ export default function MinesweeperRetro({
     }
   }, [diff]);
 
-  // Leaderboard submission dialog
   const [showSubmitModal, setShowSubmitModal] = useState(false);
   const [playerName, setPlayerName] = useState(() => getEffectiveChatName());
   const [submitting, setSubmitting] = useState(false);
@@ -207,7 +204,6 @@ export default function MinesweeperRetro({
     };
   }, [diff, initBoard]);
 
-  // Timer runner (pauses while confirmation warning modal is open)
   useEffect(() => {
     if (status === "playing" && !pendingAction && !externalPaused) {
       timerRef.current = setInterval(() => {
@@ -249,14 +245,12 @@ export default function MinesweeperRetro({
     }
   };
 
-  // Place mines ensuring first clicked cell is always safe
   const placeMines = (firstR: number, firstC: number, board: Cell[][]) => {
     const cfg = config;
     let placed = 0;
     while (placed < cfg.mines) {
       const r = Math.floor(Math.random() * cfg.rows);
       const c = Math.floor(Math.random() * cfg.cols);
-      // Guarantee safe spot + 3x3 surrounding radius for comfortable start
       const isNeighbor = Math.abs(r - firstR) <= 1 && Math.abs(c - firstC) <= 1;
       if (!board[r][c].isMine && !isNeighbor) {
         board[r][c].isMine = true;
@@ -264,7 +258,6 @@ export default function MinesweeperRetro({
       }
     }
 
-    // Calculate neighboring mine counts
     for (let r = 0; r < cfg.rows; r++) {
       for (let c = 0; c < cfg.cols; c++) {
         if (board[r][c].isMine) continue;
@@ -283,7 +276,6 @@ export default function MinesweeperRetro({
     }
   };
 
-  // Toggle flag on cell
   const toggleFlag = (r: number, c: number, e?: React.MouseEvent | React.TouchEvent) => {
     if (e && "preventDefault" in e) e.preventDefault();
     if (status === "won" || status === "lost") return;
@@ -310,13 +302,11 @@ export default function MinesweeperRetro({
     setGrid(currentGrid);
   };
 
-  // Batch Reveal cell cascade (single pass for instant responsiveness and chording)
   const revealCells = (initialCoords: [number, number][]) => {
     if (status === "won" || status === "lost") return;
 
     let currentGrid = grid.map((row) => row.map((cell) => ({ ...cell })));
 
-    // First click: generate mines safely
     if (status === "idle" && initialCoords.length > 0) {
       placeMines(initialCoords[0][0], initialCoords[0][1], currentGrid);
       setStatus("playing");
@@ -329,10 +319,8 @@ export default function MinesweeperRetro({
 
     if (validTargets.length === 0) return;
 
-    // Check if any target is a mine
     const hitMine = validTargets.find(([r, c]) => currentGrid[r][c].isMine);
     if (hitMine) {
-      // Stepped on a mine!
       currentGrid[hitMine[0]][hitMine[1]].exploded = true;
       currentGrid.forEach((row) =>
         row.forEach((cell) => {
@@ -352,7 +340,6 @@ export default function MinesweeperRetro({
 
     sfx.dig();
 
-    // High performance $O(N)$ BFS flood fill
     const queue: [number, number][] = [];
     for (const [tr, tc] of validTargets) {
       currentGrid[tr][tc].revealed = true;
@@ -383,7 +370,6 @@ export default function MinesweeperRetro({
       }
     }
 
-    // Check victory condition
     let unrevealedSafeCells = 0;
     currentGrid.forEach((row) =>
       row.forEach((cell) => {
@@ -402,7 +388,6 @@ export default function MinesweeperRetro({
       sfx.win();
       notify("Clear Victory!", `All mines defused in ${finalTime}s!`, "success");
 
-      // Save Best Time locally
       if (!bestTime || finalTime < bestTime) {
         setBestTime(finalTime);
         try {
@@ -410,7 +395,6 @@ export default function MinesweeperRetro({
         } catch {}
       }
 
-      // Auto-submit victory clear time in real-time
       const cleanName = getEffectiveChatName();
       saveChatName(cleanName);
       const timeStr = new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
@@ -438,7 +422,6 @@ export default function MinesweeperRetro({
     revealCells([[r, c]]);
   };
 
-  // Chording: clicking an already revealed cell whose neighbor flags match
   const handleChord = (r: number, c: number) => {
     const cell = grid[r][c];
     if (!cell.revealed || cell.neighborMines === 0) return;
@@ -491,7 +474,6 @@ export default function MinesweeperRetro({
     }
   };
 
-  // Mobile Touch Long Press to Flag
   const handleTouchStart = (r: number, c: number) => {
     isLongPressRef.current = false;
     longPressTimerRef.current = setTimeout(() => {
@@ -507,7 +489,6 @@ export default function MinesweeperRetro({
     }
   };
 
-  // Submit high score to backend
   const handleSubmitScore = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!playerName.trim() || submitting) return;
@@ -557,7 +538,6 @@ export default function MinesweeperRetro({
     setSubmitting(false);
   };
 
-  // Dynamic responsive cell sizing: computes optimal cell size to fit cleanly on screen
   const getCellSizeClass = () => {
     if (diff === "beginner") return "w-8 h-8 sm:w-9 sm:h-9 text-xs sm:text-sm";
     if (diff === "intermediate") return "w-6 h-6 sm:w-7 sm:h-7 text-[10px] sm:text-xs";
@@ -566,7 +546,6 @@ export default function MinesweeperRetro({
 
   return (
     <div className="flex flex-col items-center justify-start min-h-full p-3 sm:p-4 pb-14 sm:pb-20 select-none h-full overflow-y-auto thin-scroll">
-      {/* Top Controls Bar */}
       <div className="w-full max-w-xl flex flex-wrap items-center justify-between gap-2 mb-3 bg-white/5 border border-white/10 rounded-2xl px-3 py-2 backdrop-blur-md shrink-0">
         <div className="flex items-center gap-1.5 text-xs">
           <GIconSliders size={14} className="text-accent" />
@@ -594,7 +573,6 @@ export default function MinesweeperRetro({
         </div>
 
         <div className="flex items-center gap-2">
-          {/* Audio Toggle */}
           <button
             onClick={() => setSoundOn(!soundOn)}
             className="p-1 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-white/70 hover:text-white transition cursor-pointer"
@@ -603,7 +581,6 @@ export default function MinesweeperRetro({
             {soundOn ? <GIconVolume size={14} /> : <GIconVolumeMute size={14} className="text-white/40" />}
           </button>
 
-          {/* Mode Toggle between Dig and Flag */}
           <button
             onClick={() => {
               soundFx.playClick();
@@ -633,16 +610,12 @@ export default function MinesweeperRetro({
         </div>
       </div>
 
-      {/* Retro Arcade Board Enclosure */}
       <div className="bg-[#181d29] p-3 rounded-2xl border-4 border-slate-700/80 shadow-2xl inline-flex flex-col items-center max-w-full overflow-x-auto thin-scroll shrink-0">
-        {/* Header: Digital LED Mines Count, Smiley Face, Digital LED Timer */}
         <div className="w-full flex items-center justify-between px-3 py-2 mb-3 bg-[#0d1017] rounded-xl border border-white/10">
-          {/* Mines remaining counter */}
           <div className="bg-black/90 px-2.5 py-1 rounded-lg border border-rose-950/80 font-mono text-xl font-black text-rose-500 tracking-widest shadow-inner drop-shadow-[0_0_8px_rgba(244,63,94,0.4)]">
             {String(Math.max(-99, flagsLeft)).padStart(3, "0")}
           </div>
 
-          {/* Reset / Smiley Status Button */}
           <button
             onClick={requestRestart}
             onMouseDown={() => setFaceState("surprised")}
@@ -659,13 +632,11 @@ export default function MinesweeperRetro({
             )}
           </button>
 
-          {/* Elapsed Timer */}
           <div className="bg-black/90 px-2.5 py-1 rounded-lg border border-rose-950/80 font-mono text-xl font-black text-rose-500 tracking-widest shadow-inner drop-shadow-[0_0_8px_rgba(244,63,94,0.4)]">
             {String(elapsed).padStart(3, "0")}
           </div>
         </div>
 
-        {/* Minesweeper Grid */}
         <div
           className="grid gap-[2.5px] bg-slate-950/90 p-2 rounded-xl border border-white/10 select-none overflow-x-auto thin-scroll max-w-full"
           style={{
@@ -718,7 +689,6 @@ export default function MinesweeperRetro({
         Left-click to reveal · Right-click or hold to flag · Click revealed numbers to chord
       </p>
 
-      {/* End / Restart Confirmation Warning */}
       <GameConfirmModal
         open={pendingAction !== null}
         title={pendingAction?.type === "difficulty" ? "Change Difficulty?" : "End Current Game?"}
@@ -733,7 +703,6 @@ export default function MinesweeperRetro({
         onCancel={() => setPendingAction(null)}
       />
 
-      {/* Game Over / Victory Modal */}
       {showSubmitModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-md p-4 animate-in fade-in duration-200">
           <div className="bg-[#181e2b] border border-white/15 rounded-2xl p-6 max-w-sm w-full shadow-2xl text-center">

@@ -67,7 +67,6 @@ export default function SleepScreen() {
       onClick={handleUnlock}
       className="fixed inset-0 z-[99998] bg-[#020503] flex flex-col items-center justify-between p-6 sm:p-12 text-white select-none transition-all duration-700 cursor-pointer overflow-hidden animate-fade-in"
     >
-      {/* Background Live Show Wallpaper with animated dark nature scenes & fireflies */}
       {lockScreenLiveShow ? (
         <div className="absolute inset-0 pointer-events-none">
           <LiveShowWallpaper isDesktopWallpaper={true} />
@@ -81,11 +80,9 @@ export default function SleepScreen() {
         </div>
       )}
 
-      {/* Atmospheric dark aesthetic vignette overlay */}
       <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/40 to-black/70 pointer-events-none" />
       <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,_transparent_20%,_rgba(0,0,0,0.65)_100%)] pointer-events-none" />
 
-      {/* Top Header & Lock Status Pill */}
       <div className="relative z-10 mt-3 sm:mt-6 w-full flex items-center justify-center">
         <div className="inline-flex items-center justify-center gap-2 text-white/90 text-xs tracking-wider uppercase font-medium bg-black/50 backdrop-blur-xl px-4 py-2 rounded-full border border-emerald-500/25 shadow-2xl">
           <GIconMoon size={14} className="text-emerald-400 shrink-0" />
@@ -93,7 +90,6 @@ export default function SleepScreen() {
         </div>
       </div>
 
-      {/* Center Clock */}
       <div className="relative z-10 text-center space-y-2.5 my-auto flex flex-col items-center justify-center">
         <h1 className="font-display text-5xl sm:text-7xl md:text-8xl font-extralight tracking-tight text-white drop-shadow-[0_8px_32px_rgba(0,0,0,0.85)]">
           {time}
@@ -103,7 +99,6 @@ export default function SleepScreen() {
         </p>
       </div>
 
-      {/* Footer Power Icon */}
       <div className="relative z-10 pb-6 text-center">
         <div className="w-9 h-9 rounded-full bg-emerald-500/15 backdrop-blur-md border border-emerald-500/30 flex items-center justify-center mx-auto text-emerald-300 animate-pulse shadow-lg">
           <GIconPower size={18} />

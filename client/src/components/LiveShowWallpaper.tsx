@@ -29,7 +29,6 @@ export default function LiveShowWallpaper({
   const [modeNotice, setModeNotice] = useState<string | null>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
-  // Preload all high-res dark aesthetic nature scenes for instantaneous crossfading
   useEffect(() => {
     DARK_NATURE_SCENES.forEach((scene, idx) => {
       const img = new Image();
@@ -38,7 +37,6 @@ export default function LiveShowWallpaper({
     });
   }, []);
 
-  // Sync external store scene index changes when used as desktop wallpaper
   useEffect(() => {
     if (isDesktopWallpaper && storeSceneIndex !== sceneIndex) {
       setNextSceneIndex(storeSceneIndex);
@@ -51,7 +49,6 @@ export default function LiveShowWallpaper({
     }
   }, [isDesktopWallpaper, storeSceneIndex, sceneIndex]);
 
-  // Live Clock Update (only needed for mini or fullscreen screensaver mode)
   useEffect(() => {
     if (isDesktopWallpaper) return;
     const updateTime = () => {
@@ -64,7 +61,6 @@ export default function LiveShowWallpaper({
     return () => clearInterval(timer);
   }, [isDesktopWallpaper]);
 
-  // Manual Scene Change Handler
   const changeScene = useCallback((targetIndex: number) => {
     const next = ((targetIndex % DARK_NATURE_SCENES.length) + DARK_NATURE_SCENES.length) % DARK_NATURE_SCENES.length;
     if (next === sceneIndex) return;
@@ -79,7 +75,6 @@ export default function LiveShowWallpaper({
     }, 1400);
   }, [sceneIndex, isDesktopWallpaper, setStoreSceneIndex]);
 
-  // Automatic Scene Transition
   useEffect(() => {
     if (isDesktopWallpaper && !autoCycle) return;
 
@@ -103,7 +98,6 @@ export default function LiveShowWallpaper({
     return () => clearInterval(interval);
   }, [sceneIndex, isDesktopWallpaper, autoCycle, setStoreSceneIndex]);
 
-  // Fullscreen Screensaver Wake Listener (with keyboard arrow scene switching)
   useEffect(() => {
     if (isMini || isDesktopWallpaper || !onClose) return;
 
@@ -123,7 +117,6 @@ export default function LiveShowWallpaper({
     };
 
     const handlePointerWake = (e: PointerEvent) => {
-      // Don't close if clicking specifically on scene navigation buttons
       if ((e.target as HTMLElement).closest("button")) return;
       onClose();
     };
@@ -136,7 +129,6 @@ export default function LiveShowWallpaper({
     };
   }, [isMini, isDesktopWallpaper, onClose, sceneIndex, changeScene, cycleParticleMode]);
 
-  // Notice toast when particle mode is changed in fullscreen mode
   useEffect(() => {
     if (isMini || isDesktopWallpaper) return;
     const label =
@@ -152,7 +144,6 @@ export default function LiveShowWallpaper({
     return () => clearTimeout(timer);
   }, [particleMode, isMini, isDesktopWallpaper]);
 
-  // Touch Swipe Gesture Listener (Swipe Left / Right to switch scenes on mobile & tablets)
   useEffect(() => {
     if (isMini || isDesktopWallpaper) return;
     let startX = 0;
@@ -180,7 +171,6 @@ export default function LiveShowWallpaper({
     };
   }, [isMini, isDesktopWallpaper, sceneIndex, changeScene]);
 
-  // Enhanced Atmospheric Particles Simulation (Fireflies, Stars, Embers, or Off)
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -256,7 +246,6 @@ export default function LiveShowWallpaper({
         };
       });
     } else {
-      // Default: Bioluminescent Emerald & Forest Fireflies
       const fireflyCount = isMini ? 20 : isDesktopWallpaper ? 36 : 56;
       particles = Array.from({ length: fireflyCount }).map((_, i) => {
         const isFirefly = i % 3 === 0;
@@ -294,7 +283,6 @@ export default function LiveShowWallpaper({
         const radius = p.r * (1 + Math.sin(frame * p.pulseSpeed) * 0.2);
 
         if (particleMode === "stars") {
-          // Soft starlight radial halo
           const glow = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, radius * 3.8);
           if (p.palette === "gold") {
             glow.addColorStop(0, `rgba(254, 240, 138, ${Math.min(1, alpha * 0.95)})`);
@@ -315,7 +303,6 @@ export default function LiveShowWallpaper({
           ctx.arc(p.x, p.y, radius * 3.8, 0, Math.PI * 2);
           ctx.fill();
 
-          // Delicate 4-point cross diffraction spikes for bright stars
           if (p.isSpike) {
             ctx.strokeStyle = `rgba(255, 255, 255, ${alpha * 0.75})`;
             ctx.lineWidth = 0.75;
@@ -328,13 +315,11 @@ export default function LiveShowWallpaper({
             ctx.stroke();
           }
 
-          // Diamond star core
           ctx.fillStyle = `rgba(255, 255, 255, ${Math.min(1, alpha * 1.1)})`;
           ctx.beginPath();
           ctx.arc(p.x, p.y, Math.max(0.6, radius * 0.75), 0, Math.PI * 2);
           ctx.fill();
         } else if (particleMode === "embers") {
-          // Warm campfire embers
           const glow = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, radius * 3.8);
           if (p.palette === "amber") {
             glow.addColorStop(0, `rgba(251, 191, 36, ${Math.min(1, alpha * 0.95)})`);
@@ -360,7 +345,6 @@ export default function LiveShowWallpaper({
           ctx.arc(p.x, p.y, radius * 0.8, 0, Math.PI * 2);
           ctx.fill();
         } else {
-          // Bioluminescent emerald, teal, and amber fireflies
           const glow = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, radius * 3.8);
           if (p.palette === "emerald") {
             glow.addColorStop(0, `rgba(52, 211, 153, ${Math.min(1, alpha * 0.95)})`);
@@ -408,11 +392,9 @@ export default function LiveShowWallpaper({
   const currentScene = DARK_NATURE_SCENES[sceneIndex];
   const nextScene = DARK_NATURE_SCENES[nextSceneIndex];
 
-  // 1. Desktop Wallpaper Background Mode (runs seamlessly underneath desktop icons, widgets, and windows)
   if (isDesktopWallpaper) {
     return (
       <div className="absolute inset-0 w-full h-full overflow-hidden select-none pointer-events-none">
-        {/* Current Scene Layer */}
         <div
           className="absolute inset-0 w-full h-full overflow-hidden select-none transition-transform duration-[16000ms] ease-out scale-105"
           style={{ background: currentScene.fallbackGradient }}
@@ -427,7 +409,6 @@ export default function LiveShowWallpaper({
           />
         </div>
 
-        {/* Crossfading Next Scene Layer */}
         <div
           className={`absolute inset-0 w-full h-full overflow-hidden select-none transition-opacity duration-[1400ms] ease-in-out ${
             isCrossFading ? "opacity-100" : "opacity-0 pointer-events-none"
@@ -444,17 +425,14 @@ export default function LiveShowWallpaper({
           />
         </div>
 
-        {/* Layered Organic Nature Dark Vignette & Mist */}
         <div className="absolute inset-0 bg-gradient-to-t from-[#010402]/92 via-transparent to-[#020804]/70 pointer-events-none" />
         <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,_transparent_25%,_rgba(2,8,4,0.72)_100%)] pointer-events-none" />
 
-        {/* Animated Bioluminescent Fireflies Canvas */}
         <canvas ref={canvasRef} className="absolute inset-0 w-full h-full pointer-events-none z-10" />
       </div>
     );
   }
 
-  // 2. Mini Preview Mode (for Settings) or Fullscreen Screensaver Mode
   return (
     <div
       onClick={isMini ? undefined : onClose}
@@ -464,7 +442,6 @@ export default function LiveShowWallpaper({
           : "fixed inset-0 z-[99990] bg-[#020503] flex flex-col items-center justify-between p-6 sm:p-12 text-white select-none cursor-pointer overflow-hidden transition-opacity duration-1000"
       }`}
     >
-      {/* Current Scene Layer */}
       <div
         className="absolute inset-0 w-full h-full overflow-hidden select-none transition-transform duration-[12000ms] ease-out scale-105"
         style={{ background: currentScene.fallbackGradient }}
@@ -479,7 +456,6 @@ export default function LiveShowWallpaper({
         />
       </div>
 
-      {/* Crossfading Next Scene Layer */}
       <div
         className={`absolute inset-0 w-full h-full overflow-hidden select-none transition-opacity duration-[1400ms] ease-in-out ${
           isCrossFading ? "opacity-100" : "opacity-0 pointer-events-none"
@@ -496,14 +472,11 @@ export default function LiveShowWallpaper({
         />
       </div>
 
-      {/* Layered Organic Nature Dark Vignette & Mist */}
       <div className="absolute inset-0 bg-gradient-to-t from-[#010402]/95 via-transparent to-[#020804]/75 pointer-events-none" />
       <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,_transparent_25%,_rgba(2,8,4,0.75)_100%)] pointer-events-none" />
 
-      {/* Animated Bioluminescent Fireflies Canvas */}
       <canvas ref={canvasRef} className="absolute inset-0 w-full h-full pointer-events-none z-10" />
 
-      {/* Mini Mode Display */}
       {isMini ? (
         <div className="relative z-20 w-full h-full flex flex-col justify-between p-3.5 text-white">
           <div className="flex items-center justify-between">
@@ -521,9 +494,7 @@ export default function LiveShowWallpaper({
           </div>
         </div>
       ) : (
-        /* Fullscreen Screensaver Mode Overlay */
         <>
-          {/* Top Status Header */}
           <div className="relative z-20 mt-3 sm:mt-6 w-full flex items-center justify-center">
             <div className="inline-flex items-center justify-center gap-2 text-white/80 text-xs tracking-wider uppercase font-medium bg-black/50 backdrop-blur-xl px-4 py-2 rounded-full border border-emerald-500/25 shadow-2xl">
               <GIconMoon size={13} className="text-emerald-400 shrink-0" />
@@ -531,7 +502,6 @@ export default function LiveShowWallpaper({
             </div>
           </div>
 
-          {/* Center Digital Clock */}
           <div className="relative z-20 text-center space-y-3 my-auto flex flex-col items-center justify-center">
             <h1 className="font-display text-5xl sm:text-7xl md:text-8xl font-extralight tracking-tight text-white drop-shadow-[0_8px_32px_rgba(0,0,0,0.85)]">
               {time}
@@ -541,7 +511,6 @@ export default function LiveShowWallpaper({
             </p>
           </div>
 
-          {/* Realtime Particle Mode Notice Toast */}
           {modeNotice && (
             <div className="absolute bottom-20 z-30 pointer-events-none animate-fade-in">
               <div className="px-4 py-2 rounded-full bg-black/75 backdrop-blur-xl border border-emerald-500/40 text-emerald-300 text-xs font-mono font-medium shadow-2xl tracking-wide">
@@ -550,7 +519,6 @@ export default function LiveShowWallpaper({
             </div>
           )}
 
-          {/* Footer Power Icon */}
           <div className="relative z-20 pb-4 text-center">
             <div className="w-9 h-9 rounded-full bg-emerald-500/15 backdrop-blur-md border border-emerald-500/30 flex items-center justify-center mx-auto text-emerald-300 animate-pulse shadow-lg">
               <GIconPower size={17} />

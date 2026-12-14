@@ -266,7 +266,6 @@ export default function Notes() {
   const [templateMenuOpen, setTemplateMenuOpen] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  // Cloud sync handler
   const syncWithCloud = async () => {
     setIsSyncing(true);
     if (systemSounds) soundFx.playClick();
@@ -292,7 +291,6 @@ export default function Notes() {
     }
   };
 
-  // Socket listener for real-time note updates
   useEffect(() => {
     const socket = getSocket();
     const onSynced = (cloudList: NoteItem[]) => {
@@ -330,7 +328,6 @@ export default function Notes() {
     };
   }, []);
 
-  // Handle file import
   const handleImportFile = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -356,7 +353,6 @@ export default function Notes() {
     e.target.value = "";
   };
 
-  // Insert template
   const applyTemplate = (templateContent: string) => {
     if (!activeNote) return;
     if (systemSounds) soundFx.playClick();
@@ -378,14 +374,12 @@ export default function Notes() {
     notify("Template Inserted", "Added template structure into note.", "update");
   };
 
-  // Undo / Redo history stack per note
   const [history, setHistory] = useState<string[]>([]);
   const [historyIdx, setHistoryIdx] = useState(-1);
   const isHistoryActionRef = useRef(false);
 
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
-  // Save notes to localStorage
   useEffect(() => {
     try {
       localStorage.setItem("os_notes_data", JSON.stringify(notes));
@@ -394,7 +388,6 @@ export default function Notes() {
 
   const activeNote = notes.find((n) => n.id === activeId) || notes[0];
 
-  // Initialize history when active note changes
   useEffect(() => {
     if (activeNote) {
       setHistory([activeNote.content]);
@@ -403,13 +396,12 @@ export default function Notes() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeNote?.id]);
 
-  // Push new history state on user edits (debounced / discrete)
   const pushHistory = useCallback((newContent: string) => {
     if (isHistoryActionRef.current) return;
     setHistory((prev) => {
       const sliced = prev.slice(0, historyIdx + 1);
       if (sliced[sliced.length - 1] === newContent) return prev;
-      return [...sliced, newContent].slice(-50); // Keep max 50 states
+      return [...sliced, newContent].slice(-50);
     });
     setHistoryIdx((prev) => Math.min(prev + 1, 49));
   }, [historyIdx]);
@@ -528,7 +520,6 @@ export default function Notes() {
     notify("Note Exported", `Saved "${activeNote.title}.md" to Downloads.`, "update");
   };
 
-  // Undo / Redo Handlers
   const handleUndo = () => {
     if (historyIdx > 0 && activeNote) {
       isHistoryActionRef.current = true;
@@ -557,7 +548,6 @@ export default function Notes() {
     }
   };
 
-  // Selection-aware text formatting engine
   const applyFormat = (type: string) => {
     const textarea = textareaRef.current;
     if (!textarea || !activeNote) return;
@@ -572,7 +562,6 @@ export default function Notes() {
     let newEnd = end;
 
     if (type === "bold") {
-      // Toggle off if selected is already wrapped in **
       if (selected.startsWith("**") && selected.endsWith("**") && selected.length >= 4) {
         replacement = selected.slice(2, -2);
         newStart = start;
@@ -704,7 +693,6 @@ export default function Notes() {
       type === "task" ||
       type === "quote"
     ) {
-      // Line-based formatting
       const lineStart = text.lastIndexOf("\n", start - 1) + 1;
       let lineEnd = text.indexOf("\n", end);
       if (lineEnd === -1) lineEnd = text.length;
@@ -755,7 +743,6 @@ export default function Notes() {
       return;
     }
 
-    // Standard in-place replacement
     const newContent = text.slice(0, start) + replacement + text.slice(end);
     updateActiveNote({ content: newContent });
     requestAnimationFrame(() => {
@@ -766,7 +753,6 @@ export default function Notes() {
     if (systemSounds) soundFx.playClick();
   };
 
-  // Keyboard shortcut & smart indentation / list engine
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     const textarea = textareaRef.current;
     if (!textarea) return;
@@ -823,7 +809,6 @@ export default function Notes() {
       return;
     }
 
-    // Tab key handling (2 spaces or multi-line indent/un-indent)
     if (e.key === "Tab") {
       e.preventDefault();
       const start = textarea.selectionStart;
@@ -831,7 +816,6 @@ export default function Notes() {
       const text = textarea.value;
 
       if (e.shiftKey) {
-        // Un-indent lines
         const lineStart = text.lastIndexOf("\n", start - 1) + 1;
         let lineEnd = text.indexOf("\n", end);
         if (lineEnd === -1) lineEnd = text.length;
@@ -849,7 +833,6 @@ export default function Notes() {
         });
       } else {
         if (start === end) {
-          // Single cursor 2-space insertion
           const newContent = text.slice(0, start) + "  " + text.slice(end);
           updateActiveNote({ content: newContent });
           requestAnimationFrame(() => {
@@ -857,7 +840,6 @@ export default function Notes() {
             updateCursor(textarea);
           });
         } else {
-          // Multi-line indent
           const lineStart = text.lastIndexOf("\n", start - 1) + 1;
           let lineEnd = text.indexOf("\n", end);
           if (lineEnd === -1) lineEnd = text.length;
@@ -876,20 +858,17 @@ export default function Notes() {
       return;
     }
 
-    // Smart Enter key (Auto-continue checklists, bullets, numbered lists)
     if (e.key === "Enter" && !e.shiftKey) {
       const start = textarea.selectionStart;
       const text = textarea.value;
       const lineStart = text.lastIndexOf("\n", start - 1) + 1;
       const currentLine = text.slice(lineStart, start);
 
-      // Check task list: "- [ ] " or "- [x] "
       const taskMatch = currentLine.match(/^(\s*-\s*\[[ xX]\]\s*)(.*)$/);
       if (taskMatch) {
         e.preventDefault();
         const content = taskMatch[2].trim();
         if (!content) {
-          // Empty task line: clear prefix and leave blank line
           const newContent = text.slice(0, lineStart) + text.slice(start);
           updateActiveNote({ content: newContent });
           requestAnimationFrame(() => {
@@ -897,7 +876,6 @@ export default function Notes() {
             updateCursor(textarea);
           });
         } else {
-          // Auto-continue task
           const continuation = "\n- [ ] ";
           const newContent = text.slice(0, start) + continuation + text.slice(start);
           updateActiveNote({ content: newContent });
@@ -910,7 +888,6 @@ export default function Notes() {
         return;
       }
 
-      // Check bullet list: "- " or "* "
       const bulletMatch = currentLine.match(/^(\s*[-*]\s+)(.*)$/);
       if (bulletMatch) {
         e.preventDefault();
@@ -936,7 +913,6 @@ export default function Notes() {
         return;
       }
 
-      // Check numbered list: "1. "
       const numberMatch = currentLine.match(/^(\s*)(\d+)\.\s+(.*)$/);
       if (numberMatch) {
         e.preventDefault();
@@ -965,7 +941,6 @@ export default function Notes() {
     }
   };
 
-  // Toggle interactive task in preview mode
   const toggleTaskInNote = (taskLineText: string) => {
     if (!activeNote) return;
     if (systemSounds) soundFx.playPop();
@@ -979,11 +954,9 @@ export default function Notes() {
     updateActiveNote({ content: newContent });
   };
 
-  // Helper to render inline markdown (bold, italic, code, links, etc.)
   const renderInline = (str: string): React.ReactNode => {
     if (!str) return null;
 
-    // Tokenizer pattern for markdown inline elements
     const parts: React.ReactNode[] = [];
     const regex = /(\*\*[^*]+\*\*|\*[^*]+\*|__[^_]+__|_[^_]+_|~~[^~]+~~|<u>.*?<\/u>|`[^`]+`|\[.*?\]\(.*?\))/g;
     let lastIndex = 0;
@@ -1039,7 +1012,6 @@ export default function Notes() {
     return parts.length ? parts : str;
   };
 
-  // Filter & sort notes
   const filteredNotes = useMemo(() => {
     let list = [...notes].sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0));
     if (activeTagFilter !== "all") {
@@ -1077,7 +1049,6 @@ export default function Notes() {
         className="hidden"
       />
 
-      {/* Sidebar: Notes List */}
       <div className={`w-full sm:w-64 border-r border-white/10 flex flex-col shrink-0 bg-black/25 ${mobileView === "list" ? "flex" : "hidden sm:flex"}`}>
         <div className="p-2.5 border-b border-white/10 flex items-center justify-between sticky top-0 z-10 bg-[#0a0a0f]/95 backdrop-blur-md shrink-0">
           <div className="flex items-center gap-2">
@@ -1107,7 +1078,6 @@ export default function Notes() {
           </div>
         </div>
 
-        {/* Search bar & Tag Filters (Sticky header) */}
         <div className="p-2 border-b border-white/10 space-y-2 sticky top-[41px] z-10 bg-[#0a0a0f]/95 backdrop-blur-md shrink-0">
           <div className="focus-stroke flex items-center gap-1.5 px-2 py-1 rounded-lg bg-white/5 border border-white/10 transition-all focus-within:border-[#0091ff] focus-within:ring-2 focus-within:ring-[#0091ff]/40 focus-within:shadow-[0_0_14px_rgba(0,145,255,0.28)]">
             <GIconSearch size={12} className="text-white/40 shrink-0" />
@@ -1130,7 +1100,6 @@ export default function Notes() {
             )}
           </div>
 
-          {/* Category Filter Pills */}
           <div className="flex items-center gap-1 overflow-x-auto no-scrollbar pb-0.5 text-[10px]">
             {NOTE_TAGS.map((t) => (
               <button
@@ -1151,7 +1120,6 @@ export default function Notes() {
           </div>
         </div>
 
-        {/* Note List items */}
         <div className="flex-1 overflow-y-auto thin-scroll p-2 space-y-1">
           {filteredNotes.length === 0 ? (
             <div className="text-center py-8 text-xs text-white/30">
@@ -1233,14 +1201,10 @@ export default function Notes() {
         </div>
       </div>
 
-      {/* Editor Body */}
       {activeNote ? (
         <div className={`flex-1 flex flex-col min-w-0 bg-[#0d0e15] ${mobileView === "editor" ? "flex" : "hidden sm:flex"}`}>
-          {/* Sticky Editor Header Bar (Organized & Uncrowded, elevated z-40 so tag dropdown floats over tools) */}
           <div className="sticky top-0 z-40 shrink-0 px-2.5 sm:px-4 py-2 bg-[#0c0d14]/95 backdrop-blur-md border-b border-white/10 flex items-center justify-between gap-2 shadow-sm">
-            {/* Left Section: Back on mobile, color, title, and tag */}
             <div className="flex items-center gap-1.5 sm:gap-2 flex-1 min-w-0">
-              {/* Back to list button on mobile */}
               <button
                 onClick={() => {
                   if (systemSounds) soundFx.playClick();
@@ -1253,7 +1217,6 @@ export default function Notes() {
                 <span>Notes</span>
               </button>
 
-              {/* Mobile Note Color Cycle Button */}
               <button
                 type="button"
                 onClick={cycleNoteColor}
@@ -1263,7 +1226,6 @@ export default function Notes() {
                 title="Tap to change note color"
               />
 
-              {/* Note color dot picker (Desktop) */}
               <div className="hidden sm:flex items-center gap-1 shrink-0" title="Note Accent Color">
                 {NOTE_COLORS.map((c) => (
                   <button
@@ -1279,7 +1241,6 @@ export default function Notes() {
                 ))}
               </div>
 
-              {/* Note Title Input with guaranteed truncation & zero-overlap layout */}
               <input
                 type="text"
                 value={activeNote.title}
@@ -1288,7 +1249,6 @@ export default function Notes() {
                 className="bg-transparent text-xs sm:text-base font-semibold text-white outline-none flex-1 min-w-0 placeholder:text-white/30 truncate px-2 py-0.5 rounded-lg border border-transparent focus:border-[#0091ff] focus:ring-2 focus:ring-[#0091ff]/40 focus:shadow-[0_0_14px_rgba(0,145,255,0.28)] transition-all"
               />
 
-              {/* Tag Selector Dropdown (Elevated z-index and right-aligned under tag pill) */}
               <div className="hidden xs:inline-block shrink-0 relative z-50">
                 <CustomDropdown
                   value={activeNote.tag || "ideas"}
@@ -1306,9 +1266,7 @@ export default function Notes() {
               </div>
             </div>
 
-            {/* Right Action Tools: Compact & Organized (No collisions) */}
             <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
-              {/* Cloud Sync Status Button */}
               <button
                 onClick={syncWithCloud}
                 disabled={isSyncing}
@@ -1321,7 +1279,6 @@ export default function Notes() {
                 </span>
               </button>
 
-              {/* Copy Button */}
               <button
                 onClick={copyNote}
                 className="w-7 h-7 aspect-square rounded-lg bg-white/10 hover:bg-white/15 text-white/75 hover:text-white transition flex items-center justify-center cursor-pointer shrink-0"
@@ -1330,7 +1287,6 @@ export default function Notes() {
                 {copied ? <GIconCheck size={13} className="text-emerald-400" /> : <GIconCopy size={13} />}
               </button>
 
-              {/* Download / Export Button */}
               <button
                 onClick={exportNote}
                 className="w-7 h-7 aspect-square rounded-lg bg-white/10 hover:bg-white/15 text-white/75 hover:text-white transition flex items-center justify-center cursor-pointer shrink-0"
@@ -1339,7 +1295,6 @@ export default function Notes() {
                 <GIconDownload size={13} />
               </button>
 
-              {/* Quick Delete Note Button */}
               <button
                 onClick={() => deleteNote(activeNote.id)}
                 className="w-7 h-7 aspect-square rounded-lg bg-white/10 hover:bg-rose-500/20 text-white/50 hover:text-rose-400 transition flex items-center justify-center cursor-pointer shrink-0"
@@ -1350,9 +1305,7 @@ export default function Notes() {
             </div>
           </div>
 
-          {/* Sticky Formatting Toolbar (z-20 so header dropdowns float above it, overflow-visible for templates) */}
           <div className="sticky top-[41px] sm:top-[45px] z-20 shrink-0 px-2 sm:px-3 py-1.5 bg-[#0b0c13]/95 backdrop-blur-md border-b border-white/5 flex items-center justify-between gap-1.5 text-xs overflow-visible">
-            {/* Left Tools Group: Templates Dropdown (Fixed z-index elevation, floating over editor) */}
             <div className="relative shrink-0">
               <button
                 type="button"
@@ -1374,7 +1327,6 @@ export default function Notes() {
                 />
               </button>
 
-              {/* Templates Dropdown Menu with Click-outside Backdrop */}
               {templateMenuOpen && (
                 <>
                   <div
@@ -1419,9 +1371,7 @@ export default function Notes() {
 
             <div className="w-px h-4 bg-white/10 shrink-0" />
 
-            {/* Center Strip: Horizontally Scrollable Formatting Actions */}
             <div className="flex items-center gap-0.5 overflow-x-auto no-scrollbar touch-pan-x flex-1 min-w-0 py-0.5">
-              {/* History Undo / Redo */}
               <button
                 onClick={handleUndo}
                 disabled={historyIdx <= 0}
@@ -1441,7 +1391,6 @@ export default function Notes() {
 
               <div className="w-px h-4 bg-white/10 mx-1 shrink-0" />
 
-              {/* Inline Text Formats */}
               <button
                 onClick={() => applyFormat("bold")}
                 title="Bold (Ctrl+B)"
@@ -1473,7 +1422,6 @@ export default function Notes() {
 
               <div className="w-px h-4 bg-white/10 mx-1 shrink-0" />
 
-              {/* Headings */}
               <button
                 onClick={() => applyFormat("h1")}
                 title="Heading 1 (#)"
@@ -1498,7 +1446,6 @@ export default function Notes() {
 
               <div className="w-px h-4 bg-white/10 mx-1 shrink-0" />
 
-              {/* Lists & Tasks */}
               <button
                 onClick={() => applyFormat("bullet")}
                 title="Bulleted List (-)"
@@ -1523,7 +1470,6 @@ export default function Notes() {
 
               <div className="w-px h-4 bg-white/10 mx-1 shrink-0" />
 
-              {/* Inserts: Quote, Code, Link, HR */}
               <button
                 onClick={() => applyFormat("quote")}
                 title="Blockquote (>)"
@@ -1556,7 +1502,6 @@ export default function Notes() {
 
             <div className="w-px h-4 bg-white/10 shrink-0" />
 
-            {/* Right: View Mode Toggle (Always visible, never scrolled offscreen!) */}
             <div className="flex items-center gap-0.5 bg-black/50 p-0.5 rounded-lg border border-white/10 shrink-0">
               <button
                 type="button"
@@ -1593,16 +1538,13 @@ export default function Notes() {
             </div>
           </div>
 
-          {/* Text Area & Markdown View Container */}
           <div className="flex-1 flex min-h-0 overflow-hidden">
-            {/* Editor Canvas (Visible in "edit" and "split") */}
             {(mode === "edit" || mode === "split") && (
               <div
                 className={`flex-1 p-4 overflow-y-auto thin-scroll cursor-text select-text relative flex flex-col ${
                   mode === "split" ? "border-r border-white/10" : ""
                 }`}
                 onClick={(e) => {
-                  // If user clicked below the text or on canvas padding, autofocus textarea
                   if (e.target === e.currentTarget && textareaRef.current) {
                     textareaRef.current.focus();
                     const len = textareaRef.current.value.length;
@@ -1632,7 +1574,6 @@ export default function Notes() {
               </div>
             )}
 
-            {/* Markdown Preview Canvas (Visible in "preview" and "split") */}
             {(mode === "preview" || mode === "split") && (
               <div className="flex-1 p-5 overflow-y-auto thin-scroll select-text bg-black/10">
                 {activeNote.content ? (
@@ -1640,7 +1581,6 @@ export default function Notes() {
                     {activeNote.content.split("\n\n").map((block, idx) => {
                       const trimmed = block.trim();
 
-                      // Code Block
                       if (trimmed.startsWith("```") && trimmed.endsWith("```")) {
                         const lines = trimmed.slice(3, -3).trim().split("\n");
                         const lang = lines[0].match(/^[a-z0-9_-]+$/i) ? lines[0] : "";
@@ -1669,12 +1609,10 @@ export default function Notes() {
                         );
                       }
 
-                      // Horizontal rule
                       if (trimmed === "---" || trimmed === "***" || trimmed === "___") {
                         return <hr key={idx} className="border-white/15 my-4" />;
                       }
 
-                      // Headings
                       if (trimmed.startsWith("# ")) {
                         return (
                           <h1 key={idx} className="text-lg sm:text-xl font-bold text-white border-b border-white/10 pb-1.5 mt-4 mb-2">
@@ -1704,7 +1642,6 @@ export default function Notes() {
                         );
                       }
 
-                      // Blockquote
                       if (trimmed.startsWith("> ")) {
                         const quoteText = trimmed.split("\n").map((l) => l.replace(/^>\s*/, "")).join(" ");
                         return (
@@ -1714,7 +1651,6 @@ export default function Notes() {
                         );
                       }
 
-                      // Task List (- [ ] or - [x])
                       if (trimmed.split("\n").some((l) => /^-\s*\[[ xX]\]/.test(l.trim()))) {
                         const lines = trimmed.split("\n");
                         return (
@@ -1748,7 +1684,6 @@ export default function Notes() {
                         );
                       }
 
-                      // Bullet list
                       if (trimmed.split("\n").every((l) => /^[-*]\s+/.test(l.trim()))) {
                         const items = trimmed.split("\n").map((l) => l.trim().replace(/^[-*]\s+/, ""));
                         return (
@@ -1762,7 +1697,6 @@ export default function Notes() {
                         );
                       }
 
-                      // Numbered list
                       if (trimmed.split("\n").every((l) => /^\d+\.\s+/.test(l.trim()))) {
                         const items = trimmed.split("\n").map((l) => l.trim().replace(/^\d+\.\s+/, ""));
                         return (
@@ -1776,7 +1710,6 @@ export default function Notes() {
                         );
                       }
 
-                      // Standard paragraph
                       return (
                         <p key={idx} className="leading-relaxed text-white/80 whitespace-pre-wrap">
                           {renderInline(block)}
@@ -1793,16 +1726,13 @@ export default function Notes() {
             )}
           </div>
 
-          {/* Footer Stats & Real-Time Cursor Coordinates Bar */}
           <div className="px-3 sm:px-4 py-1.5 border-t border-white/10 bg-black/25 flex items-center justify-between gap-2 text-[10px] text-white/45 font-mono shrink-0 select-none">
-            {/* Word & Reading stats */}
             <div className="flex items-center gap-2 sm:gap-3">
               <span>{wordCount} words</span>
               <span className="hidden sm:inline">{charCount} chars</span>
               <span>~{readTimeMin}m read</span>
             </div>
 
-            {/* Live Cursor Indicator & Auto-Save Badge */}
             <div className="flex items-center gap-2">
               <div
                 className={`flex items-center gap-1.5 px-2 py-0.5 rounded-md border transition-all ${

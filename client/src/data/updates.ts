@@ -19,7 +19,6 @@ export interface UpdateItem {
   pinned?: boolean;
 }
 
-// Fallback PR list representing real repository pull requests on Ememman/OS
 export const FALLBACK_UPDATES: UpdateItem[] = [
   {
     id: "pr-280",

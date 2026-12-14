@@ -80,7 +80,6 @@ export default function DesktopContextMenu({ x, y, onClose, widgetsVisible }: Co
     return { left, top, flyLeft };
   }, []);
 
-  // Measure actual main menu height for exact viewport clamping (no scroll needed)
   useLayoutEffect(() => {
     if (menuRef.current) {
       const h = menuRef.current.offsetHeight;
@@ -88,14 +87,12 @@ export default function DesktopContextMenu({ x, y, onClose, widgetsVisible }: Co
     }
   }, [menuHeight]);
 
-  // Compute floating position for the View submenu right beside the View row
   useLayoutEffect(() => {
     if (!showViewSubmenu) return;
     const nextPos = computeSubmenuPos();
     if (nextPos) setSubmenuPos(nextPos);
   }, [showViewSubmenu, x, y, menuHeight, computeSubmenuPos]);
 
-  // Close on outside click or Esc
   useEffect(() => {
     const handleDown = (e: MouseEvent) => {
       const target = e.target as Node;
@@ -116,7 +113,6 @@ export default function DesktopContextMenu({ x, y, onClose, widgetsVisible }: Co
     };
   }, [onClose]);
 
-  // Constrain position within window boundaries
   const menuW = 230;
   const clampedX = Math.max(10, Math.min(x, window.innerWidth - menuW - 10));
   const clampedY = Math.max(10, Math.min(y, window.innerHeight - menuHeight - 10));
@@ -227,7 +223,6 @@ export default function DesktopContextMenu({ x, y, onClose, widgetsVisible }: Co
 
       <div className="my-1 border-t border-white/10" />
 
-      {/* Windows/macOS-style View > Clickable Submenu Trigger */}
       <button
         ref={viewBtnRef}
         type="button"
@@ -264,7 +259,6 @@ export default function DesktopContextMenu({ x, y, onClose, widgetsVisible }: Co
         </motion.span>
       </button>
 
-      {/* Direct 1-Click Visibility Controls */}
       <button
         onClick={() => {
           toggleShowDesktopApps();
@@ -432,7 +426,6 @@ export default function DesktopContextMenu({ x, y, onClose, widgetsVisible }: Co
       </button>
       </div>
 
-      {/* Floating View Submenu (sibling fixed container — never clipped or scrollable) */}
       <AnimatePresence>
         {showViewSubmenu && (
           <motion.div
