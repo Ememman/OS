@@ -60,7 +60,6 @@ export default function MissionControl() {
 
   const isWin = osMode === "win";
 
-  // Escape key closes Mission Control
   useEffect(() => {
     if (!missionControlOpen) return;
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -93,7 +92,6 @@ export default function MissionControl() {
       onClick={closeMissionControl}
       className="fixed inset-0 z-[2000] bg-black/80 backdrop-blur-2xl flex flex-col justify-between p-4 sm:p-8 animate-fade-in select-none"
     >
-      {/* Top Header */}
       <div
         onClick={(e) => e.stopPropagation()}
         className="w-full flex items-center justify-between border-b border-white/10 pb-4"
@@ -112,7 +110,6 @@ export default function MissionControl() {
           </div>
         </div>
 
-        {/* Global Controls */}
         <div className="flex items-center gap-2">
           {windows.length > 0 && (
             <>
@@ -146,10 +143,8 @@ export default function MissionControl() {
         </div>
       </div>
 
-      {/* Middle Grid Area */}
       <div className="flex-1 flex items-center justify-center py-6 overflow-y-auto thin-scroll">
         {windows.length === 0 ? (
-          /* Empty State: Suggest Apps */
           <div
             onClick={(e) => e.stopPropagation()}
             className="text-center space-y-4 max-w-md p-6 glass rounded-3xl border border-white/10"
@@ -181,7 +176,6 @@ export default function MissionControl() {
             </div>
           </div>
         ) : (
-          /* Window Tiles Grid */
           <div
             onClick={(e) => e.stopPropagation()}
             className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-6 w-full max-w-6xl max-h-[70vh] overflow-y-auto thin-scroll p-2"
@@ -196,7 +190,6 @@ export default function MissionControl() {
                   onClick={() => handleSelectWindow(w.id)}
                   className="group relative flex flex-col rounded-2xl glass border border-white/15 hover:border-accent hover:shadow-2xl hover:shadow-accent/20 transition-all duration-200 cursor-pointer p-3 transform hover:-translate-y-1"
                 >
-                  {/* Card Title Bar */}
                   <div className="flex items-center justify-between pb-2 mb-2 border-b border-white/10">
                     <div className="flex items-center gap-2 min-w-0">
                       <div
@@ -219,7 +212,6 @@ export default function MissionControl() {
                     </button>
                   </div>
 
-                  {/* Window Mock Canvas / Preview */}
                   <div className="aspect-video w-full rounded-xl bg-black/40 border border-white/5 flex flex-col items-center justify-center p-4 relative overflow-hidden group-hover:bg-black/30 transition">
                     <Icon size={36} color={meta.color} className="opacity-75 group-hover:scale-110 transition-transform duration-300" />
                     <span className="text-[11px] text-white/45 mt-2 font-mono">
@@ -238,7 +230,6 @@ export default function MissionControl() {
         )}
       </div>
 
-      {/* Bottom Footer hint */}
       <div className="text-center text-xs text-white/40 font-mono">
         Click any window to bring it to focus · Press Esc to dismiss
       </div>

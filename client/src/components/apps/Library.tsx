@@ -76,7 +76,6 @@ function getProjectCover(p: ProjectItem): string | null {
   if (normTitle.includes("flash-card") || normTitle.includes("flash card")) return flashCardsImg;
   if (normTitle.includes("quiz-app") || normTitle.includes("quiz app") || normTitle.includes("quiz")) return quizAppImg;
 
-  // Only allow explicit non-stock image covers if provided
   if (p.cover && !p.cover.includes("unsplash.com") && !p.cover.includes("placeholder")) {
     return p.cover;
   }
@@ -239,7 +238,6 @@ export default function Library() {
       })
       .catch(() => {});
 
-    // Fetch initial like counts
     fetch(`${API_URL}/api/projects/likes`)
       .then((r) => r.json())
       .then((data) => {
@@ -247,7 +245,6 @@ export default function Library() {
       })
       .catch(() => {});
 
-    // Listen for live likes
     const socket = getSocket();
     const onLiked = ({ id, count }: { id: string; count: number }) => {
       setLikes((prev) => ({ ...prev, [id]: count }));
@@ -307,7 +304,6 @@ export default function Library() {
     const isAlreadyLiked = Boolean(userLikes[id]);
 
     if (isAlreadyLiked) {
-      // User removes reaction
       setUserLikes((prev) => {
         const next = { ...prev };
         delete next[id];
@@ -331,7 +327,6 @@ export default function Library() {
       return;
     }
 
-    // User adds reaction
     setUserLikes((prev) => {
       const next = { ...prev, [id]: true };
       try {
@@ -398,7 +393,6 @@ export default function Library() {
 
   return (
     <div className="flex flex-col h-full bg-black/40 text-white select-none">
-      {/* Top Bar with Search & Filters (Sticky Header) */}
       <div className="p-3 sm:p-5 border-b border-white/10 bg-[#0a0a0f]/95 backdrop-blur-md space-y-2.5 sm:space-y-3 sticky top-0 z-20 shrink-0 shadow-sm">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
@@ -418,7 +412,6 @@ export default function Library() {
           </div>
         </div>
 
-        {/* Search input & category pills */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pt-1">
           <div className="focus-stroke flex items-center gap-2 bg-white/5 border border-white/10 rounded-xl px-3 py-1.5 w-full sm:w-64 transition-all focus-within:border-[#0091ff] focus-within:ring-2 focus-within:ring-[#0091ff]/40 focus-within:shadow-[0_0_14px_rgba(0,145,255,0.28)]">
             <GIconSearch size={14} className="text-white/40 shrink-0" />
@@ -464,7 +457,6 @@ export default function Library() {
         </div>
       </div>
 
-      {/* Projects Grid */}
       <div className="flex-1 overflow-auto thin-scroll p-3.5 sm:p-5">
         {loading && projects.length === 0 ? (
           <ProjectCardsSkeleton count={6} />
@@ -519,7 +511,6 @@ export default function Library() {
                     )}
                     <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/25 to-transparent pointer-events-none" />
                     
-                    {/* Category Tags (Support for dual tags e.g. Mobile · Full-Stack) */}
                     <div className="absolute top-2.5 left-2.5 flex flex-wrap gap-1 z-10 max-w-[70%]">
                       {pCats.map((cat) => {
                         const isFullStack = cat.toLowerCase().includes("full-stack");
@@ -602,7 +593,6 @@ export default function Library() {
         )}
       </div>
 
-      {/* Interactive Project Inspector Modal */}
       <AnimatePresence>
         {active && (
           <motion.div
@@ -621,7 +611,6 @@ export default function Library() {
               className="bg-[#0b0f19] border border-white/20 rounded-2xl sm:rounded-3xl max-w-xl w-full p-3.5 sm:p-6 shadow-2xl overflow-hidden flex flex-col max-h-[92dvh] sm:max-h-[88vh]"
               onClick={(e) => e.stopPropagation()}
             >
-              {/* Modal Header */}
               <div className="flex items-start justify-between gap-2.5 mb-2.5 shrink-0">
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-1.5 mb-1">
@@ -655,7 +644,6 @@ export default function Library() {
                 </button>
               </div>
 
-              {/* Modal Image */}
               <div className="relative h-32 sm:h-44 rounded-xl sm:rounded-2xl overflow-hidden mb-2.5 sm:mb-3 border border-white/10 shrink-0 bg-gradient-to-br from-slate-900 to-indigo-950">
                 {activeCoverSrc ? (
                   <img
@@ -682,7 +670,6 @@ export default function Library() {
                 <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent pointer-events-none" />
               </div>
 
-              {/* Modal Segmented Tabs */}
               <div className="flex p-1 bg-white/[0.04] rounded-xl border border-white/10 mb-3 text-xs gap-1 shrink-0 overflow-x-auto no-scrollbar">
                 <button
                   onClick={() => setModalTab("overview")}
@@ -729,7 +716,6 @@ export default function Library() {
                 </button>
               </div>
 
-              {/* Modal Tab Content */}
               <div className="overflow-y-auto thin-scroll flex-1 pr-1 space-y-3 text-xs">
                 {modalTab === "overview" && (
                   <div className="space-y-3">
@@ -886,9 +872,7 @@ export default function Library() {
                 )}
               </div>
 
-              {/* Modal Action Footer */}
               <div className="mt-3 sm:mt-4 pt-3 border-t border-white/10 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 shrink-0">
-                {/* Action Links: Live Preview & Source (prominent on mobile) */}
                 <div className="flex items-center gap-2 order-1 sm:order-2 w-full sm:w-auto">
                   {active.links.live && (
                     <a
@@ -920,7 +904,6 @@ export default function Library() {
                   </button>
                 </div>
 
-                {/* Secondary Row on mobile: Star Reaction + Mobile Close */}
                 <div className="flex items-center justify-between gap-2 order-2 sm:order-1 w-full sm:w-auto">
                   <button
                     onClick={() => handleLike(active.id)}

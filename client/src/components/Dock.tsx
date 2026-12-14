@@ -88,7 +88,6 @@ export default function Dock() {
   const lastDockClickRef = useRef<{ app: string; time: number }>({ app: "", time: 0 });
   const touchDragRef = useRef<{ app: string; timeout: any; isDragging: boolean } | null>(null);
 
-  // Dismiss dock selection on outside click or Escape, Enter/Space to open
   useEffect(() => {
     const handleOutsideDown = (e: MouseEvent | TouchEvent) => {
       const target = e.target as HTMLElement | null;
@@ -145,14 +144,12 @@ export default function Dock() {
 
     const appWin = windows.find((w) => w.app === app);
     if (appWin) {
-      // Application is already open: 1 click opens/focuses it, clicking it back again minimizes it
       toggleApp(app);
       lastDockClickRef.current = { app: "", time: 0 };
       setSelectedDockApp(null);
       return;
     }
 
-    // Application is closed: 1 click highlights/selects, double click opens
     const now = Date.now();
     if (lastDockClickRef.current.app === app && now - lastDockClickRef.current.time < 380) {
       toggleApp(app);
@@ -295,7 +292,6 @@ export default function Dock() {
               : "flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-2.5 py-1.5 sm:py-2 max-w-full overflow-x-auto xl:overflow-visible no-scrollbar touch-pan-x"
           }`}
         >
-        {/* Mission Control button */}
         <div className="relative">
           <motion.button
             onClick={toggleMissionControl}
@@ -317,7 +313,6 @@ export default function Dock() {
 
         <div className={vertical ? "h-px w-8 bg-white/10 my-1 shrink-0" : "w-px h-8 bg-white/10 mx-1 self-center shrink-0"} />
 
-        {/* Reorderable Dock Items */}
         {orderedDockItems.map(({ app, label, icon: Icon, color }) => {
           const appWin = windows.find((w) => w.app === app);
           const isAppActive = appWin && !appWin.minimized && appWin.z >= maxZ;
@@ -438,7 +433,6 @@ export default function Dock() {
 
         <div className={vertical ? "h-px w-8 bg-white/10 my-1 shrink-0" : "w-px h-8 bg-white/10 mx-1 self-center shrink-0"} />
 
-        {/* Empty Trash Button */}
         <div className="relative">
           <motion.button
             onClick={emptyTrash}

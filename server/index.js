@@ -28,7 +28,6 @@ import {
   ContactInquiryModel
 } from "./db.js";
 
-// Force IPv4-first resolution for Windows networking stability
 dns.setDefaultResultOrder("ipv4first");
 
 const app = express();
@@ -37,7 +36,6 @@ const PORT = process.env.PORT || 4000;
 app.disable("x-powered-by");
 app.set("trust proxy", 1);
 
-// ---------- Strict Origin Allowlist (CORS & Socket.IO) ----------
 const EXTRA_ALLOWED_ORIGINS = String(process.env.CLIENT_URL || "")
   .split(",")
   .map((s) => s.trim().replace(/\/$/, ""))
@@ -53,12 +51,10 @@ const ALLOWED_EXACT_ORIGINS = new Set([
 ]);
 
 function isAllowedOrigin(origin) {
-  // Allow same-origin / server-to-server / CLI healthchecks with no Origin header
   if (!origin) return true;
   const normalized = String(origin).replace(/\/$/, "");
   if (ALLOWED_EXACT_ORIGINS.has(normalized)) return true;
   if (/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(normalized)) return true;
-  // Allow Cloudflare Workers & Vercel preview deployments for this project
   if (/^https:\/\/[a-z0-9-]*os[a-z0-9-]*\.mendozajamesemmanuel\.workers\.dev$/i.test(normalized)) return true;
   if (/^https:\/\/[a-z0-9-]*(os|portfolio|ememman)[a-z0-9-]*\.vercel\.app$/i.test(normalized)) return true;
   return false;
@@ -75,7 +71,6 @@ const corsOptions = {
   allowedHeaders: ["Content-Type", "Authorization", "x-client-id", "x-admin-key"],
 };
 
-// ---------- Security & Content Protection Middleware ----------
 app.use((req, res, next) => {
   res.setHeader("X-Content-Type-Options", "nosniff");
   res.setHeader("X-Frame-Options", "SAMEORIGIN");
@@ -87,7 +82,6 @@ app.use((req, res, next) => {
 
 app.use(cors(corsOptions));
 
-// Gzip & Brotli HTTP payload compression (graceful fallback if package is absent)
 try {
   const { default: compression } = await import("compression");
   if (typeof compression === "function") {
@@ -99,7 +93,6 @@ try {
 app.use(express.json({ limit: "512kb" }));
 app.use(express.urlencoded({ extended: true, limit: "512kb" }));
 
-// ---------- Admin Auth Helper (Timing-Safe) ----------
 function isAdminRequest(req) {
   const configuredKey = (process.env.ADMIN_API_KEY || "").trim();
   if (!configuredKey) return false;
@@ -114,7 +107,6 @@ function isAdminRequest(req) {
   }
 }
 
-// ---------- Validation & Sanitization Utilities ----------
 export function sanitizeText(str, maxLen = 1000) {
   if (typeof str !== "string") return "";
   const cleaned = str
@@ -149,15 +141,12 @@ export function sanitizeSafeUrl(raw, maxLen = 200) {
 export function sanitizeSafeAvatar(raw) {
   const str = typeof raw === "string" ? raw.trim() : "";
   if (!str) return "lorelei:guest";
-  // Allow DiceBear preset tokens like "lorelei:seed-name"
   if (/^[a-z0-9_-]{2,32}:[a-z0-9 _.-]{1,64}$/i.test(str)) {
     return str;
   }
-  // Allow safe HTTPS image URLs
   if (/^https:\/\//i.test(str)) {
     return sanitizeSafeUrl(str, 500) || "lorelei:guest";
   }
-  // Allow safe raster base64 data URIs up to 150 KB (explicitly reject SVG to prevent XSS)
   if (/^data:image\/(png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]+$/i.test(str) && str.length <= 150000) {
     return str;
   }
@@ -170,7 +159,6 @@ export function isValidEmail(email) {
   return re.test(email.trim());
 }
 
-// ---------- In-Memory Rate Limiting (Sliding Window) ----------
 const rateLimitBuckets = new Map();
 const MAX_RATE_LIMIT_BUCKETS = 5000;
 
@@ -204,7 +192,6 @@ function createRateLimiter(options = { windowMs: 60000, max: 120, message: "Too 
   };
 }
 
-// Sweep stale rate limiter buckets periodically
 setInterval(() => {
   const now = Date.now();
   for (const [key, record] of rateLimitBuckets.entries()) {
@@ -218,18 +205,15 @@ const leaderboardLimiter = createRateLimiter({ windowMs: 60000, max: 240, messag
 
 app.use("/api", generalLimiter);
 
-// ---------- HTTP Server & Socket.IO Initialization ----------
 const server = http.createServer(app);
 const io = new Server(server, { cors: corsOptions });
 
-// ---------- Activity Stream & Notifications ----------
 let activityFeed = [
   { id: "act-1", type: "system", text: "Portfolio OS Kernel initialized and online", ts: Date.now() - 3600000 * 2 },
   { id: "act-2", type: "guestbook", text: "Alex River signed the guestbook", ts: Date.now() - 3600000 },
   { id: "act-3", type: "project", text: "SandreaLee Salon Customer App starred by a visitor", ts: Date.now() - 1800000 },
 ];
 
-// Rolling system log buffer
 const SYSTEM_LOGS_MAX = 100;
 let systemLogs = [
   { id: "log-1", ts: Date.now() - 120000, level: "info", module: "Kernel", message: "Portfolio OS core kernel v2.4 initialized with frosted glass compositor." },
@@ -264,7 +248,6 @@ function addActivity(type, text) {
   logSystem("info", type.toUpperCase(), text);
 }
 
-// ---------- Root Landing Route ----------
 app.get("/", (req, res) => {
   res.json({
     ok: true,
@@ -278,7 +261,6 @@ app.get("/", (req, res) => {
   });
 });
 
-// ---------- OpenAPI 3.1 Spec & Interactive Scalar API Reference ----------
 app.get("/api/openapi.json", (req, res) => {
   const host = req.get("host");
   const serverUrl = host ? `${req.protocol}://${host}` : "";
@@ -302,14 +284,11 @@ app.use(
 
 app.get("/api/activity/feed", (req, res) => res.json(activityFeed));
 
-// ---------- REST: projects / updates ----------
 app.get("/api/projects", (req, res) => res.json(projects));
 
-// Live updates array with real-time PR sync and multi-reactions
 let liveUpdates = [...updates];
 const updateReactions = {};
 
-// Initialize reactions in real-time (starts at 0, no hardcoded counts)
 liveUpdates.forEach((u) => {
   updateReactions[u.id] = {
     heart: 0,
@@ -320,7 +299,6 @@ liveUpdates.forEach((u) => {
   };
 });
 
-// Real-time GitHub synchronizer for Ememman/OS Pull Requests (full history backfill + incremental sync)
 let lastGithubSync = 0;
 let fullGithubBackfillDone = false;
 let githubSyncInFlight = null;
@@ -351,8 +329,6 @@ function normalizeGithubPrItem(pr, existingPinned = false) {
   const url = pr.html_url || `https://github.com/Ememman/OS/pull/${prNumber}`;
   const body = rawBody || `Pull Request #${prNumber} on Ememman/OS: ${title}. Branch: ${branch}`;
 
-  // Accurate category & priority classification using GitHub labels, checked checkboxes, and title/branch
-  // (Never scan unchecked "- [ ] Bug fix" PR template lines!)
   const rawLabels = Array.isArray(pr.labels)
     ? pr.labels.map((l) => (l?.name || "").trim()).filter(Boolean)
     : [];
@@ -490,7 +466,6 @@ async function syncGithubUpdates(forceFull = false) {
         fullGithubBackfillDone = true;
       }
 
-      // Compute accurate stats across all known PRs
       const prItems = liveUpdates.filter((u) => typeof u.prNumber === "number");
       const maxNumber = prItems.reduce((m, u) => Math.max(m, u.prNumber || 0), repoStats.total);
       const openCount = prItems.filter((u) => u.status === "open").length;
@@ -501,7 +476,6 @@ async function syncGithubUpdates(forceFull = false) {
       repoStats.closed = Math.max(0, repoStats.total - openCount);
       repoStats.merged = Math.max(mergedCount, repoStats.closed);
     } catch {
-      // network or offline fallback
     } finally {
       githubSyncInFlight = null;
     }
@@ -550,7 +524,6 @@ app.get("/api/updates", async (req, res) => {
   } else if (sort === "number") {
     list.sort((a, b) => (b.prNumber || 0) - (a.prNumber || 0));
   } else {
-    // Default newest first (pinned float to top)
     list.sort((a, b) => {
       if (a.pinned && !b.pinned) return -1;
       if (!a.pinned && b.pinned) return 1;
@@ -561,12 +534,11 @@ app.get("/api/updates", async (req, res) => {
 });
 
 app.post("/api/updates/sync", async (req, res) => {
-  lastGithubSync = 0; // force fresh full sync
+  lastGithubSync = 0;
   await syncGithubUpdates(true).catch(() => {});
   res.json({ ok: true, count: liveUpdates.length, updates: liveUpdates });
 });
 
-// Create new update with validation
 app.post("/api/updates", strictSubmissionLimiter, (req, res) => {
   const { title, tag, body, date, pinned } = req.body || {};
   const errors = [];
@@ -602,7 +574,6 @@ app.post("/api/updates", strictSubmissionLimiter, (req, res) => {
   res.status(201).json(newUpdate);
 });
 
-// Multi-reaction support on updates
 app.post("/api/updates/:id/react", (req, res) => {
   const { id } = req.params;
   const { type = "heart" } = req.body || {};
@@ -637,7 +608,6 @@ app.get("/api/updates/reactions", (req, res) => {
   res.json({ counts, detailed: updateReactions });
 });
 
-// Toggle pinned update
 app.post("/api/updates/:id/pin", (req, res) => {
   const { id } = req.params;
   const updateItem = liveUpdates.find((u) => u.id === id);
@@ -648,7 +618,6 @@ app.post("/api/updates/:id/pin", (req, res) => {
   res.json({ id, pinned: updateItem.pinned });
 });
 
-// Real-time update deletion
 app.delete("/api/updates/:id", (req, res) => {
   const { id } = req.params;
   const index = liveUpdates.findIndex((u) => u.id === id);
@@ -662,7 +631,6 @@ app.delete("/api/updates/:id", (req, res) => {
   res.status(404).json({ error: "Update not found" });
 });
 
-// In-memory project star/like reactions (starts empty, zero hardcoding)
 const projectLikes = {};
 
 app.get("/api/projects/likes", (req, res) => res.json(projectLikes));
@@ -695,7 +663,6 @@ app.get("/api/projects/stats", (req, res) => {
   });
 });
 
-// ---------- Project Feedback & Reviews ----------
 let projectFeedbackList = [...initialFeedback];
 
 app.get("/api/projects/:id/feedback", (req, res) => {
@@ -739,10 +706,8 @@ app.post("/api/projects/:id/feedback", strictSubmissionLimiter, (req, res) => {
   res.status(201).json(newFeedback);
 });
 
-// ---------- Contact / Hire Inquiry Endpoint with Schema Validation ----------
 let contactInquiries = [];
 
-// Protected: never expose private visitor contact inquiries (emails/messages) publicly
 app.get("/api/contact/inquiries", (req, res) => {
   if (!isAdminRequest(req)) {
     return res.status(401).json({ ok: false, error: "Unauthorized" });
@@ -809,7 +774,6 @@ app.get("/api/health", (req, res) => {
   });
 });
 
-// ---------- System Diagnostics & Metrics ----------
 app.get("/api/system/info", (req, res) => {
   const mem = process.memoryUsage();
   const cpus = os.cpus();
@@ -862,7 +826,6 @@ app.get("/api/system/info", (req, res) => {
   });
 });
 
-// Live Kernel Diagnostics & Unified Telemetry
 app.get("/api/system/diagnostics", (req, res) => {
   const mem = process.memoryUsage();
   res.json({
@@ -891,7 +854,6 @@ app.get("/api/system/diagnostics", (req, res) => {
   });
 });
 
-// Predictive Browser Search Index API
 app.get("/api/browser/search", (req, res) => {
   const query = (req.query.q || "").toString().trim().toLowerCase();
   const category = (req.query.category || "all").toString();
@@ -923,7 +885,6 @@ app.get("/api/browser/search", (req, res) => {
   });
 });
 
-// Browser Themes & Appearance Configurations API
 app.get("/api/browser/themes", (req, res) => {
   res.json({
     ok: true,
@@ -943,17 +904,14 @@ app.get("/api/browser/themes", (req, res) => {
   });
 });
 
-// Fast Ping endpoint for round-trip latency checks
 app.get("/api/system/ping", (req, res) => {
   res.json({ pong: true, time: Date.now() });
 });
 
-// High-performance CPU & Memory stress benchmarking
 app.post("/api/system/benchmark", (req, res) => {
   const start = performance.now();
   const memBefore = process.memoryUsage().heapUsed;
 
-  // CPU Test: Numerical computation & prime testing
   let primesCount = 0;
   const limit = 25000;
   for (let i = 2; i <= limit; i++) {
@@ -967,7 +925,6 @@ app.post("/api/system/benchmark", (req, res) => {
     if (isPrime) primesCount++;
   }
 
-  // Memory & JSON Serialization Throughput Test
   const testPayload = Array.from({ length: 5000 }, (_, idx) => ({
     id: idx,
     hash: Math.random().toString(36).slice(2),
@@ -1020,7 +977,6 @@ app.get("/api/system/benchmark", (req, res) => {
   });
 });
 
-// ---------- Real Hardware & CPU Utilization Telemetry ----------
 function getCpuSnapshot() {
   const cpus = os.cpus();
   let idleMs = 0;
@@ -1068,11 +1024,9 @@ function sampleRealMetrics() {
   }
 }
 
-// Initial sampling and periodic background sampler
 sampleRealMetrics();
 setInterval(sampleRealMetrics, 2000);
 
-// Metric history endpoint with actual sampled data
 app.get("/api/system/metrics", (req, res) => {
   const mem = process.memoryUsage();
   const totalMem = os.totalmem();
@@ -1108,7 +1062,6 @@ app.get("/api/system/metrics", (req, res) => {
   });
 });
 
-// ---------- Network Interfaces & Real HTTP/Socket Throughput ----------
 let lastNetworkSample = Date.now();
 let cumulativeRxBytes = 1420580;
 let cumulativeTxBytes = 894200;
@@ -1117,7 +1070,6 @@ let lastSampleTxBytes = cumulativeTxBytes;
 let currentRxKbps = 0;
 let currentTxKbps = 0;
 
-// Middleware to track actual ingress and egress traffic bytes
 app.use((req, res, next) => {
   const reqBytes = req.socket?.bytesRead || (req.url.length + 128);
   cumulativeRxBytes += reqBytes > 0 ? reqBytes : 128;
@@ -1190,7 +1142,6 @@ app.get("/api/system/network", (req, res) => {
   });
 });
 
-// ---------- Live System Logs & Process Management ----------
 app.get("/api/system/logs", (req, res) => {
   const { level, module } = req.query;
   let logs = [...systemLogs];
@@ -1218,7 +1169,6 @@ app.post("/api/system/logs/clear", (req, res) => {
   res.json({ ok: true, message: "System logs buffer cleared successfully." });
 });
 
-// Real Host Processes & Subsystems Telemetry
 const processOverrides = new Map();
 
 app.get("/api/system/processes", (req, res) => {
@@ -1318,7 +1268,6 @@ app.get("/api/system/processes", (req, res) => {
   res.json(result);
 });
 
-// Restart a simulated process
 app.post("/api/system/process/:pid/restart", (req, res) => {
   const pid = Number(req.params.pid);
   processOverrides.set(pid, { status: "restarting", cpu: 0 });
@@ -1334,7 +1283,6 @@ app.post("/api/system/process/:pid/restart", (req, res) => {
   res.json({ ok: true, pid });
 });
 
-// Terminate / Kill a process
 app.post("/api/system/process/:pid/kill", (req, res) => {
   const pid = Number(req.params.pid);
   processOverrides.set(pid, { status: "stopped", cpu: 0 });
@@ -1345,7 +1293,6 @@ app.post("/api/system/process/:pid/kill", (req, res) => {
   res.json({ ok: true, pid });
 });
 
-// Real Host System Disk Storage Breakdown
 app.get("/api/system/storage", async (req, res) => {
   try {
     const rootPath = path.parse(process.cwd()).root || process.cwd();
@@ -1380,7 +1327,6 @@ app.get("/api/system/storage", async (req, res) => {
   }
 });
 
-// ---------- Notes Cloud Sync & Backup ----------
 let cloudNotes = [
   {
     id: "welcome-note",
@@ -1454,7 +1400,6 @@ app.delete("/api/notes/:id", (req, res) => {
   res.json({ ok: true, id });
 });
 
-// ---------- Calculator Constants & Conversions ----------
 const MATH_CONSTANTS = [
   { symbol: "π", name: "Pi", value: 3.141592653589793, category: "Math", desc: "Ratio of circle circumference to diameter" },
   { symbol: "e", name: "Euler's Number", value: 2.718281828459045, category: "Math", desc: "Base of natural logarithm" },
@@ -1473,7 +1418,6 @@ app.get("/api/calc/constants", (req, res) => {
 app.get("/api/calc/convert", (req, res) => {
   const { type, from, to, value } = req.query;
 
-  // If no params given (e.g. Activity Monitor health check, API ping, or endpoint discovery)
   if (!type && !from && !to && (value === undefined || value === "")) {
     return res.json({
       ok: true,
@@ -1519,7 +1463,6 @@ app.get("/api/calc/convert", (req, res) => {
   res.json({ ok: true, type: convType, from: f, to: t, value: num, result: Math.round(result * 1000000) / 1000000 });
 });
 
-// ---------- Code Playground Snippets (Built-in + Custom CRUD) ----------
 let customSnippets = [];
 
 app.get("/api/snippets", (req, res) => {
@@ -1588,7 +1531,6 @@ app.post("/api/snippets/run", (req, res) => {
     return res.status(400).json({ error: "No code provided" });
   }
 
-  // Safe syntax and complexity analysis
   const lines = trimmed.split("\n").length;
   const hasLoops = /for\s*\(|while\s*\(|reduce\(|filter\(|map\(/.test(trimmed);
   const hasClasses = /class\s+/.test(trimmed);
@@ -1608,14 +1550,12 @@ app.post("/api/snippets/run", (req, res) => {
   });
 });
 
-// ---------- Arcade Games Leaderboard API ----------
 let arcadeLeaderboard = [...initialLeaderboard];
 
 app.get("/api/games/leaderboard", async (req, res) => {
   const { game, limit = 20 } = req.query;
   const max = Math.min(50, Math.max(1, parseInt(limit, 10) || 20));
 
-  // If MongoDB is connected, query latest scores from database directly
   if (isDbConnected) {
     try {
       const filter = game && game !== "all" ? { game: String(game).toLowerCase() } : {};
@@ -1636,7 +1576,6 @@ app.get("/api/games/leaderboard", async (req, res) => {
   if (game && game !== "all") {
     list = list.filter((e) => e.game.toLowerCase() === String(game).toLowerCase());
   }
-  // Sort: For minesweeper, lower score (seconds) is better; for others, higher score is better
   list.sort((a, b) => {
     if (a.game === "minesweeper" && b.game === "minesweeper") {
       return a.score - b.score;
@@ -1693,7 +1632,6 @@ app.post("/api/games/leaderboard", leaderboardLimiter, (req, res) => {
     else badge = "🥉 Cobra";
   }
 
-  // Check if player already has a record for this game — update it if current score is better
   const existingIdx = arcadeLeaderboard.findIndex(
     (e) => e.game === cleanGame && e.player.toLowerCase() === cleanPlayer.toLowerCase()
   );
@@ -1745,7 +1683,6 @@ app.post("/api/games/leaderboard", leaderboardLimiter, (req, res) => {
   res.status(201).json({ ok: true, entry: newEntry });
 });
 
-// ---------- Virtual Cloud Files API ----------
 let cloudFiles = [...initialCloudFiles];
 
 app.get("/api/files", (req, res) => {
@@ -1843,7 +1780,6 @@ app.delete("/api/files/:id", (req, res) => {
   res.json({ ok: true, id, message: `File ${existing.name} deleted successfully.` });
 });
 
-// ---------- Global Universal Search API ----------
 app.get("/api/search", (req, res) => {
   const q = String(req.query.q || "").trim().toLowerCase();
   if (!q) {
@@ -1930,7 +1866,6 @@ app.get("/api/search", (req, res) => {
   });
 });
 
-// ---------- GitHub Developer Stats API ----------
 app.get("/api/github/stats", (req, res) => {
   res.json({
     username: "bronmendoza",
@@ -1954,7 +1889,6 @@ app.get("/api/github/stats", (req, res) => {
   });
 });
 
-// ---------- Weather Proxy (Cached & Resilient) ----------
 const weatherCache = new Map();
 const MAX_WEATHER_CACHE = 200;
 app.get("/api/weather", async (req, res) => {
@@ -1988,7 +1922,6 @@ app.get("/api/weather", async (req, res) => {
     clearTimeout(timeoutId);
   }
 
-  // Safe mock fallback with full 24h hourly timestamps for uninterrupted widget rendering
   const now = new Date();
   const mockTimes = Array.from({ length: 24 }, (_, i) => {
     const d = new Date(now.getTime() + i * 3600000);
@@ -2022,7 +1955,6 @@ app.get("/api/analytics", (req, res) => {
   });
 });
 
-// ---------- Guestbook Feature with Validation & Search ----------
 let guestbookEntries = [...initialGuestbook];
 
 app.get("/api/guestbook", (req, res) => {
@@ -2048,7 +1980,6 @@ app.get("/api/guestbook", (req, res) => {
   } else if (sort === "oldest") {
     list.sort((a, b) => a.ts - b.ts);
   } else {
-    // Default newest first
     list.sort((a, b) => b.ts - a.ts);
   }
 
@@ -2089,7 +2020,6 @@ app.post("/api/guestbook", strictSubmissionLimiter, (req, res) => {
   if (!cleanMsg || cleanMsg.length < 3) {
     errors.push("Message must be between 3 and 500 characters.");
   }
-  // Link and location are completely optional
 
   if (errors.length > 0) {
     return res.status(400).json({ ok: false, error: "Validation Error", details: errors });
@@ -2112,7 +2042,6 @@ app.post("/api/guestbook", strictSubmissionLimiter, (req, res) => {
     guestbookEntries = guestbookEntries.slice(0, 100);
   }
 
-  // Real-time broadcast to all connected clients
   io.emit("guestbook:entry", newEntry);
   addActivity("guestbook", `${cleanName} (${cleanRole}) left a message in Guestbook`);
   if (isDbConnected) {
@@ -2154,7 +2083,6 @@ app.delete("/api/guestbook/:id", (req, res) => {
   res.json({ success: true, id });
 });
 
-// ---------- Interactive Terminal Backend Execution ----------
 const DEV_QUOTES = [
   "“Simplicity is prerequisite for reliability.” — Edsger W. Dijkstra",
   "“Make it work, make it right, make it fast.” — Kent Beck",
@@ -2635,7 +2563,6 @@ app.post("/api/terminal/exec", async (req, res) => {
   }
 });
 
-// ---------- Interactive API Catalog & OpenAPI Specification ----------
 app.get(["/api", "/api/spec"], (req, res) => {
   res.json({
     ok: true,
@@ -2700,7 +2627,6 @@ async function fetchWithRetry(url, options = {}, retries = 1) {
   }
 }
 
-// ---------- Music search (real songs, 30-second previews) ----------
 app.get("/api/music/search", async (req, res) => {
   const q = String(req.query.q || "").trim();
   if (!q) return res.json({ results: [] });
@@ -2745,7 +2671,6 @@ app.get("/api/music/search", async (req, res) => {
   }
 });
 
-// ---------- Full-song search (YouTube) ----------
 app.get("/api/music/youtube-search", async (req, res) => {
   const q = String(req.query.q || "").trim();
   if (!q) return res.json({ results: [], configured: !!process.env.YOUTUBE_API_KEY });
@@ -2780,7 +2705,6 @@ app.get("/api/music/youtube-search", async (req, res) => {
   }
 });
 
-// ---------- Chat (anonymous, no login with real-time sync & anti-spam) ----------
 const ADJECTIVES = ["Swift", "Quiet", "Amber", "Cosmic", "Lucky", "Nimble", "Gentle", "Bright", "Wandering", "Velvet"];
 const ANIMALS = ["Falcon", "Otter", "Lynx", "Comet", "Heron", "Fox", "Whale", "Sparrow", "Marlin", "Wren"];
 const nano = customAlphabet("0123456789", 3);
@@ -2904,7 +2828,6 @@ function markChatMessageRemoved(id) {
   target.isPinned = false;
   pinnedChatMessages = pinnedChatMessages.filter((m) => m.id !== id);
 
-  // Scrub quoted reply previews on any messages replying to the removed message
   for (const m of chatHistory) {
     if (m.replyTo && m.replyTo.id === id) {
       m.replyTo = {
@@ -3056,7 +2979,6 @@ io.on("connection", (socket) => {
   });
 
   socket.on("chat:message", (data, ack) => {
-    // Flood protection (max 5 messages within 3 seconds)
     const now = Date.now();
     let timestamps = socketFloodTracker.get(socket.id) || [];
     timestamps = timestamps.filter((t) => now - t < 3000);
@@ -3141,7 +3063,6 @@ io.on("connection", (socket) => {
     if (typeof ack === "function") ack({ ok: true, message: msg });
   });
 
-  // Chat message emoji reaction & removal
   socket.on("chat:react", (data) => {
     if (!data || !data.id) return;
     const rawEmoji = String(data.emoji || data.key || "").trim();
@@ -3183,7 +3104,6 @@ io.on("connection", (socket) => {
         return;
       }
 
-      // If user has already reacted to this message with another emoji, don't allow changing
       if (current && current !== canonicalKey) {
         return;
       }
@@ -3210,7 +3130,6 @@ io.on("connection", (socket) => {
     }
   });
 
-  // Chat message unsend / removal via socket (enforces sender ownership)
   socket.on("chat:delete", ({ id, senderId } = {}) => {
     if (!id) return;
     const target = chatHistory.find((m) => m.id === id);
@@ -3233,7 +3152,6 @@ io.on("connection", (socket) => {
   });
 });
 
-// ---------- Express 404 & Centralized Error Handlers ----------
 app.use("/api", (req, res) => {
   res.status(404).json({
     ok: false,
@@ -3254,7 +3172,6 @@ app.use((err, req, res, next) => {
 
 async function hydrateFromDatabase() {
   try {
-    // 1. Hydrate Chat History
     const dbChats = await ChatModel.find().sort({ ts: 1 }).limit(MAX_HISTORY).lean();
     if (dbChats.length > 0) {
       const normalizedChats = dbChats.map((doc) => {
@@ -3317,21 +3234,18 @@ async function hydrateFromDatabase() {
       console.log(`[MongoDB] Loaded & synced ${chatHistory.length} chat messages.`);
     }
 
-    // 2. Hydrate Leaderboard
     const dbScores = await GameScoreModel.find().sort({ ts: -1 }).limit(200).lean();
     if (dbScores.length > 0) {
       arcadeLeaderboard = dbScores;
       console.log(`[MongoDB] Loaded ${arcadeLeaderboard.length} arcade leaderboard scores.`);
     }
 
-    // 3. Hydrate Guestbook
     const dbGuestbook = await GuestbookModel.find().sort({ ts: -1 }).limit(100).lean();
     if (dbGuestbook.length > 0) {
       guestbookEntries = dbGuestbook;
       console.log(`[MongoDB] Loaded ${guestbookEntries.length} guestbook entries.`);
     }
 
-    // 4. Hydrate Contact Inquiries
     const dbInquiries = await ContactInquiryModel.find().sort({ ts: -1 }).limit(50).lean();
     if (dbInquiries.length > 0) {
       contactInquiries = dbInquiries;
@@ -3342,7 +3256,6 @@ async function hydrateFromDatabase() {
   }
 }
 
-// Automatically re-hydrate and broadcast whenever MongoDB connects or reconnects
 onDatabaseConnected(() => {
   hydrateFromDatabase();
 });

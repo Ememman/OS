@@ -26,11 +26,6 @@ interface DragState {
   isDragging: boolean;
 }
 
-/**
- * Checks if a given coordinate bounding box overlaps with the widget zones.
- * Works both when widgets are mounted in the DOM and when they are unmounted/hidden,
- * across both desktop and mobile/tablet viewport layouts.
- */
 function checkWidgetZoneCollision(
   x: number,
   y: number,
@@ -43,7 +38,6 @@ function checkWidgetZoneCollision(
 ): boolean {
   if (isWin || typeof window === "undefined") return false;
 
-  // 1. If DOM widgets are currently mounted, check their live bounding rects:
   const widgetElements = document.querySelectorAll("[data-widget-area='true']");
   if (widgetElements.length > 0) {
     const margin = 12;
@@ -62,9 +56,7 @@ function checkWidgetZoneCollision(
     return false;
   }
 
-  // 2. If DOM widgets are unmounted (widgets hidden), calculate the reserved widget zones:
   if (isMobileDevice) {
-    // On mobile/tablet, widgets stack in the lower area (below y = 230px)
     const mobileWidgetTop = 230;
     const mobileWidgetBottom = window.innerHeight - 80;
     if (y + height > mobileWidgetTop && y < mobileWidgetBottom) {
@@ -73,7 +65,6 @@ function checkWidgetZoneCollision(
     return false;
   }
 
-  // Desktop Left widget column (Photo, Shortcuts, Notes)
   const leftX = macDockLeft ? 96 : 24;
   const leftW = 210;
   const leftTop = 135;
@@ -87,7 +78,6 @@ function checkWidgetZoneCollision(
     return true;
   }
 
-  // Desktop Right widget column (Weather, Clock, Agenda)
   const rightW = 240;
   const rightX = window.innerWidth - (macDockRight ? 96 : 24) - rightW;
   const rightTop = 40;
@@ -104,9 +94,6 @@ function checkWidgetZoneCollision(
   return false;
 }
 
-/**
- * If dropped over a widget when widgets are active, attempts to locate the closest open desktop position.
- */
 function findSafePositionNearby(
   x: number,
   y: number,
@@ -147,10 +134,6 @@ function findSafePositionNearby(
   return null;
 }
 
-/**
- * Checks if target position overlaps with any other existing desktop item.
- * If overlapping, searches nearby open coordinates to guarantee zero overlapping.
- */
 function resolveDesktopOverlap(
   targetX: number,
   targetY: number,
@@ -182,7 +165,6 @@ function resolveDesktopOverlap(
     return { x: targetX, y: targetY };
   }
 
-  // Spiral outwards for nearest available non-overlapping slot
   for (let radius = 1; radius <= 6; radius++) {
     for (let dx = -radius; dx <= radius; dx++) {
       for (let dy = -radius; dy <= radius; dy++) {
@@ -217,7 +199,6 @@ export default function DesktopAppsGrid({ isMobile: isMobileProp }: DesktopAppsG
   const [selectedItemId, setSelectedItemId] = useState<string | null>(null);
   const lastClickRef = useRef<{ id: string; time: number }>({ id: "", time: 0 });
 
-  // Deselect on outside canvas pointerdown or Escape
   useEffect(() => {
     const handleOutsideDown = (e: PointerEvent) => {
       const target = e.target as HTMLElement | null;
@@ -254,7 +235,6 @@ export default function DesktopAppsGrid({ isMobile: isMobileProp }: DesktopAppsG
   const rafId = useRef<number | null>(null);
   const cloneRef = useRef<HTMLDivElement | null>(null);
 
-  // Compute default grid slots when an item has no custom coordinates saved
   const getDefaultPosition = useCallback(
     (index: number) => {
       if (typeof window === "undefined") return { x: 20, y: 44 };
@@ -268,7 +248,6 @@ export default function DesktopAppsGrid({ isMobile: isMobileProp }: DesktopAppsG
         ? desktopIconSize === "small" ? 72 : desktopIconSize === "large" ? 98 : 84
         : desktopIconSize === "small" ? 82 : desktopIconSize === "large" ? 118 : 96;
 
-      // On desktop avoid right widget column if visible; on mobile icons span the available width
       const reservedRight = !isNarrow && widgetsVisible && !isWin ? 280 : 16;
       const availableWidth = Math.max(slotW * 3, window.innerWidth - startX - reservedRight);
       const maxCols = Math.max(3, Math.floor(availableWidth / slotW));
@@ -283,18 +262,12 @@ export default function DesktopAppsGrid({ isMobile: isMobileProp }: DesktopAppsG
     [isWin, macDockLeft, widgetsVisible, isMobileDevice, desktopIconSize]
   );
 
-  // --------------------------------------------------------------------------------------------------
-  // WIDGET TOGGLE REACTIVITY (Works on BOTH Desktop and Mobile/Tablet!):
-  // When widgets are turned ON: Any item occupying the widget zone retreats back to its last position.
-  // When widgets are turned OFF: Any item that was in the widget zone returns to take that place.
-  // --------------------------------------------------------------------------------------------------
   const prevWidgetsVisibleRef = useRef(widgetsVisible);
 
   useEffect(() => {
     const wasVisible = prevWidgetsVisibleRef.current;
     prevWidgetsVisibleRef.current = widgetsVisible;
 
-    // Transition: OFF -> ON (User clicks to turn widgets ON)
     if (!wasVisible && widgetsVisible) {
       let movedCount = 0;
       const updated = items.map((item, index) => {
@@ -305,14 +278,12 @@ export default function DesktopAppsGrid({ isMobile: isMobileProp }: DesktopAppsG
         const isOver = checkWidgetZoneCollision(curX, curY, 76, 84, macDockLeft, macDockRight, isWin, isMobileDevice);
         if (isOver) {
           movedCount++;
-          // Retreat back to last safe position outside widget space (or default slot)
           const targetX = typeof item.lastSafeX === "number" ? item.lastSafeX : def.x;
           const targetY = typeof item.lastSafeY === "number" ? item.lastSafeY : def.y;
           return {
             ...item,
             x: targetX,
             y: targetY,
-            // Preserve the widget space coordinates so it can return when widgets are turned off!
             widgetZoneX: curX,
             widgetZoneY: curY,
           };
@@ -334,7 +305,6 @@ export default function DesktopAppsGrid({ isMobile: isMobileProp }: DesktopAppsG
       }
     }
 
-    // Transition: ON -> OFF (User clicks to turn widgets OFF)
     if (wasVisible && !widgetsVisible) {
       let restoredCount = 0;
       const updated = items.map((item) => {
@@ -359,7 +329,6 @@ export default function DesktopAppsGrid({ isMobile: isMobileProp }: DesktopAppsG
     }
   }, [widgetsVisible, isMobileDevice, items, getDefaultPosition, macDockLeft, macDockRight, isWin, notify]);
 
-  // Clean up timer and animations on unmount
   useEffect(() => {
     return () => {
       if (holdTimerRef.current) clearTimeout(holdTimerRef.current);
@@ -367,7 +336,6 @@ export default function DesktopAppsGrid({ isMobile: isMobileProp }: DesktopAppsG
     };
   }, []);
 
-  // Screen bounds calculation with responsive padding
   const getBounds = useCallback(() => {
     if (typeof window === "undefined") {
       return { minX: 12, maxX: 1200, minY: 36, maxY: 800 };
@@ -381,7 +349,7 @@ export default function DesktopAppsGrid({ isMobile: isMobileProp }: DesktopAppsG
   }, [isWin, macDockLeft, macDockRight, isMobileDevice]);
 
   const handlePointerDown = (e: React.PointerEvent, item: DesktopItem, currentPos: { x: number; y: number }) => {
-    if (e.button !== 0) return; // Left click / primary touch only
+    if (e.button !== 0) return;
 
     startPointerRef.current = { x: e.clientX, y: e.clientY };
     startItemPosRef.current = { x: currentPos.x, y: currentPos.y };
@@ -390,14 +358,12 @@ export default function DesktopAppsGrid({ isMobile: isMobileProp }: DesktopAppsG
 
     const isTouch = e.pointerType === "touch";
 
-    // For touch: short 140ms hold to preserve quick taps while ensuring smooth drag on gesture
     if (isTouch) {
       holdTimerRef.current = setTimeout(() => {
         startDragging(e.clientX, e.clientY);
       }, 140);
     }
 
-    // Attach global listeners for continuous, buttery tracking
     window.addEventListener("pointermove", handleGlobalPointerMove, { passive: false });
     window.addEventListener("pointerup", handleGlobalPointerUp);
     window.addEventListener("pointercancel", handleGlobalPointerUp);
@@ -415,7 +381,6 @@ export default function DesktopAppsGrid({ isMobile: isMobileProp }: DesktopAppsG
     const targetX = Math.max(minX, Math.min(maxX, startItemPosRef.current.x));
     const targetY = Math.max(minY, Math.min(maxY, startItemPosRef.current.y));
 
-    // Only flag over widget if widgets are actively visible
     const isOver = widgetsVisible && checkWidgetZoneCollision(targetX, targetY, 76, 84, macDockLeft, macDockRight, isWin, isMobileDevice);
 
     setDragState({
@@ -433,14 +398,12 @@ export default function DesktopAppsGrid({ isMobile: isMobileProp }: DesktopAppsG
   };
 
   const handleGlobalPointerMove = (e: PointerEvent) => {
-    // Check initial movement threshold if dragging hasn't entered active state yet
     if (!didDragRef.current) {
       const dist = Math.hypot(
         e.clientX - startPointerRef.current.x,
         e.clientY - startPointerRef.current.y
       );
 
-      // Start drag as soon as moved past 6px
       if (dist > 6) {
         if (holdTimerRef.current) {
           clearTimeout(holdTimerRef.current);
@@ -451,12 +414,10 @@ export default function DesktopAppsGrid({ isMobile: isMobileProp }: DesktopAppsG
       return;
     }
 
-    // Prevent mobile viewport scrolling while dragging an application icon
     if (e.cancelable) {
       e.preventDefault();
     }
 
-    // Actively dragging: update position smoothly via requestAnimationFrame
     const item = activeItemRef.current;
     if (!item) return;
 
@@ -469,12 +430,10 @@ export default function DesktopAppsGrid({ isMobile: isMobileProp }: DesktopAppsG
     const clampedTargetX = Math.max(minX, Math.min(maxX, rawTargetX));
     const clampedTargetY = Math.max(minY, Math.min(maxY, rawTargetY));
 
-    // Hit-test element under cursor (for folder combine)
     const targetEl = document.elementFromPoint(e.clientX, e.clientY)?.closest("[data-desktop-item-id]");
     const targetId = targetEl?.getAttribute("data-desktop-item-id") || null;
     const isTargetItem = targetId !== null && targetId !== item.id;
 
-    // Check collision with widget area ONLY if widgets are currently visible!
     const overWidget = widgetsVisible && !isTargetItem && checkWidgetZoneCollision(clampedTargetX, clampedTargetY, 76, 84, macDockLeft, macDockRight, isWin, isMobileDevice);
 
     if (!rafId.current) {
@@ -514,17 +473,14 @@ export default function DesktopAppsGrid({ isMobile: isMobileProp }: DesktopAppsG
     const item = activeItemRef.current;
 
     if (currentDrag?.isDragging && item) {
-      // 1. Case: Dropped onto another app/folder -> Combine into Folder
       if (currentDrag.hoverTargetId && currentDrag.hoverTargetId !== item.id) {
         combineItems(item.id, currentDrag.hoverTargetId);
       }
-      // 2. Case: Dropped on Desktop (Works on BOTH Mobile and Desktop!)
       else {
         const { minX, maxX, minY, maxY } = getBounds();
         let finalX = Math.round(currentDrag.targetX / 8) * 8;
         let finalY = Math.round(currentDrag.targetY / 8) * 8;
 
-        // Ensure final position never overlaps with any other desktop item
         const nonOverlapping = resolveDesktopOverlap(
           finalX,
           finalY,
@@ -550,7 +506,6 @@ export default function DesktopAppsGrid({ isMobile: isMobileProp }: DesktopAppsG
         finalY = nonOverlapping.y;
 
         if (widgetsVisible) {
-          // Widgets ARE visible: cannot place over active widgets
           if (currentDrag.isOverWidget) {
             const safe = findSafePositionNearby(finalX, finalY, minX, maxX, minY, maxY, macDockLeft, macDockRight, isWin, isMobileDevice);
             if (safe) {
@@ -567,7 +522,6 @@ export default function DesktopAppsGrid({ isMobile: isMobileProp }: DesktopAppsG
               notify("Widget Space Reserved", "Desktop applications cannot be placed over widgets.", "warning");
             }
           } else {
-            // Valid placement outside widgets
             moveItem(item.id, finalX, finalY, {
               lastSafeX: finalX,
               lastSafeY: finalY,
@@ -577,14 +531,11 @@ export default function DesktopAppsGrid({ isMobile: isMobileProp }: DesktopAppsG
             soundFx.playClick();
           }
         } else {
-          // Widgets are NOT visible:
-          // The application CAN take their place/position!
           const itemIdx = items.findIndex((it) => it.id === item.id);
           const defPos = getDefaultPosition(itemIdx);
 
           const isInsideWidgetSpace = checkWidgetZoneCollision(finalX, finalY, 76, 84, macDockLeft, macDockRight, isWin, isMobileDevice);
 
-          // Track last known safe position outside the widget area
           const prevSafeX =
             typeof item.lastSafeX === "number"
               ? item.lastSafeX
@@ -600,7 +551,6 @@ export default function DesktopAppsGrid({ isMobile: isMobileProp }: DesktopAppsG
               : defPos.y;
 
           if (isInsideWidgetSpace) {
-            // Taking the place/position of the widgets!
             moveItem(item.id, finalX, finalY, {
               widgetZoneX: finalX,
               widgetZoneY: finalY,
@@ -608,7 +558,6 @@ export default function DesktopAppsGrid({ isMobile: isMobileProp }: DesktopAppsG
               lastSafeY: prevSafeY,
             });
           } else {
-            // Placed outside widget space
             moveItem(item.id, finalX, finalY, {
               lastSafeX: finalX,
               lastSafeY: finalY,
@@ -623,14 +572,12 @@ export default function DesktopAppsGrid({ isMobile: isMobileProp }: DesktopAppsG
       setDragState(null);
       activeItemRef.current = null;
 
-      // Small delay to prevent accidental click handler trigger on drop
       setTimeout(() => {
         didDragRef.current = false;
       }, 80);
       return;
     }
 
-    // Regular click without dragging
     activeItemRef.current = null;
     setDragState(null);
     didDragRef.current = false;
@@ -651,7 +598,6 @@ export default function DesktopAppsGrid({ isMobile: isMobileProp }: DesktopAppsG
     [openApp, openFolder]
   );
 
-  // Keyboard navigation: Enter / Space opens selected item; Delete removes desktop item
   useEffect(() => {
     const handleKeyAction = (e: KeyboardEvent) => {
       if (!selectedItemId) return;
@@ -687,7 +633,6 @@ export default function DesktopAppsGrid({ isMobile: isMobileProp }: DesktopAppsG
       return;
     }
 
-    // If an application is already open: 1 click opens/focuses, click again minimizes (older function)
     if (item.type === "app") {
       const targetApp = item.label?.toLowerCase().endsWith(".pdf") || item.app === "pdf-viewer" ? "pdf-viewer" : item.app;
       const appWin = windows.find((w) => w.app === targetApp);
@@ -699,7 +644,6 @@ export default function DesktopAppsGrid({ isMobile: isMobileProp }: DesktopAppsG
       }
     }
 
-    // Application is closed or item is a folder: 1 click highlights/selects, double click opens
     const now = Date.now();
     if (lastClickRef.current.id === item.id && now - lastClickRef.current.time < 380) {
       executeOpen(item);
@@ -736,10 +680,6 @@ export default function DesktopAppsGrid({ isMobile: isMobileProp }: DesktopAppsG
     [isWin, isMobileDevice, dockPosition]
   );
 
-  // -------------------------------------------------------------
-  // RESPONSIVE HARDWARE-ACCELERATED FREEFORM CANVAS LAYOUT
-  // Works seamlessly on both Desktop and Mobile / Tablet!
-  // -------------------------------------------------------------
   return (
     <>
       <div
@@ -766,7 +706,6 @@ export default function DesktopAppsGrid({ isMobile: isMobileProp }: DesktopAppsG
           const isTarget = dragState?.hoverTargetId === item.id;
           const isSelected = selectedItemId === item.id;
 
-          // Resolve stored coordinates or default responsive slot
           const def = getDefaultPosition(index);
           const { minX, maxX, minY, maxY } = getBounds();
           const currentPos = {
@@ -825,7 +764,6 @@ export default function DesktopAppsGrid({ isMobile: isMobileProp }: DesktopAppsG
             );
           }
 
-          // Desktop App Item
           const reg = APP_REGISTRY[item.app];
           const Icon = item.app === "browser" && isWin ? GIconChrome : reg?.icon;
           const label =
@@ -915,7 +853,6 @@ export default function DesktopAppsGrid({ isMobile: isMobileProp }: DesktopAppsG
                     />
                   ) : null}
 
-                  {/* Windows-style shortcut arrow indicator */}
                   {(item.id.startsWith("shortcut-") || (item as any).isShortcut) && (
                     <div className="absolute -bottom-1 -left-1 w-3.5 h-3.5 rounded-[2px] bg-white text-[#0078d7] flex items-center justify-center shadow-xs border border-black/30 pointer-events-none z-10">
                       <svg className="w-2.5 h-2.5 fill-current" viewBox="0 0 16 16">
@@ -979,15 +916,11 @@ export default function DesktopAppsGrid({ isMobile: isMobileProp }: DesktopAppsG
         })}
       </div>
 
-      {/* Floating Drag Clone: Follows cursor at 60/120fps with target indicators */}
       {renderFloatingClone(dragState, cloneRef, isWin)}
     </>
   );
 }
 
-/**
- * High-performance hardware-accelerated floating drag clone.
- */
 function renderFloatingClone(
   dragState: DragState | null,
   ref?: React.RefObject<HTMLDivElement | null>,

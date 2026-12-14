@@ -30,15 +30,12 @@ export default function WinTaskbarSettingsModal() {
 
   return (
     <div className="fixed inset-0 z-[10000] flex items-center justify-center bg-black/60 backdrop-blur-md p-3 sm:p-4 select-none">
-      {/* Backdrop */}
       <div className="absolute inset-0" onClick={closeTaskbarSettingsModal} />
 
-      {/* Main Settings Card */}
       <div
         className="relative w-full max-w-lg max-h-[88vh] bg-[#141a29]/95 backdrop-blur-3xl rounded-2xl border border-white/18 shadow-[0_24px_70px_rgba(0,0,0,0.85)] ring-1 ring-white/10 flex flex-col overflow-hidden text-white font-sans z-10 animate-fade-in"
         style={{ animation: "menuOpen 180ms cubic-bezier(.16,1,.3,1) both" }}
       >
-        {/* Header */}
         <div className="flex items-center justify-between p-4 sm:p-5 border-b border-white/10 shrink-0">
           <div className="flex items-center gap-2.5">
             <div className="w-8 h-8 rounded-xl bg-sky-500/20 text-sky-400 flex items-center justify-center">
@@ -66,9 +63,7 @@ export default function WinTaskbarSettingsModal() {
           </button>
         </div>
 
-        {/* Scrollable Settings Options matching Windows 11 Reference */}
         <div className="p-4 sm:p-5 overflow-y-auto thin-scroll space-y-4 flex-1">
-          {/* 1. Taskbar alignment */}
           <div className="flex flex-col gap-1.5 pb-3 border-b border-white/10">
             <label className="text-xs sm:text-sm font-semibold text-white/95">
               Taskbar alignment
@@ -87,7 +82,6 @@ export default function WinTaskbarSettingsModal() {
             />
           </div>
 
-          {/* 2. Toggle Switches List matching the exact user screenshot */}
           <div className="space-y-3 pt-1">
             {[
               {
@@ -170,7 +164,6 @@ export default function WinTaskbarSettingsModal() {
           </div>
         </div>
 
-        {/* Footer */}
         <div className="flex items-center justify-between px-5 py-3 border-t border-white/10 bg-black/30 shrink-0">
           <div className="text-[10px] text-white/40 font-mono">
             Windows 11 Experience Pack · v2.5

@@ -53,9 +53,6 @@ const ROLE_OPTIONS = [
   { id: "Visitor", label: "Visitor", Icon: GIconPerson },
 ];
 
-/**
- * Client-side image resize helper to keep uploaded photos lightweight (<15KB)
- */
 function resizeImageToDataUrl(file: File, maxDim = 128): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
@@ -113,7 +110,6 @@ export default function Guestbook() {
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
 
-  // Profile customizer state
   const [profileMode, setProfileMode] = useState<"avatar" | "photo">(() => {
     try {
       const saved = localStorage.getItem("os_guestbook_profile");
@@ -154,7 +150,6 @@ export default function Guestbook() {
     return "";
   });
 
-  // User reactions tracked locally so they can react once and remove their reaction
   const [userReactions, setUserReactions] = useState<Record<string, boolean>>(() => {
     try {
       return JSON.parse(localStorage.getItem("os_guestbook_user_reactions") || "{}");
@@ -190,7 +185,6 @@ export default function Guestbook() {
   const [customSeedInput, setCustomSeedInput] = useState("");
   const [message, setMessage] = useState("");
 
-  // Filters & sorting
   const [mobileTab, setMobileTab] = useState<"feed" | "sign">("feed");
   const [searchQuery, setSearchQuery] = useState("");
   const [filterRole, setFilterRole] = useState("All");
@@ -211,7 +205,6 @@ export default function Guestbook() {
     notify("Exported", "Guestbook ledger saved to Downloads.", "success");
   };
 
-  // Save profile changes to localStorage
   useEffect(() => {
     try {
       localStorage.setItem(
@@ -231,20 +224,17 @@ export default function Guestbook() {
     } catch {}
   }, [profileMode, name, role, link, location, customPhoto, selectedStyle, seed]);
 
-  // Save entries to localStorage
   useEffect(() => {
     try {
       localStorage.setItem("os_guestbook_saved", JSON.stringify(entries));
     } catch {}
   }, [entries]);
 
-  // Current avatar / photo identifier to submit
   const currentAvatarPayload =
     profileMode === "photo" && customPhoto.trim()
       ? customPhoto.trim()
       : `${selectedStyle}:${seed}`;
 
-  // Fetch entries from backend
   const fetchEntries = async () => {
     try {
       setLoading(true);
@@ -256,13 +246,11 @@ export default function Guestbook() {
         }
       }
     } catch {
-      // Retain offline entries from state
     } finally {
       setLoading(false);
     }
   };
 
-  // Real-time synchronization
   useEffect(() => {
     fetchEntries();
 
@@ -300,7 +288,6 @@ export default function Guestbook() {
     };
   }, [systemSounds, notify]);
 
-  // Randomize avatar seed
   const handleRandomizeAvatar = () => {
     if (systemSounds) soundFx.playPop();
     const presets = PRESET_SEEDS[selectedStyle] || PRESET_SEEDS.lorelei;
@@ -310,7 +297,6 @@ export default function Guestbook() {
     setCustomSeedInput("");
   };
 
-  // Handle local photo upload
   const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -325,7 +311,6 @@ export default function Guestbook() {
     }
   };
 
-  // Submit new guestbook entry
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const cleanName = name.trim();
@@ -367,7 +352,6 @@ export default function Guestbook() {
         notify("Validation Error", errMsg, "warning");
       }
     } catch {
-      // Local session signature fallback
       const fallbackEntry: GuestbookEntry = {
         id: `local-${Date.now()}`,
         name: cleanName,
@@ -388,7 +372,6 @@ export default function Guestbook() {
     }
   };
 
-  // Heart an entry or toggle off/remove reaction
   const handleReact = async (id: string, e: React.MouseEvent) => {
     e.stopPropagation();
     if (systemSounds) soundFx.playPop();
@@ -396,7 +379,6 @@ export default function Guestbook() {
     const alreadyReacted = Boolean(userReactions[id]);
 
     if (alreadyReacted) {
-      // User removes reaction
       setUserReactions((prev) => {
         const next = { ...prev };
         delete next[id];
@@ -424,7 +406,6 @@ export default function Guestbook() {
       return;
     }
 
-    // User adds reaction (react once, cannot duplicate)
     setUserReactions((prev) => {
       const next = { ...prev, [id]: true };
       try {
@@ -450,7 +431,6 @@ export default function Guestbook() {
     notify("Heart Added", "Thank you for supporting this signature!", "add", 1800);
   };
 
-  // Delete an entry
   const handleDelete = async (id: string, authorName: string, e: React.MouseEvent) => {
     e.stopPropagation();
     if (systemSounds) soundFx.playClose();
@@ -463,7 +443,6 @@ export default function Guestbook() {
     } catch {}
   };
 
-  // Copy entry text
   const handleCopy = (item: GuestbookEntry, e: React.MouseEvent) => {
     e.stopPropagation();
     if (systemSounds) soundFx.playPop();
@@ -473,7 +452,6 @@ export default function Guestbook() {
     setTimeout(() => setCopiedId(null), 2000);
   };
 
-  // Filtered and sorted entries
   const displayedEntries = useMemo(() => {
     const q = searchQuery.toLowerCase().trim();
     let list = entries.filter((e) => {
@@ -499,7 +477,6 @@ export default function Guestbook() {
     return list;
   }, [entries, searchQuery, filterRole, sortBy]);
 
-  // Current preview image src
   const activePreviewSrc = useMemo(() => {
     if (profileMode === "photo" && customPhoto.trim()) {
       return customPhoto.trim();
@@ -511,7 +488,6 @@ export default function Guestbook() {
 
   return (
     <div className="flex flex-col h-full bg-[#0c0e14] text-white text-xs select-none overflow-hidden">
-      {/* Top Header Bar */}
       <div className="sticky top-0 z-20 flex items-center justify-between border-b border-white/[0.08] px-4 py-3 bg-[#0c0e14]/95 backdrop-blur-md shrink-0">
         <div className="space-y-0.5">
           <div className="flex items-center gap-2">
@@ -545,7 +521,6 @@ export default function Guestbook() {
         </div>
       </div>
 
-      {/* Mobile Segmented View Switcher */}
       <div className="lg:hidden sticky top-[57px] z-10 flex items-center p-2 border-b border-white/[0.08] bg-[#0c0e14]/95 backdrop-blur-md shrink-0 gap-1.5">
         <button
           type="button"
@@ -579,15 +554,12 @@ export default function Guestbook() {
         </button>
       </div>
 
-      {/* Main 2-Column Body */}
       <div className="flex-1 grid grid-cols-1 lg:grid-cols-12 overflow-hidden">
-        {/* Left Column: Profile & Sign Form (Clean, Spacious & Organized) */}
         <div
           className={`lg:col-span-5 p-4 sm:p-5 border-b lg:border-b-0 lg:border-r border-white/[0.08] overflow-y-auto thin-scroll space-y-4 bg-white/[0.01] pb-24 lg:pb-6 ${
             mobileTab === "sign" ? "block" : "hidden lg:block"
           }`}
         >
-          {/* Header */}
           <div className="flex items-center justify-between pb-1 border-b border-white/[0.06]">
             <div>
               <h3 className="font-semibold text-white/95 text-xs flex items-center gap-1.5">
@@ -601,12 +573,10 @@ export default function Guestbook() {
           </div>
 
           <form onSubmit={handleSubmit} className="space-y-4">
-            {/* 1. Avatar Studio */}
             <div className="p-3.5 rounded-2xl border border-white/[0.08] bg-white/[0.02] space-y-3">
               <div className="flex items-center justify-between">
                 <span className="text-[11px] font-semibold text-white/90">1. Avatar Appearance</span>
 
-                {/* Vector vs Photo Mode Toggle */}
                 <div className="flex items-center gap-1 p-0.5 rounded-lg bg-black/40 border border-white/[0.08] text-[10px]">
                   <button
                     type="button"
@@ -633,7 +603,6 @@ export default function Guestbook() {
                 </div>
               </div>
 
-              {/* Avatar Row */}
               <div className="flex items-center gap-3">
                 <div
                   onClick={() => {
@@ -663,7 +632,6 @@ export default function Guestbook() {
                 <div className="flex-1 min-w-0 space-y-2">
                   {profileMode === "avatar" ? (
                     <>
-                      {/* Avatar Style Pills */}
                       <div className="flex items-center gap-1 overflow-x-auto thin-scroll pb-0.5">
                         {AVATAR_STYLES.map((st) => (
                           <button
@@ -686,7 +654,6 @@ export default function Guestbook() {
                         ))}
                       </div>
 
-                      {/* Quick Action Button & Custom Seed */}
                       <div className="flex items-center gap-1.5">
                         <button
                           type="button"
@@ -761,11 +728,9 @@ export default function Guestbook() {
               </div>
             </div>
 
-            {/* 2. Identity Details */}
             <div className="p-3.5 rounded-2xl border border-white/[0.08] bg-white/[0.02] space-y-3">
               <span className="text-[11px] font-semibold text-white/90 block">2. Identity & Background</span>
 
-              {/* Name */}
               <div className="space-y-1">
                 <label className="text-[10px] text-white/50 block font-medium">
                   Your Full Name <span className="text-rose-400">*</span>
@@ -782,7 +747,6 @@ export default function Guestbook() {
                 />
               </div>
 
-              {/* Role Selection Chips */}
               <div className="space-y-1">
                 <label className="text-[10px] text-white/50 block font-medium">
                   Role
@@ -810,7 +774,6 @@ export default function Guestbook() {
                 </div>
               </div>
 
-              {/* Website & Location (Clean 2-Column Row - Completely Optional) */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-0.5">
                 <div className="space-y-1">
                   <label className="text-[10px] text-white/50 flex items-center gap-1 font-medium">
@@ -844,7 +807,6 @@ export default function Guestbook() {
               </div>
             </div>
 
-            {/* 3. Message Body */}
             <div className="p-3.5 rounded-2xl border border-white/[0.08] bg-white/[0.02] space-y-2">
               <div className="flex items-center justify-between">
                 <label className="text-[11px] text-white/90 font-semibold block">
@@ -865,7 +827,6 @@ export default function Guestbook() {
               />
             </div>
 
-            {/* Validation Error Alert */}
             {formError && (
               <div className="p-2.5 rounded-xl bg-rose-500/15 border border-rose-500/30 text-rose-300 text-[11px] flex items-start gap-2">
                 <GIconCircleInfo size={14} className="text-rose-400 shrink-0 mt-0.5" />
@@ -873,7 +834,6 @@ export default function Guestbook() {
               </div>
             )}
 
-            {/* Submit Button */}
             <button
               type="submit"
               disabled={submitting || !name.trim() || !message.trim()}
@@ -885,11 +845,9 @@ export default function Guestbook() {
           </form>
         </div>
 
-        {/* Right Column: Ledger Feed */}
         <div className={`lg:col-span-7 flex flex-col h-full overflow-hidden bg-white/[0.01] ${
           mobileTab === "feed" ? "flex" : "hidden lg:flex"
         }`}>
-          {/* Top Filter & Search Bar */}
           <div className="p-3 border-b border-white/[0.08] space-y-2 bg-white/[0.015]">
             <div className="flex flex-wrap sm:flex-nowrap items-center gap-2">
               <div className="focus-stroke flex-1 min-w-[180px] flex items-center gap-2 bg-white/[0.03] px-3 py-1.5 rounded-xl border border-white/[0.08] transition-all focus-within:border-[#0091ff] focus-within:ring-2 focus-within:ring-[#0091ff]/40 focus-within:shadow-[0_0_14px_rgba(0,145,255,0.28)]">
@@ -903,7 +861,6 @@ export default function Guestbook() {
                 />
               </div>
 
-              {/* Segmented Sort Switcher */}
               <div className="flex items-center gap-0.5 p-0.5 rounded-xl bg-black/30 border border-white/[0.08] shrink-0 text-[10px]">
                 <button
                   onClick={() => setSortBy("newest")}
@@ -938,7 +895,6 @@ export default function Guestbook() {
               </div>
             </div>
 
-            {/* Role Filter Chips (Displayed when signatures exist) */}
             {entries.length > 0 && (
               <div className="flex items-center gap-1 overflow-x-auto thin-scroll pt-0.5">
                 <button
@@ -973,7 +929,6 @@ export default function Guestbook() {
             )}
           </div>
 
-          {/* Messages Feed */}
           <div className="flex-1 overflow-y-auto thin-scroll p-4 space-y-3">
             {loading && entries.length === 0 ? (
               <GuestbookListSkeleton count={4} />
@@ -1020,7 +975,6 @@ export default function Guestbook() {
                 const roleMeta = ROLE_OPTIONS.find((r) => r.id === item.role) || ROLE_OPTIONS[4];
                 const RoleIcon = roleMeta.Icon;
 
-                // Format and validate website link (strictly allow http/https only)
                 const formattedLink = (() => {
                   if (!item.link) return null;
                   const raw = item.link.trim();
@@ -1044,10 +998,8 @@ export default function Guestbook() {
                     key={item.id}
                     className="p-3.5 rounded-2xl border border-white/[0.08] bg-white/[0.02] hover:border-white/[0.16] hover:bg-white/[0.035] transition-all duration-200 group space-y-2.5"
                   >
-                    {/* Header */}
                     <div className="flex items-center justify-between gap-2">
                       <div className="flex items-center gap-2.5 min-w-0">
-                        {/* Profile Picture / Avatar */}
                         <div className="w-10 h-10 aspect-square rounded-xl border border-white/10 bg-black/40 p-0.5 shrink-0 overflow-hidden shadow-sm">
                           <img
                             src={avatarSrc}
@@ -1095,7 +1047,6 @@ export default function Guestbook() {
                         </div>
                       </div>
 
-                      {/* Date & Delete */}
                       <div className="flex items-center gap-2 shrink-0">
                         <span className="text-[10px] text-white/40 font-mono flex items-center gap-1">
                           <GIconClock size={11} />
@@ -1115,12 +1066,10 @@ export default function Guestbook() {
                       </div>
                     </div>
 
-                    {/* Message Body */}
                     <p className="text-white/80 text-[11px] leading-relaxed whitespace-pre-wrap pl-12">
                       {item.message}
                     </p>
 
-                    {/* Footer Actions */}
                     <div className="flex items-center justify-between pt-2 border-t border-white/[0.04] pl-12">
                       <div className="flex items-center gap-2">
                         <button

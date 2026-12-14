@@ -15,14 +15,8 @@ function isSafeHttpUrl(url: string): boolean {
   }
 }
 
-/**
- * Safely parses inline GitHub-flavored Markdown into React elements (zero dangerouslySetInnerHTML).
- * Supports: `inline code`, [label](url), bare https:// links, ***bold+italic***, **bold**, __bold__,
- * *italic*, _italic_, and ~~strikethrough~~.
- */
 function renderInline(text: string, keyPrefix: string): React.ReactNode[] {
   const nodes: React.ReactNode[] = [];
-  // Order matters: code spans first so formatting chars inside backticks stay literal.
   const pattern =
     /(`[^`\n]+`)|(\[([^\]]+)\]\((https?:\/\/[^\s)]+)\))|(\*\*\*(?:(?!\*\*\*).)+\*\*\*)|(\*\*(?:(?!\*\*).)+\*\*)|(__(?:(?!__).)+__)|(\*(?!\s)(?:(?!\*).)+(?<!\s)\*)|((?:^|[\s(])_(?!\s)[^_\n]+(?<!\s)_(?=$|[\s).,;:!?]))|(~~(?:(?!~~).)+~~)|(https?:\/\/[^\s<>()]+)/g;
 
@@ -34,7 +28,6 @@ function renderInline(text: string, keyPrefix: string): React.ReactNode[] {
     const full = match[0];
     let start = match.index;
 
-    // Handle leading whitespace/paren captured in italic _word_ group (match[9])
     let leadingChar = "";
     if (match[9] && /^[(\s]/.test(match[9])) {
       leadingChar = match[9][0];
@@ -48,7 +41,6 @@ function renderInline(text: string, keyPrefix: string): React.ReactNode[] {
     const tokenKey = `${keyPrefix}-${idx++}`;
 
     if (match[1]) {
-      // Inline code: `code`
       const codeText = match[1].slice(1, -1);
       nodes.push(
         <code
@@ -59,7 +51,6 @@ function renderInline(text: string, keyPrefix: string): React.ReactNode[] {
         </code>
       );
     } else if (match[2]) {
-      // Markdown link: [label](url)
       const label = match[3];
       const href = match[4];
       if (isSafeHttpUrl(href)) {
@@ -78,14 +69,12 @@ function renderInline(text: string, keyPrefix: string): React.ReactNode[] {
         nodes.push(label);
       }
     } else if (match[5]) {
-      // Bold + Italic: ***text***
       nodes.push(
         <strong key={tokenKey} className="font-semibold italic text-white">
           {renderInline(match[5].slice(3, -3), `${tokenKey}-bi`)}
         </strong>
       );
     } else if (match[6] || match[7]) {
-      // Bold: **text** or __text__
       const inner = (match[6] || match[7]).slice(2, -2);
       nodes.push(
         <strong key={tokenKey} className="font-semibold text-white">
@@ -93,7 +82,6 @@ function renderInline(text: string, keyPrefix: string): React.ReactNode[] {
         </strong>
       );
     } else if (match[8] || match[9]) {
-      // Italic: *text* or _text_
       const raw = match[9] ? match[9].slice(leadingChar.length) : match[8];
       const inner = raw.slice(1, -1);
       nodes.push(
@@ -102,14 +90,12 @@ function renderInline(text: string, keyPrefix: string): React.ReactNode[] {
         </em>
       );
     } else if (match[10]) {
-      // Strikethrough: ~~text~~
       nodes.push(
         <del key={tokenKey} className="line-through text-white/45">
           {renderInline(match[10].slice(2, -2), `${tokenKey}-del`)}
         </del>
       );
     } else if (match[11]) {
-      // Bare URL
       const href = match[11].replace(/[.,;:!?]+$/, "");
       const trailing = match[11].slice(href.length);
       if (isSafeHttpUrl(href)) {
@@ -152,7 +138,6 @@ type MdBlock =
   | { type: "paragraph"; lines: string[] };
 
 function parseBlocks(raw: string): MdBlock[] {
-  // 1. Normalize line endings and strip HTML comments (e.g. PR template <!-- hints -->)
   const cleaned = raw
     .replace(/\r\n/g, "\n")
     .replace(/<!--[\s\S]*?-->/g, "");
@@ -170,7 +155,6 @@ function parseBlocks(raw: string): MdBlock[] {
       continue;
     }
 
-    // Fenced code block ```
     const fenceMatch = trimmed.match(/^```([a-zA-Z0-9_-]*)\s*$/);
     if (fenceMatch) {
       const lang = fenceMatch[1] || "";
@@ -180,19 +164,17 @@ function parseBlocks(raw: string): MdBlock[] {
         codeLines.push(lines[i]);
         i++;
       }
-      if (i < lines.length) i++; // skip closing ```
+      if (i < lines.length) i++;
       blocks.push({ type: "code", lang, code: codeLines.join("\n") });
       continue;
     }
 
-    // Horizontal rule
     if (/^(-{3,}|\*{3,}|_{3,})$/.test(trimmed)) {
       blocks.push({ type: "hr" });
       i++;
       continue;
     }
 
-    // Heading (# .. ######)
     const headingMatch = trimmed.match(/^(#{1,6})\s+(.+)$/);
     if (headingMatch) {
       blocks.push({
@@ -204,7 +186,6 @@ function parseBlocks(raw: string): MdBlock[] {
       continue;
     }
 
-    // Blockquote (> ...)
     if (/^>\s?/.test(trimmed)) {
       const qLines: string[] = [];
       while (i < lines.length && /^>\s?/.test(lines[i].trim())) {
@@ -215,7 +196,6 @@ function parseBlocks(raw: string): MdBlock[] {
       continue;
     }
 
-    // Task list (- [x] ... or - [ ] ...)
     if (/^[-*+]\s+\[([ xX])\]\s*(.*)$/.test(trimmed)) {
       const items: { checked: boolean; text: string }[] = [];
       while (i < lines.length) {
@@ -230,7 +210,6 @@ function parseBlocks(raw: string): MdBlock[] {
       continue;
     }
 
-    // Unordered list (- ... / * ... / + ...)
     if (/^[-*+]\s*(.*)$/.test(trimmed) && /^[-*+](\s+|$)/.test(trimmed)) {
       const items: string[] = [];
       while (i < lines.length) {
@@ -239,7 +218,7 @@ function parseBlocks(raw: string): MdBlock[] {
         const m = t.match(/^[-*+](?:\s+(.*)|)$/);
         if (!m) break;
         const itemText = (m[1] || "").trim();
-        if (itemText) items.push(itemText); // skip blank placeholder "-" from PR templates
+        if (itemText) items.push(itemText);
         i++;
       }
       if (items.length > 0) {
@@ -248,7 +227,6 @@ function parseBlocks(raw: string): MdBlock[] {
       continue;
     }
 
-    // Ordered list (1. ...)
     if (/^\d+\.\s+(.+)$/.test(trimmed)) {
       const items: string[] = [];
       while (i < lines.length) {
@@ -263,7 +241,6 @@ function parseBlocks(raw: string): MdBlock[] {
       continue;
     }
 
-    // Paragraph (collect consecutive plain lines)
     const pLines: string[] = [];
     while (i < lines.length) {
       const t = lines[i].trim();
@@ -286,7 +263,6 @@ function parseBlocks(raw: string): MdBlock[] {
     }
   }
 
-  // Drop empty headings (e.g., an unfilled "## Description" followed immediately by "## Changes Made")
   return blocks.filter((b, idx) => {
     if (b.type !== "heading") return true;
     const next = blocks[idx + 1];

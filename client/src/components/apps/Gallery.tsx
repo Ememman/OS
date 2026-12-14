@@ -103,7 +103,6 @@ export default function Gallery() {
 
   return (
     <div className="flex flex-col h-full bg-[#0a0a0f] text-white select-none overflow-hidden">
-      {/* Sticky Gallery Header & Filter Pills */}
       <div className="flex flex-col xs:flex-row xs:items-center justify-between gap-2.5 p-3 sm:p-4 border-b border-white/10 bg-[#0c0d14]/95 backdrop-blur-md sticky top-0 z-20 shrink-0 shadow-sm">
         <div className="flex items-center gap-2.5">
           <div className="w-8 h-8 rounded-xl bg-accent/20 border border-accent/30 flex items-center justify-center text-accent shrink-0">
@@ -115,7 +114,6 @@ export default function Gallery() {
           </div>
         </div>
 
-        {/* Category Pills */}
         <div className="flex gap-1 overflow-x-auto no-scrollbar py-0.5">
           {tags.map((t) => (
             <button
@@ -137,7 +135,6 @@ export default function Gallery() {
         </div>
       </div>
 
-      {/* Grid Container */}
       <div className="flex-1 overflow-y-auto thin-scroll p-3.5 sm:p-5">
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
           {shown.map((g, i) => {
@@ -164,7 +161,6 @@ export default function Gallery() {
                   <div className="relative aspect-[16/10] p-4 flex flex-col justify-between overflow-hidden">
                     <div className="absolute inset-0 opacity-15 bg-[radial-gradient(#38bdf8_1px,transparent_1px)] [background-size:14px_14px]" />
 
-                    {/* Top Header: Tag on Left, Status Pill on Right */}
                     <div className="relative z-10 flex items-center justify-between gap-2">
                       <span className="px-2 py-0.5 rounded-lg text-[10px] font-semibold bg-black/60 backdrop-blur-md border border-white/15 text-white/90 shrink-0">
                         {g.tag}
@@ -181,7 +177,6 @@ export default function Gallery() {
                       </span>
                     </div>
 
-                    {/* Center Content: Status Badge + Title + Description */}
                     <div className="relative z-10 my-auto py-1.5">
                       {g.statusBadge && (
                         <div className="mb-1">
@@ -198,7 +193,6 @@ export default function Gallery() {
                       </p>
                     </div>
 
-                    {/* Bottom Notice */}
                     <div className="relative z-10 flex items-center justify-between text-[10px] text-white/40 pt-1.5 border-t border-white/5">
                       <span>{isEnhancement ? "Enhancement cycle active" : "Asset preparation underway"}</span>
                       <span className="text-accent group-hover:underline">Inspect →</span>
@@ -247,7 +241,6 @@ export default function Gallery() {
         </div>
       </div>
 
-      {/* Expanded Lightbox Modal */}
       <AnimatePresence>
         {currentItem && (
           <motion.div
@@ -258,12 +251,10 @@ export default function Gallery() {
             className="fixed inset-0 z-50 bg-black/90 backdrop-blur-md flex flex-col items-center justify-between p-3 sm:p-6"
             onClick={close}
           >
-            {/* Top Bar Controls */}
             <div
               className="w-full max-w-4xl flex items-center justify-between z-10 pb-2"
               onClick={(e) => e.stopPropagation()}
             >
-              {/* Photo Filter Pills (Only visible when image exists) */}
               {currentItem.src ? (
                 <div className="flex items-center gap-1 bg-white/10 p-1 rounded-xl backdrop-blur-md overflow-x-auto no-scrollbar">
                   <GIconSliders size={13} className="text-accent ml-1.5 mr-0.5 shrink-0" />
@@ -290,7 +281,6 @@ export default function Gallery() {
                 </div>
               )}
 
-              {/* Action Buttons */}
               <div className="flex items-center gap-1.5">
                 {currentItem.src && (
                   <button
@@ -327,7 +317,6 @@ export default function Gallery() {
               </div>
             </div>
 
-            {/* Center Image or Status Inspector with Nav Buttons */}
             <div className="relative w-full max-w-4xl flex-1 flex items-center justify-center my-2 overflow-hidden">
               <button
                 onClick={(e) => {
@@ -405,7 +394,6 @@ export default function Gallery() {
               </button>
             </div>
 
-            {/* Bottom Caption & Controls */}
             <div className="text-center z-10" onClick={(e) => e.stopPropagation()}>
               <p className="text-xs sm:text-sm text-white/90 font-medium">
                 {currentItem.caption} · <span className="text-accent">{currentItem.tag}</span>

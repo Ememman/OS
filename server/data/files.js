@@ -1,6 +1,3 @@
-/**
- * Portfolio OS Virtual Cloud Drive Initial Files
- */
 export const initialCloudFiles = [
   {
     id: "file-about",

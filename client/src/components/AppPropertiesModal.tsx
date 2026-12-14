@@ -95,7 +95,6 @@ export default function AppPropertiesModal() {
               : "rounded-3xl bg-[#1e2029]/95 border border-white/20 text-white/95 shadow-[0_28px_80px_rgba(0,0,0,0.9)] backdrop-blur-2xl"
           }`}
         >
-          {/* Header Titlebar */}
           <div className="flex items-center justify-between px-4 py-2.5 border-b border-white/10 shrink-0 bg-white/5">
             <div className="flex items-center gap-2 min-w-0">
               <div
@@ -116,7 +115,6 @@ export default function AppPropertiesModal() {
             </button>
           </div>
 
-          {/* Windows / macOS Tab Headers */}
           <div className="flex items-center gap-1 px-4 pt-2 border-b border-white/10 bg-black/20 shrink-0 overflow-x-auto no-scrollbar">
             {[
               { id: "general", label: "General" },
@@ -138,7 +136,6 @@ export default function AppPropertiesModal() {
             ))}
           </div>
 
-          {/* Modal Tab Body */}
           <div className="p-4 sm:p-5 overflow-y-auto thin-scroll flex-1 space-y-4 text-xs">
             {activeTab === "general" && (
               <>
@@ -189,7 +186,6 @@ export default function AppPropertiesModal() {
                   </div>
                 </div>
 
-                {/* Attributes Checkboxes */}
                 <div className="pt-2">
                   <div className="text-[10px] uppercase font-semibold text-white/40 tracking-wider mb-2">Attributes</div>
                   <div className="flex items-center gap-6">
@@ -331,7 +327,6 @@ export default function AppPropertiesModal() {
             )}
           </div>
 
-          {/* Dialog Action Buttons */}
           <div className="flex items-center justify-end gap-2 px-4 py-3 border-t border-white/10 bg-black/25 shrink-0">
             <button
               onClick={handleOk}

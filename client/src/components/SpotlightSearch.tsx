@@ -69,7 +69,6 @@ export default function SpotlightSearch() {
   const inputRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
 
-  // Focus input when opened
   useEffect(() => {
     if (spotlightOpen) {
       setQuery("");
@@ -78,7 +77,6 @@ export default function SpotlightSearch() {
     }
   }, [spotlightOpen]);
 
-  // System actions available in spotlight
   const ACTIONS = useMemo(
     () => [
       {
@@ -157,7 +155,6 @@ export default function SpotlightSearch() {
     });
   }, [osMode]);
 
-  // Filter items
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     if (!q) {
@@ -208,12 +205,10 @@ export default function SpotlightSearch() {
     return [...apps, ...actions, ...projects, ...files];
   }, [query, ACTIONS, openApp, appList]);
 
-  // Keep selected index within bounds
   useEffect(() => {
     setSelectedIdx((prev) => Math.min(prev, Math.max(0, filtered.length - 1)));
   }, [filtered.length]);
 
-  // Scroll selected item into view
   useEffect(() => {
     const el = listRef.current?.children[selectedIdx] as HTMLElement;
     el?.scrollIntoView({ block: "nearest" });
@@ -265,7 +260,6 @@ export default function SpotlightSearch() {
             className="w-full max-w-xl glass rounded-2xl border border-white/15 focus-within:border-[#0091ff] focus-within:ring-2 focus-within:ring-[#0091ff]/40 focus-within:shadow-[0_0_24px_rgba(0,145,255,0.3)] shadow-2xl overflow-hidden flex flex-col origin-top transition-all duration-150"
             onClick={(e) => e.stopPropagation()}
           >
-        {/* Search Header */}
         <div className="flex items-center gap-3 px-4 py-3 border-b border-white/10 bg-white/5 focus-within:bg-white/[0.08] transition-all">
           <GIconSearch size={18} className="text-white/40 shrink-0" />
           <input
@@ -293,7 +287,6 @@ export default function SpotlightSearch() {
           </div>
         </div>
 
-        {/* Search Results List */}
         <div ref={listRef} className="max-h-90 overflow-y-auto thin-scroll p-2 space-y-1">
           {filtered.length === 0 ? (
             <div className="py-12 text-center text-white/40 text-xs">
@@ -348,7 +341,6 @@ export default function SpotlightSearch() {
           )}
         </div>
 
-        {/* Footer Info */}
         <div className="px-4 py-2 border-t border-white/8 bg-black/20 flex items-center justify-between text-[11px] text-white/35">
           <div className="flex items-center gap-3">
             <span className="flex items-center gap-0.5">

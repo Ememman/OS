@@ -52,11 +52,9 @@ export default function PowerOffScreen() {
         booting ? "opacity-0" : "opacity-100"
       }`}
     >
-      {/* Ambient background glow */}
       <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,_var(--tw-gradient-stops))] from-white/[0.03] via-transparent to-transparent pointer-events-none" />
 
       <div className="relative z-10 flex flex-col items-center max-w-sm text-center space-y-6">
-        {/* Glowing Power Button */}
         <button
           onClick={handlePowerOn}
           title="Turn On Portfolio OS"
@@ -78,7 +76,6 @@ export default function PowerOffScreen() {
           </p>
         </div>
 
-        {/* Action Buttons */}
         <div className="flex flex-col sm:flex-row items-center gap-2.5 w-full pt-2">
           <button
             onClick={handlePowerOn}

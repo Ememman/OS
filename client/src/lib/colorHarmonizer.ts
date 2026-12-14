@@ -1,9 +1,3 @@
-/**
- * Adaptive UI/UX Color Harmonizer for Portfolio OS
- * Calibrates any user-picked color to be eye-friendly, WCAG compliant,
- * and harmoniously blended across dark and light glassmorphism themes.
- */
-
 export interface RGB {
   r: number;
   g: number;
@@ -11,40 +5,35 @@ export interface RGB {
 }
 
 export interface HSL {
-  h: number; // 0 - 360
-  s: number; // 0 - 100
-  l: number; // 0 - 100
+  h: number;
+  s: number;
+  l: number;
 }
 
 export interface HarmonizedPalette {
-  raw: string; // original input
-  rgb: string; // "r g b" format for CSS rgb(var(--accent))
-  hex: string; // "#rrggbb"
+  raw: string;
+  rgb: string;
+  hex: string;
   hsl: HSL;
   contrastText: "#ffffff" | "#0b0f19";
   hoverRgb: string;
   activeRgb: string;
-  subtle: string; // "rgba(r, g, b, 0.15)"
-  border: string; // "rgba(r, g, b, 0.32)"
+  subtle: string;
+  border: string;
   glow: string;
   gradient: string;
-  wcagContrast: string; // e.g. "6.8:1"
+  wcagContrast: string;
   mode: "dark" | "night" | "light";
 }
 
-/**
- * Parse any raw color input (space-separated "r g b", hex "#rgb", "#rrggbb", or "rgb(r,g,b)")
- */
 export function parseColor(input: string): RGB {
   const trimmed = input.trim();
 
-  // 1. Space-separated "232 84 63"
   const spaceParts = trimmed.split(/\s+/).map(Number);
   if (spaceParts.length === 3 && spaceParts.every((n) => !isNaN(n) && n >= 0 && n <= 255)) {
     return { r: spaceParts[0], g: spaceParts[1], b: spaceParts[2] };
   }
 
-  // 2. Hex formats: "#fff", "#ffffff", "fff", "ffffff"
   let cleanHex = trimmed.startsWith("#") ? trimmed.slice(1) : trimmed;
   if (cleanHex.length === 3) {
     cleanHex = cleanHex
@@ -60,7 +49,6 @@ export function parseColor(input: string): RGB {
     };
   }
 
-  // 3. rgb(r, g, b)
   const rgbMatch = trimmed.match(/^rgb\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*\)$/i);
   if (rgbMatch) {
     return {
@@ -70,13 +58,9 @@ export function parseColor(input: string): RGB {
     };
   }
 
-  // Default fallback (Portfolio OS System Electric Blue)
   return { r: 59, g: 130, b: 246 };
 }
 
-/**
- * Convert RGB to HSL
- */
 export function rgbToHsl(rgb: RGB): HSL {
   const r = rgb.r / 255;
   const g = rgb.g / 255;
@@ -113,9 +97,6 @@ export function rgbToHsl(rgb: RGB): HSL {
   };
 }
 
-/**
- * Convert HSL to RGB
- */
 export function hslToRgb(hsl: HSL): RGB {
   const h = (hsl.h % 360) / 360;
   const s = Math.max(0, Math.min(100, hsl.s)) / 100;
@@ -146,17 +127,11 @@ export function hslToRgb(hsl: HSL): RGB {
   };
 }
 
-/**
- * Convert RGB to Hex string
- */
 export function rgbToHex(rgb: RGB): string {
   const toHex = (n: number) => Math.max(0, Math.min(255, n)).toString(16).padStart(2, "0");
   return `#${toHex(rgb.r)}${toHex(rgb.g)}${toHex(rgb.b)}`;
 }
 
-/**
- * Calculate WCAG Relative Luminance
- */
 export function getRelativeLuminance(rgb: RGB): number {
   const [rs, gs, bs] = [rgb.r / 255, rgb.g / 255, rgb.b / 255].map((c) =>
     c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4)
@@ -164,20 +139,12 @@ export function getRelativeLuminance(rgb: RGB): number {
   return 0.2126 * rs + 0.7152 * gs + 0.0722 * bs;
 }
 
-/**
- * Calculate WCAG Contrast Ratio between two relative luminances
- */
 export function getContrastRatio(l1: number, l2: number): number {
   const lighter = Math.max(l1, l2);
   const darker = Math.min(l1, l2);
   return (lighter + 0.05) / (darker + 0.05);
 }
 
-/**
- * Core Harmonization Algorithm:
- * Takes ANY raw user-picked color (even pure neon #00FF00, harsh electric yellow, or muddy brown)
- * and calibrates it into an eye-friendly, UI/UX harmonious palette that matches the OS theme mode.
- */
 export function harmonizeAccentColor(
   rawInput: string,
   modeOrNight: boolean | "dark" | "night" | "light" = "dark"
@@ -192,26 +159,18 @@ export function harmonizeAccentColor(
   const rawRgb = parseColor(rawInput);
   const hsl = rgbToHsl(rawRgb);
 
-  // 1. Balance Saturation (eliminates harsh neon glare without losing chromatic identity)
-  // Human eye is fatigued by 100% saturation on dark or light interfaces.
-  // We clamp saturation to a tasteful, rich range [58%, 86%].
   let targetS = hsl.s;
   if (targetS > 86) {
-    targetS = 84; // Soften extreme neon
+    targetS = 84;
   } else if (targetS < 45 && hsl.l < 90 && hsl.l > 10) {
-    targetS = 58; // Give subtle vibrancy to washed out muddy tones
+    targetS = 58;
   }
 
-  // 2. Calibrate Lightness based on Hue & Theme Mode (Dark vs Night vs Light)
-  // High-luminance hues (Yellow, Lime, Green, Mint, Cyan: 45-190 deg) have high inherent sRGB luminance (green = 71.5%).
-  // Blues and Violets (210-275 deg) have naturally low luminance.
   let targetL = hsl.l;
   const isHighLuminanceHue = hsl.h >= 45 && hsl.h <= 190;
   const isBlueOrViolet = hsl.h >= 210 && hsl.h <= 275;
 
   if (mode === "night") {
-    // NIGHT MODE:
-    // Pure OLED pitch black background — gentle luminous tones with zero eye fatigue
     if (isHighLuminanceHue) {
       targetL = Math.max(50, Math.min(60, targetL));
     } else if (isBlueOrViolet) {
@@ -220,8 +179,6 @@ export function harmonizeAccentColor(
       targetL = Math.max(54, Math.min(66, targetL));
     }
   } else if (mode === "light") {
-    // LIGHT MODE:
-    // Deeper tone for clean contrast against light frosted surfaces
     if (isHighLuminanceHue) {
       targetL = Math.max(34, Math.min(44, targetL));
     } else if (isBlueOrViolet) {
@@ -230,8 +187,6 @@ export function harmonizeAccentColor(
       targetL = Math.max(38, Math.min(48, targetL));
     }
   } else {
-    // DARK MODE:
-    // Deep charcoal & slate glass (#080c16) — vibrant, punchy contrast
     if (isHighLuminanceHue) {
       targetL = Math.max(48, Math.min(58, targetL));
     } else if (isBlueOrViolet) {
@@ -251,21 +206,17 @@ export function harmonizeAccentColor(
   const hex = rgbToHex(harmonizedRgb);
   const rgbString = `${harmonizedRgb.r} ${harmonizedRgb.g} ${harmonizedRgb.b}`;
 
-  // 3. Optimal Contrast Text: Determine whether text ON TOP of this accent should be white or dark
   const lum = getRelativeLuminance(harmonizedRgb);
   const whiteLum = 1.0;
-  const darkLum = getRelativeLuminance({ r: 11, g: 15, b: 25 }); // #0b0f19
+  const darkLum = getRelativeLuminance({ r: 11, g: 15, b: 25 });
 
   const whiteContrast = getContrastRatio(whiteLum, lum);
   const darkContrast = getContrastRatio(lum, darkLum);
 
-  // Pick the text color that yields the higher contrast ratio for maximum WCAG legibility
   const contrastText: "#ffffff" | "#0b0f19" =
     darkContrast > whiteContrast ? "#0b0f19" : "#ffffff";
   const activeRatio = Math.max(whiteContrast, darkContrast);
 
-  // 4. Hover & Active (Clicking) States
-  // Hover: brighter with glowing lift
   const hoverHsl: HSL = {
     h: harmonizedHsl.h,
     s: Math.min(95, harmonizedHsl.s + 4),
@@ -276,7 +227,6 @@ export function harmonizeAccentColor(
   const hoverRgbObj = hslToRgb(hoverHsl);
   const hoverRgb = `${hoverRgbObj.r} ${hoverRgbObj.g} ${hoverRgbObj.b}`;
 
-  // Active / Clicking: deeper, saturated pressed tone
   const activeHsl: HSL = {
     h: harmonizedHsl.h,
     s: Math.min(100, harmonizedHsl.s + 6),
@@ -287,7 +237,6 @@ export function harmonizeAccentColor(
   const activeRgbObj = hslToRgb(activeHsl);
   const activeRgb = `${activeRgbObj.r} ${activeRgbObj.g} ${activeRgbObj.b}`;
 
-  // 5. Secondary analogous hue for harmonious gradients
   const gradientHsl: HSL = {
     h: (harmonizedHsl.h + 20) % 360,
     s: harmonizedHsl.s,
@@ -312,9 +261,6 @@ export function harmonizeAccentColor(
   };
 }
 
-/**
- * Apply the harmonized palette directly to the document root element
- */
 export function applyHarmonizedPaletteToDoc(
   palette: HarmonizedPalette,
   modeOrNight: boolean | "dark" | "night" | "light" = "dark"
@@ -338,27 +284,23 @@ export function applyHarmonizedPaletteToDoc(
   root.style.setProperty("--accent-glow", palette.glow);
   root.style.setProperty("--accent-gradient", palette.gradient);
 
-  // Set theme attributes and classes
   root.setAttribute("data-theme", mode);
   root.classList.remove("dark-theme", "night-theme", "light-theme");
   root.classList.add(`${mode}-theme`);
 
   if (mode === "night") {
-    // Night Mode: OLED pitch black obsidian glass, ultra-soft glow, zero eye strain
     root.style.setProperty("--glass", "5 7 12");
     root.style.setProperty("--surface-border", "rgba(255, 255, 255, 0.08)");
     root.style.setProperty("--surface-shadow", "0 24px 80px rgba(0, 0, 0, 0.85)");
     root.style.setProperty("--theme-bg", "#020408");
     root.style.setProperty("--theme-text", "#e2e8f0");
   } else if (mode === "light") {
-    // Light Mode: Clean frosted glass
     root.style.setProperty("--glass", "248 250 252");
     root.style.setProperty("--surface-border", "rgba(0, 0, 0, 0.12)");
     root.style.setProperty("--surface-shadow", "0 20px 50px rgba(0, 0, 0, 0.18)");
     root.style.setProperty("--theme-bg", "#f1f5f9");
     root.style.setProperty("--theme-text", "#0f172a");
   } else {
-    // Dark Mode: Deep charcoal & modern slate glass
     root.style.setProperty("--glass", "15 22 36");
     root.style.setProperty("--surface-border", "rgba(255, 255, 255, 0.13)");
     root.style.setProperty("--surface-shadow", "0 20px 60px rgba(0, 0, 0, 0.48)");

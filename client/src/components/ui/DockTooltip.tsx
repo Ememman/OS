@@ -95,7 +95,6 @@ export default function DockTooltip({ tooltip, placement = "top" }: DockTooltipP
               </span>
             )}
 
-            {/* Speech-bubble pointer caret */}
             {placement === "top" && (
               <span
                 aria-hidden="true"

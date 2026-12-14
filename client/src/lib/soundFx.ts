@@ -1,6 +1,3 @@
-// Synthetic Web Audio API Sound Effects Engine
-// Completely self-contained: no external files or network requests required.
-
 let audioCtx = null;
 
 function getAudioContext() {
@@ -18,7 +15,6 @@ function getAudioContext() {
 }
 
 export const soundFx = {
-  // Soft glass chime when a window opens
   playOpen() {
     try {
       const ctx = getAudioContext();
@@ -32,11 +28,11 @@ export const soundFx = {
       osc1.type = "sine";
       osc2.type = "triangle";
 
-      osc1.frequency.setValueAtTime(523.25, now); // C5
-      osc1.frequency.exponentialRampToValueAtTime(783.99, now + 0.12); // G5
+      osc1.frequency.setValueAtTime(523.25, now);
+      osc1.frequency.exponentialRampToValueAtTime(783.99, now + 0.12);
 
-      osc2.frequency.setValueAtTime(659.25, now + 0.04); // E5
-      osc2.frequency.exponentialRampToValueAtTime(1046.5, now + 0.16); // C6
+      osc2.frequency.setValueAtTime(659.25, now + 0.04);
+      osc2.frequency.exponentialRampToValueAtTime(1046.5, now + 0.16);
 
       gain.gain.setValueAtTime(0.001, now);
       gain.gain.linearRampToValueAtTime(0.07, now + 0.03);
@@ -51,11 +47,9 @@ export const soundFx = {
       osc1.stop(now + 0.28);
       osc2.stop(now + 0.28);
     } catch {
-      // Audio context may be restricted before user gesture
     }
   },
 
-  // Subtle acoustic close
   playClose() {
     try {
       const ctx = getAudioContext();
@@ -80,7 +74,6 @@ export const soundFx = {
     } catch {}
   },
 
-  // Minimize sound
   playMinimize() {
     try {
       const ctx = getAudioContext();
@@ -105,7 +98,6 @@ export const soundFx = {
     } catch {}
   },
 
-  // Gentle mechanical click
   playClick() {
     try {
       const ctx = getAudioContext();
@@ -154,7 +146,6 @@ export const soundFx = {
     } catch {}
   },
 
-  // Notification chime
   playNotification() {
     try {
       const ctx = getAudioContext();
@@ -168,8 +159,8 @@ export const soundFx = {
       osc1.type = "sine";
       osc2.type = "sine";
 
-      osc1.frequency.setValueAtTime(587.33, now); // D5
-      osc2.frequency.setValueAtTime(880, now + 0.08); // A5
+      osc1.frequency.setValueAtTime(587.33, now);
+      osc2.frequency.setValueAtTime(880, now + 0.08);
 
       gain.gain.setValueAtTime(0.001, now);
       gain.gain.linearRampToValueAtTime(0.08, now + 0.02);
@@ -186,14 +177,13 @@ export const soundFx = {
     } catch {}
   },
 
-  // Cheerful ascending major triad for success/achievement
   playSuccess() {
     try {
       const ctx = getAudioContext();
       if (!ctx) return;
       const now = ctx.currentTime;
 
-      const freqs = [523.25, 659.25, 783.99]; // C5, E5, G5
+      const freqs = [523.25, 659.25, 783.99];
       freqs.forEach((freq, idx) => {
         const osc = ctx.createOscillator();
         const gain = ctx.createGain();
@@ -213,7 +203,6 @@ export const soundFx = {
     } catch {}
   },
 
-  // Subtle paper/trash swoosh for delete actions
   playTrash() {
     try {
       const ctx = getAudioContext();

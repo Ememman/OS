@@ -1,8 +1,3 @@
-/**
- * OpenAPI 3.1.0 specification builder for Portfolio OS Backend API.
- * Served at GET /api/openapi.json and rendered interactively via Scalar at /docs & /api/docs.
- */
-
 const PROD_SERVER_URL = "https://portfolio-os-api-5c7z.onrender.com";
 const LOCAL_SERVER_URL = "http://localhost:4000";
 
@@ -202,7 +197,6 @@ export function buildOpenApiSpec(currentServerUrl) {
       },
     },
     paths: {
-      // ---------- System & Health ----------
       "/": {
         get: {
           tags: ["System & Health"],
@@ -377,7 +371,6 @@ export function buildOpenApiSpec(currentServerUrl) {
         },
       },
 
-      // ---------- Projects & Feedback ----------
       "/api/projects": {
         get: {
           tags: ["Projects & Feedback"],
@@ -442,7 +435,6 @@ export function buildOpenApiSpec(currentServerUrl) {
         },
       },
 
-      // ---------- Updates & Changelog ----------
       "/api/updates": {
         get: {
           tags: ["Updates & Changelog"],
@@ -528,7 +520,6 @@ export function buildOpenApiSpec(currentServerUrl) {
         },
       },
 
-      // ---------- Chat ----------
       "/api/chat/users": {
         get: {
           tags: ["Chat"],
@@ -575,7 +566,6 @@ export function buildOpenApiSpec(currentServerUrl) {
         },
       },
 
-      // ---------- Guestbook ----------
       "/api/guestbook": {
         get: {
           tags: ["Guestbook"],
@@ -634,7 +624,6 @@ export function buildOpenApiSpec(currentServerUrl) {
         },
       },
 
-      // ---------- Contact ----------
       "/api/contact": {
         post: {
           tags: ["Contact"],
@@ -664,7 +653,6 @@ export function buildOpenApiSpec(currentServerUrl) {
         },
       },
 
-      // ---------- Notes & Cloud Files ----------
       "/api/notes": {
         get: {
           tags: ["Notes & Cloud Files"],
@@ -753,7 +741,6 @@ export function buildOpenApiSpec(currentServerUrl) {
         },
       },
 
-      // ---------- CodePlay Snippets ----------
       "/api/snippets": {
         get: {
           tags: ["CodePlay Snippets"],
@@ -804,7 +791,6 @@ export function buildOpenApiSpec(currentServerUrl) {
         },
       },
 
-      // ---------- Arcade Leaderboard ----------
       "/api/games/leaderboard": {
         get: {
           tags: ["Arcade Leaderboard"],
@@ -830,7 +816,6 @@ export function buildOpenApiSpec(currentServerUrl) {
         },
       },
 
-      // ---------- Utilities & Proxies ----------
       "/api/search": {
         get: {
           tags: ["Utilities & Proxies"],

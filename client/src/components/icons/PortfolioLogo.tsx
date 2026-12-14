@@ -21,14 +21,12 @@ export const PortfolioLogo = ({
       {...props}
     >
       <defs>
-        {/* Soft ambient radial glow behind 3D </> mark */}
         <radialGradient id={id("glow")} cx="50%" cy="48%" r="48%">
           <stop offset="0%" stopColor="#3B82F6" stopOpacity="0.3" />
           <stop offset="65%" stopColor="#4F46E5" stopOpacity="0.1" />
           <stop offset="100%" stopColor="#020617" stopOpacity="0" />
         </radialGradient>
 
-        {/* Left chevron glossy 3D face (sky -> blue -> indigo) */}
         <linearGradient
           id={id("left-face")}
           x1="6"
@@ -43,7 +41,6 @@ export const PortfolioLogo = ({
           <stop offset="100%" stopColor="#4338CA" />
         </linearGradient>
 
-        {/* Right chevron glossy 3D face (sky -> royal blue -> indigo -> violet) */}
         <linearGradient
           id={id("right-face")}
           x1="63"
@@ -58,7 +55,6 @@ export const PortfolioLogo = ({
           <stop offset="100%" stopColor="#6D28D9" />
         </linearGradient>
 
-        {/* Upper specular glass sheen */}
         <linearGradient
           id={id("glass-sheen")}
           x1="50"
@@ -72,7 +68,6 @@ export const PortfolioLogo = ({
           <stop offset="100%" stopColor="#FFFFFF" stopOpacity="0" />
         </linearGradient>
 
-        {/* Left / front illuminated 3D bevel */}
         <linearGradient
           id={id("bevel-left")}
           x1="6"
@@ -86,7 +81,6 @@ export const PortfolioLogo = ({
           <stop offset="100%" stopColor="#1D4ED8" />
         </linearGradient>
 
-        {/* Right / deeper shadow 3D bevel */}
         <linearGradient
           id={id("bevel-right")}
           x1="63"
@@ -100,7 +94,6 @@ export const PortfolioLogo = ({
           <stop offset="100%" stopColor="#4C1D95" />
         </linearGradient>
 
-        {/* Inner shaded underside bevel */}
         <linearGradient
           id={id("bevel-inner")}
           x1="18"
@@ -114,7 +107,6 @@ export const PortfolioLogo = ({
           <stop offset="100%" stopColor="#1E1B4B" />
         </linearGradient>
 
-        {/* Center / slash luminous cyan-ice 3D face */}
         <linearGradient
           id={id("slash-face")}
           x1="58"
@@ -129,7 +121,6 @@ export const PortfolioLogo = ({
           <stop offset="100%" stopColor="#2563EB" />
         </linearGradient>
 
-        {/* Center / slash 3D extruded bevel */}
         <linearGradient
           id={id("slash-bevel")}
           x1="62"
@@ -143,7 +134,6 @@ export const PortfolioLogo = ({
           <stop offset="100%" stopColor="#1E3A8A" />
         </linearGradient>
 
-        {/* Outer floating drop shadow */}
         <filter
           id={id("shadow")}
           x="-25%"
@@ -160,7 +150,6 @@ export const PortfolioLogo = ({
           />
         </filter>
 
-        {/* Detail elevation shadow for the center / slash */}
         <filter
           id={id("detail-shadow")}
           x="-30%"
@@ -178,16 +167,11 @@ export const PortfolioLogo = ({
         </filter>
       </defs>
 
-      {/* Ambient radial glow for badge variant */}
       {variant === "badge" && (
         <circle cx="50" cy="50" r="46" fill={`url(#${id("glow")})`} />
       )}
 
-      {/* ============================= */}
-      {/* 3D SCULPTED < AND > CHEVRONS  */}
-      {/* ============================= */}
       <g filter={`url(#${id("shadow")})`}>
-        {/* --- Left Chevron < 3D Bevels --- */}
         <path
           d="M 18 50 L 36 33.5 L 36 39.8 L 18 56.3 Z"
           fill={`url(#${id("bevel-inner")})`}
@@ -200,17 +184,14 @@ export const PortfolioLogo = ({
           d="M 30 72.5 L 36 66.5 L 36 72.8 L 30 78.8 Z"
           fill={`url(#${id("bevel-right")})`}
         />
-        {/* Left Chevron Front Glossy Face */}
         <path
           d="M 6 50 L 30 27.5 L 36 33.5 L 18 50 L 36 66.5 L 30 72.5 Z"
           fill={`url(#${id("left-face")})`}
         />
-        {/* Left Chevron Upper Glass Sheen */}
         <path
           d="M 6 50 L 30 27.5 L 36 33.5 L 18 50 Z"
           fill={`url(#${id("glass-sheen")})`}
         />
-        {/* Crisp 3D Top Specular Edge */}
         <path
           d="M 7.5 48.6 L 30 28.4 L 35 33.4"
           stroke="#FFFFFF"
@@ -219,7 +200,6 @@ export const PortfolioLogo = ({
           strokeLinejoin="round"
           strokeOpacity="0.86"
         />
-        {/* Subtle front rim */}
         <path
           d="M 7.6 51.3 L 30 71.6 L 35 66.6"
           stroke="#BAE6FD"
@@ -229,7 +209,6 @@ export const PortfolioLogo = ({
           strokeOpacity="0.45"
         />
 
-        {/* --- Right Chevron > 3D Bevels --- */}
         <path
           d="M 64 33.5 L 82 50 L 82 56.3 L 64 39.8 Z"
           fill={`url(#${id("bevel-left")})`}
@@ -242,17 +221,14 @@ export const PortfolioLogo = ({
           d="M 94 50 L 70 72.5 L 70 78.8 L 94 56.3 Z"
           fill={`url(#${id("bevel-right")})`}
         />
-        {/* Right Chevron Front Glossy Face */}
         <path
           d="M 70 27.5 L 94 50 L 70 72.5 L 64 66.5 L 82 50 L 64 33.5 Z"
           fill={`url(#${id("right-face")})`}
         />
-        {/* Right Chevron Upper Glass Sheen */}
         <path
           d="M 70 27.5 L 94 50 L 82 50 L 64 33.5 Z"
           fill={`url(#${id("glass-sheen")})`}
         />
-        {/* Crisp 3D Top Specular Edge */}
         <path
           d="M 65 33.4 L 70 28.4 L 92.5 48.6"
           stroke="#FFFFFF"
@@ -261,7 +237,6 @@ export const PortfolioLogo = ({
           strokeLinejoin="round"
           strokeOpacity="0.82"
         />
-        {/* Subtle front rim */}
         <path
           d="M 65 66.6 L 70 71.6 L 92.4 51.3"
           stroke="#BAE6FD"
@@ -272,21 +247,15 @@ export const PortfolioLogo = ({
         />
       </g>
 
-      {/* ============================= */}
-      {/* 3D LUMINOUS CENTER SLASH /    */}
-      {/* ============================= */}
       <g filter={`url(#${id("detail-shadow")})`}>
-        {/* Right-side & bottom extruded 3D bevel */}
         <path
           d="M 62 17 L 62 23.3 L 46.5 86.3 L 38 86.3 L 38 80 L 46.5 80 Z"
           fill={`url(#${id("slash-bevel")})`}
         />
-        {/* Slash Front Luminous Glossy Face */}
         <path
           d="M 53.5 17 L 62 17 L 46.5 80 L 38 80 Z"
           fill={`url(#${id("slash-face")})`}
         />
-        {/* Top & Left Specular Glass Highlight */}
         <path
           d="M 61 17.9 L 54.1 17.9 L 41.8 67.8"
           stroke="#FFFFFF"
@@ -295,7 +264,6 @@ export const PortfolioLogo = ({
           strokeLinejoin="round"
           strokeOpacity="0.9"
         />
-        {/* Bottom rim bounce */}
         <path
           d="M 39.4 79.1 L 45.8 79.1"
           stroke="#E0F2FE"

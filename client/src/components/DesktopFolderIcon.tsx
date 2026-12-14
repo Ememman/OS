@@ -20,12 +20,9 @@ export default function DesktopFolderIcon({
   isSelected,
 }: DesktopFolderIconProps) {
   const { getAppBadge } = useOS();
-  // Mini-grid displays up to 9 apps (3x3)
   const displayApps = folder.apps.slice(0, 9);
-  // Subtle placeholders for remaining slots up to 9 to preserve neat 3x3 grid symmetry
   const emptySlots = Math.max(0, 9 - displayApps.length);
 
-  // Compute aggregate badges solely from nested apps with real notifications, or explicit positive folder badge
   const subAppBadges = folder.apps.reduce((sum, a) => sum + (getAppBadge(a.app)?.count || 0), 0);
   const totalBadge = subAppBadges > 0 ? subAppBadges : (typeof folder.badge === "number" && folder.badge > 0 ? folder.badge : 0);
 
@@ -40,9 +37,7 @@ export default function DesktopFolderIcon({
           : "border border-transparent hover:bg-white/5"
       }`}
     >
-      {/* Folder Container: Frosted Glass Squircle with floating notification badge */}
       <div className="relative w-12 h-12 sm:w-14 sm:h-14 shrink-0">
-        {/* Inner Glass Squircle with strict overflow-hidden so children NEVER overlap or stick out */}
         <motion.div
           whileHover={{ scale: 1.06, y: -1 }}
           whileTap={{ scale: 0.94 }}
@@ -53,7 +48,6 @@ export default function DesktopFolderIcon({
               : "bg-[#0b101c]/90 sm:bg-[#0b101c]/80 backdrop-blur-xl border-white/20 group-hover:border-white/40 group-hover:bg-[#0b101c]/95 shadow-xl shadow-black/60"
           }`}
         >
-          {/* 3x3 Mini App Grid cleanly scaled to fit 100% inside container boundaries */}
           <div className="grid grid-cols-3 gap-1 sm:gap-1.5 w-full h-full max-w-[34px] max-h-[34px] sm:max-w-[38px] sm:max-h-[38px] items-center justify-items-center">
             {displayApps.map((a) => {
               const reg = APP_REGISTRY[a.app];
@@ -78,7 +72,6 @@ export default function DesktopFolderIcon({
               );
             })}
 
-            {/* Faint subtle placeholder dots for empty slots - perfectly sized to never overflow */}
             {emptySlots > 0 &&
               Array.from({ length: emptySlots }).map((_, idx) => (
                 <div
@@ -89,7 +82,6 @@ export default function DesktopFolderIcon({
           </div>
         </motion.div>
 
-        {/* Vibrant Red Notification Badge with floating up/down motion: only displayed when there are real unread notifications */}
         {totalBadge > 0 && (
           <motion.div
             animate={{ y: [0, -3.5, 0] }}
@@ -101,7 +93,6 @@ export default function DesktopFolderIcon({
         )}
       </div>
 
-      {/* Folder Name Label */}
       <span
         className={`text-[10px] sm:text-[11px] font-medium text-center leading-tight px-1.5 py-0.5 rounded-md truncate max-w-full tracking-wide transition-colors ${
           isSelected

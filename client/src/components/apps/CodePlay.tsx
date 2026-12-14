@@ -50,11 +50,9 @@ export default function CodePlay() {
   const { systemSounds, notify } = useOS();
   const isMobile = useIsMobile();
 
-  // Active language
   const [selectedLang, setSelectedLang] = useState<SupportedLanguage>("web");
   const [activeTemplateId, setActiveTemplateId] = useState<string>("web-glass-card");
 
-  // Web sandbox states (HTML, CSS, JS)
   const [htmlCode, setHtmlCode] = useState<string>(TEMPLATES[0].html || "");
   const [cssCode, setCssCode] = useState<string>(TEMPLATES[0].css || "");
   const [jsCode, setJsCode] = useState<string>(TEMPLATES[0].js || "");
@@ -62,7 +60,6 @@ export default function CodePlay() {
   const [webSrcDoc, setWebSrcDoc] = useState<string>("");
   const [autoRunWeb, setAutoRunWeb] = useState<boolean>(true);
 
-  // Script code states for non-web languages (persisted per language)
   const [scriptCodes, setScriptCodes] = useState<Record<SupportedLanguage, string>>({
     web: "",
     javascript: TEMPLATES.find((t) => t.language === "javascript")?.code || "",
@@ -72,7 +69,6 @@ export default function CodePlay() {
     markdown: TEMPLATES.find((t) => t.language === "markdown")?.code || "",
   });
 
-  // UI / Display mode
   const [viewMode, setViewMode] = useState<ViewMode>(() =>
     typeof window !== "undefined" && window.innerWidth < 768 ? "editor" : "split"
   );
@@ -80,29 +76,24 @@ export default function CodePlay() {
   const [wordWrap, setWordWrap] = useState<boolean>(true);
   const [viewport, setViewport] = useState<ViewportSize>("desktop");
 
-  // Console & Execution Results
   const [outputLogs, setOutputLogs] = useState<LogEntry[]>([]);
   const [sqlResult, setSqlResult] = useState<SqlResult | null>(null);
   const [isRunning, setIsRunning] = useState<boolean>(false);
   const [execTime, setExecTime] = useState<number | null>(null);
   const [copied, setCopied] = useState<boolean>(false);
 
-  // DOM Refs for synchronized line-number scrolling
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const lineNumbersRef = useRef<HTMLDivElement>(null);
   const autoRunTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  // Initialize Web Sandbox srcDoc on mount
   useEffect(() => {
     const initialDoc = buildWebPreviewDoc(htmlCode, cssCode, jsCode);
     setWebSrcDoc(initialDoc);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Listen for console logs routed from the sandboxed iframe
   useEffect(() => {
     const handleFrameMessage = (event: MessageEvent) => {
-      // Sandboxed srcDoc iframes (without allow-same-origin) always have opaque origin "null"
       if (event.origin !== "null") return;
       if (event.data && event.data.type === "CODEPLAY_CONSOLE") {
         const { logType, args } = event.data;
@@ -123,12 +114,10 @@ export default function CodePlay() {
     return () => window.removeEventListener("message", handleFrameMessage);
   }, []);
 
-  // Filter templates for current language
   const availableTemplates = TEMPLATES.filter((t) => t.language === selectedLang);
   const activeTemplate =
     TEMPLATES.find((t) => t.id === activeTemplateId) || availableTemplates[0];
 
-  // Debounced Auto-refresh for Web sandbox
   const triggerWebAutoRun = useCallback(
     (h: string, c: string, j: string) => {
       if (!autoRunWeb) return;
@@ -140,7 +129,6 @@ export default function CodePlay() {
     [autoRunWeb]
   );
 
-  // Switch Language
   const handleSelectLanguage = (lang: SupportedLanguage) => {
     if (systemSounds) soundFx.playClick();
     setSelectedLang(lang);
@@ -152,7 +140,6 @@ export default function CodePlay() {
     setExecTime(null);
     setSqlResult(null);
 
-    // Default view mode: on mobile always start in editor; on desktop default to split
     setMobileTab("editor");
     if (isMobile) {
       setViewMode("editor");
@@ -161,7 +148,6 @@ export default function CodePlay() {
     }
   };
 
-  // Switch Template
   const handleSelectTemplate = (template: CodeTemplate) => {
     if (systemSounds) soundFx.playClick();
     setActiveTemplateId(template.id);
@@ -186,7 +172,6 @@ export default function CodePlay() {
     }
   };
 
-  // Reset current snippet / editor
   const handleReset = () => {
     if (systemSounds) soundFx.playClose();
     if (!activeTemplate) return;
@@ -210,7 +195,6 @@ export default function CodePlay() {
     setSqlResult(null);
   };
 
-  // Get current active editor code string
   const getCurrentCode = (): string => {
     if (selectedLang === "web") {
       if (activeWebTab === "html") return htmlCode;
@@ -220,7 +204,6 @@ export default function CodePlay() {
     return scriptCodes[selectedLang] || "";
   };
 
-  // Update current active editor code string
   const handleCodeChange = (val: string) => {
     if (selectedLang === "web") {
       if (activeWebTab === "html") {
@@ -238,14 +221,12 @@ export default function CodePlay() {
     }
   };
 
-  // Synchronize textarea scroll to line numbers gutter
   const handleSyncScroll = () => {
     if (textareaRef.current && lineNumbersRef.current) {
       lineNumbersRef.current.scrollTop = textareaRef.current.scrollTop;
     }
   };
 
-  // Key handling: Ctrl+Enter / Cmd+Enter to run, Tab indent
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
       e.preventDefault();
@@ -267,13 +248,11 @@ export default function CodePlay() {
     }
   };
 
-  // Execute Code based on active language
   const runActiveCode = async () => {
     if (systemSounds) soundFx.playPop();
     setIsRunning(true);
     setExecTime(null);
 
-    // On mobile, auto-switch to preview or console so output is immediately visible
     if (selectedLang === "web" || selectedLang === "markdown") {
       setMobileTab("preview");
       if (isMobile) setViewMode("preview");
@@ -300,7 +279,6 @@ export default function CodePlay() {
       setExecTime(durationMs);
       setIsRunning(false);
 
-      // Backend AST and complexity analysis enrichment
       fetch(`${API_URL}/api/snippets/run`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -347,7 +325,6 @@ export default function CodePlay() {
     }
   };
 
-  // Copy code to clipboard
   const handleCopy = () => {
     if (systemSounds) soundFx.playPop();
     let textToCopy = "";
@@ -362,7 +339,6 @@ export default function CodePlay() {
     setTimeout(() => setCopied(false), 2000);
   };
 
-  // Download / Export snippet
   const handleDownload = () => {
     if (systemSounds) soundFx.playPop();
     let content = "";
@@ -398,9 +374,7 @@ export default function CodePlay() {
 
   return (
     <div className="flex flex-col h-full bg-[#0a0a0f] text-white select-none w-full max-w-full overflow-hidden">
-      {/* 1. TOP HEADER & CONTROLS (Sticky Header) */}
       <div className="px-2.5 sm:px-3.5 py-1.5 sm:py-2 border-b border-white/10 flex items-center justify-between gap-1.5 sm:gap-2 bg-[#0a0a0f]/95 backdrop-blur-md shrink-0 sticky top-0 z-50 shadow-sm w-full max-w-full overflow-visible">
-        {/* On Mobile (< md): Interactive Template Dropdown directly in header */}
         <div className="md:hidden flex items-center gap-1.5 min-w-0 flex-1 mr-1.5 overflow-visible">
           <div className="w-7 h-7 rounded-lg bg-accent/20 border border-accent/30 flex items-center justify-center text-accent shrink-0">
             <GIconCode size={14} />
@@ -425,7 +399,6 @@ export default function CodePlay() {
           )}
         </div>
 
-        {/* On Desktop (md+): App Icon, Title, and Badge */}
         <div className="hidden md:flex items-center gap-2 min-w-0 flex-1">
           <div className="w-8 h-8 rounded-xl bg-accent/20 border border-accent/30 flex items-center justify-center text-accent shrink-0">
             <GIconCode size={15} />
@@ -445,9 +418,7 @@ export default function CodePlay() {
           </div>
         </div>
 
-        {/* Action Buttons */}
         <div className="flex items-center gap-1 shrink-0">
-          {/* Desktop View Mode Toggle (Hidden on mobile) */}
           <div className="hidden md:flex items-center bg-black/40 border border-white/10 rounded-lg p-0.5 mr-1">
             <button
               onClick={() => setViewMode("split")}
@@ -489,7 +460,6 @@ export default function CodePlay() {
             </button>
           </div>
 
-          {/* Reset Template */}
           <button
             onClick={handleReset}
             className="p-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-white/60 hover:text-white transition active:scale-95"
@@ -498,7 +468,6 @@ export default function CodePlay() {
             <GIconRotateRight size={13} />
           </button>
 
-          {/* Copy Code */}
           <button
             onClick={handleCopy}
             className="flex items-center gap-1 p-1.5 sm:px-2.5 sm:py-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-xs text-white/80 transition active:scale-95"
@@ -512,7 +481,6 @@ export default function CodePlay() {
             <span className="hidden sm:inline">{copied ? "Copied" : "Copy"}</span>
           </button>
 
-          {/* Export / Download - Hidden on mobile to keep top header collision-free */}
           <button
             onClick={handleDownload}
             className="hidden sm:flex p-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-white/60 hover:text-white transition active:scale-95 shrink-0"
@@ -521,7 +489,6 @@ export default function CodePlay() {
             <GIconDownload size={13} />
           </button>
 
-          {/* Run / Execute Button */}
           <button
             onClick={runActiveCode}
             disabled={isRunning}
@@ -534,7 +501,6 @@ export default function CodePlay() {
         </div>
       </div>
 
-      {/* 2. LANGUAGE SELECTOR BAR */}
       <div className="px-2.5 sm:px-3 py-1.5 bg-black/50 border-b border-white/5 flex items-center justify-between gap-2 overflow-x-auto thin-scroll">
         <div className="flex items-center gap-1 shrink-0">
           <span className="text-[10px] uppercase font-mono text-white/40 mr-1 hidden xs:inline">
@@ -559,7 +525,6 @@ export default function CodePlay() {
           })}
         </div>
 
-        {/* Web Auto-Run Toggle - Enhanced glass toggle switch */}
         {selectedLang === "web" && (
           <button
             type="button"
@@ -591,7 +556,6 @@ export default function CodePlay() {
         )}
       </div>
 
-      {/* 3A. DESKTOP TEMPLATES STRIP (md+) */}
       {availableTemplates.length > 0 && (
         <div className="hidden md:flex px-3 py-1.5 bg-black/25 border-b border-white/5 items-center gap-1.5 overflow-x-auto thin-scroll">
           <span className="text-[10px] uppercase font-mono text-white/40 mr-1 shrink-0 flex items-center gap-1">
@@ -617,9 +581,7 @@ export default function CodePlay() {
         </div>
       )}
 
-      {/* 3B. MOBILE UNIFIED TOOLBAR: FILE TABS / VIEW STATE & SWITCHER (< md) */}
       <div className="md:hidden px-2 py-1 bg-[#0b0c12] border-b border-white/10 flex items-center justify-between gap-1 shrink-0 w-full max-w-full overflow-hidden">
-        {/* Left: Web File Sub-tabs (html / css / js) if in web mode & in code editor view */}
         {selectedLang === "web" && mobileTab === "editor" ? (
           <div className="flex items-center gap-1 font-mono text-[11px] shrink-0">
             <button
@@ -692,7 +654,6 @@ export default function CodePlay() {
           </div>
         )}
 
-        {/* Right: View Switcher Segmented Control (Code | Preview | Logs) */}
         <div className="flex items-center bg-black/60 border border-white/10 rounded-lg p-0.5 shrink-0 ml-auto">
           <button
             type="button"
@@ -748,7 +709,6 @@ export default function CodePlay() {
         </div>
       </div>
 
-      {/* 4. DESKTOP WEB SUB-TABS (When in Web Mode on md+) */}
       {selectedLang === "web" && viewMode !== "preview" && (
         <div className="hidden md:flex px-3 py-1 bg-[#0b0c12] border-b border-white/10 items-center justify-between text-xs font-mono w-full max-w-full overflow-hidden shrink-0">
           <div className="flex items-center gap-2 shrink-0">
@@ -792,16 +752,13 @@ export default function CodePlay() {
         </div>
       )}
 
-      {/* 5. MAIN WORKSPACE (EDITOR + PREVIEW/OUTPUT) */}
       <div className="flex-1 flex flex-col md:flex-row min-h-0 overflow-hidden w-full max-w-full">
-        {/* LEFT PANE: CODE EDITOR */}
         <div
           className={`flex-1 flex-col min-w-0 border-b md:border-b-0 md:border-r border-white/10 bg-[#0d0e15] w-full max-w-full overflow-hidden ${
             mobileTab === "editor" ? "flex" : "hidden md:flex"
           } ${viewMode === "preview" ? "md:hidden" : ""}`}
         >
           <div className="flex-1 relative flex overflow-hidden min-h-0 w-full max-w-full focus-within:ring-1 focus-within:ring-[#3b82f6] focus-within:border-[#3b82f6]/40 transition-all">
-            {/* Line Numbers Gutter (Hidden on mobile when wrap is active to maximize width) */}
             <div
               ref={lineNumbersRef}
               className={`w-8 sm:w-12 py-2.5 sm:py-3 bg-black/35 border-r border-white/5 text-right pr-1.5 sm:pr-2 text-white/25 font-mono text-[11px] sm:text-xs select-none overflow-hidden leading-relaxed shrink-0 ${
@@ -813,7 +770,6 @@ export default function CodePlay() {
               ))}
             </div>
 
-            {/* Code Input Textarea with Word Wrap support */}
             <textarea
               ref={textareaRef}
               value={currentCode}
@@ -836,7 +792,6 @@ export default function CodePlay() {
             />
           </div>
 
-          {/* Status Bar */}
           <div className="px-2.5 sm:px-3 py-1 bg-black/30 border-t border-white/5 flex items-center justify-between text-[10px] text-white/40 font-mono shrink-0 w-full max-w-full overflow-hidden">
             <div className="flex items-center gap-1.5 sm:gap-2 truncate min-w-0">
               <span className="truncate">
@@ -850,7 +805,6 @@ export default function CodePlay() {
               </span>
             </div>
             <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-              {/* Word Wrap Toggle */}
               <button
                 type="button"
                 onClick={() => setWordWrap(!wordWrap)}
@@ -867,12 +821,10 @@ export default function CodePlay() {
 
               <span className="hidden sm:inline text-white/30">⌘ + Enter to execute</span>
 
-
-            </div>
+</div>
           </div>
         </div>
 
-        {/* RIGHT PANE: PREVIEW / OUTPUT CONSOLE / SQL TABLE */}
         <div
           className={`flex-col bg-black/40 min-h-0 relative overflow-hidden ${
             mobileTab === "editor" ? "hidden md:flex" : "flex flex-1 w-full"
@@ -880,7 +832,6 @@ export default function CodePlay() {
             viewMode === "preview" ? "md:flex-1 md:w-full" : "md:w-1/2 lg:w-7/12"
           }`}
         >
-          {/* Header Bar for Output Pane */}
           <div className="px-3 py-2 border-b border-white/10 hidden md:flex items-center justify-between bg-black/30 shrink-0">
             <div className="flex items-center gap-2 text-xs text-white/80">
               <button
@@ -924,9 +875,7 @@ export default function CodePlay() {
               )}
             </div>
 
-            {/* Controls for Web / Terminal */}
             <div className="flex items-center gap-2">
-              {/* Responsive Device Toggles for Web Preview (Hidden on mobile) */}
               {selectedLang === "web" && (mobileTab === "preview" || viewMode !== "console") && (
                 <div className="hidden sm:flex items-center bg-black/50 border border-white/10 rounded-md p-0.5 text-[10px] font-mono">
                   <button
@@ -965,7 +914,6 @@ export default function CodePlay() {
                 </div>
               )}
 
-              {/* Clear Output logs */}
               {outputLogs.length > 0 && (
                 <button
                   type="button"
@@ -979,9 +927,7 @@ export default function CodePlay() {
             </div>
           </div>
 
-          {/* CONTENT AREA */}
           <div className="flex-1 flex flex-col min-h-0 overflow-hidden relative">
-            {/* A. WEB SANDBOX PREVIEW */}
             {selectedLang === "web" && (mobileTab === "preview" || viewMode !== "console") && (
               <div className="flex-1 flex flex-col items-center justify-center bg-[#090a10] p-0 sm:p-2 overflow-hidden min-h-0 w-full h-full">
                 <div
@@ -993,7 +939,6 @@ export default function CodePlay() {
                       : "sm:max-w-[375px] w-full"
                   }`}
                 >
-                  {/* Optional Browser Chrome Bar for tablet/mobile frame on desktop */}
                   {viewport !== "desktop" && (
                     <div className="hidden sm:flex px-3 py-1.5 bg-black/60 border-b border-white/10 items-center justify-between text-[10px] font-mono text-white/40 shrink-0">
                       <div className="flex items-center gap-1.5">
@@ -1018,7 +963,6 @@ export default function CodePlay() {
               </div>
             )}
 
-            {/* B. MARKDOWN LIVE PREVIEW */}
             {selectedLang === "markdown" && (
               <div
                 className="flex-1 p-4 sm:p-6 overflow-y-auto thin-scroll text-white/90 font-sans leading-relaxed select-text"
@@ -1028,7 +972,6 @@ export default function CodePlay() {
               />
             )}
 
-            {/* C. SQL TABULAR RESULT & LOGS */}
             {selectedLang === "sql" && (
               <div className="flex-1 flex flex-col min-h-0 overflow-y-auto thin-scroll p-3 space-y-3">
                 {sqlResult ? (
@@ -1075,7 +1018,6 @@ export default function CodePlay() {
                   </div>
                 )}
 
-                {/* SQL execution output logs */}
                 {outputLogs.length > 0 && (
                   <div className="pt-2 border-t border-white/10 space-y-1 font-mono text-xs">
                     <div className="text-[10px] text-white/40 uppercase font-mono mb-1">
@@ -1100,7 +1042,6 @@ export default function CodePlay() {
               </div>
             )}
 
-            {/* D. JAVASCRIPT / TYPESCRIPT / PYTHON & WEB CONSOLE DRAWER */}
             {((selectedLang === "javascript" ||
               selectedLang === "typescript" ||
               selectedLang === "python") ||

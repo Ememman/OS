@@ -42,7 +42,6 @@ export default function ControlCenter() {
 
   const panelRef = useRef<HTMLDivElement>(null);
 
-  // Close when clicking outside, but ignore clicking the toggle button itself so it cleanly toggles off
   useEffect(() => {
     if (!controlCenterOpen) return;
     const handleOutside = (e: MouseEvent | TouchEvent) => {
@@ -62,7 +61,6 @@ export default function ControlCenter() {
 
   const isWin = osMode === "win";
 
-  // Escape key closes control center
   useEffect(() => {
     if (!controlCenterOpen) return;
     const handleKey = (e: KeyboardEvent) => {
@@ -88,7 +86,6 @@ export default function ControlCenter() {
           }`}
           onClick={(e) => e.stopPropagation()}
         >
-      {/* Header */}
       <div className="flex items-center justify-between pb-3 border-b border-white/10 mb-3">
         <span className="font-display font-semibold text-xs tracking-wide text-white/90 uppercase">
           {isWin ? "Quick Settings" : "Control Center"}
@@ -117,9 +114,7 @@ export default function ControlCenter() {
       </div>
 
       <div className="space-y-3">
-        {/* Top Grid: Connectivity & Toggles */}
         <div className="grid grid-cols-2 gap-2">
-          {/* API & Network Status */}
           <div className="p-3 rounded-2xl bg-white/5 border border-white/10 flex flex-col justify-between">
             <div className="flex items-center justify-between">
               <div className="w-7 h-7 aspect-square shrink-0 rounded-full bg-accent/20 text-accent flex items-center justify-center">
@@ -132,7 +127,6 @@ export default function ControlCenter() {
             </div>
           </div>
 
-          {/* Wi-Fi Network Tile */}
           <div className="p-3 rounded-2xl bg-white/5 border border-white/10 flex flex-col justify-between">
             <div className="flex items-center justify-between">
               <div className="w-7 h-7 aspect-square shrink-0 rounded-full bg-accent/20 text-accent flex items-center justify-center">
@@ -147,7 +141,6 @@ export default function ControlCenter() {
           </div>
         </div>
 
-        {/* Quick System Action Toggles */}
         <div className="grid grid-cols-4 gap-2">
           <button
             onClick={() => {
@@ -213,9 +206,7 @@ export default function ControlCenter() {
           </button>
         </div>
 
-        {/* Sliders Card: Glass Translucency & Sound Volume */}
         <div className="p-3 rounded-2xl bg-white/5 border border-white/10 space-y-3">
-          {/* Glass Slider */}
           <div>
             <div className="flex justify-between text-[11px] mb-1.5 text-white/70">
               <span className="flex items-center gap-1.5 font-medium">
@@ -234,7 +225,6 @@ export default function ControlCenter() {
             />
           </div>
 
-          {/* Volume Slider */}
           <div>
             <div className="flex justify-between text-[11px] mb-1.5 text-white/70">
               <span className="flex items-center gap-1.5 font-medium">
@@ -259,7 +249,6 @@ export default function ControlCenter() {
           </div>
         </div>
 
-        {/* Now Playing Tile (if active or loaded) */}
         {currentTrack && (
           <div className="p-3 rounded-2xl bg-white/5 border border-white/10 flex items-center justify-between gap-3">
             <div className="flex items-center gap-2.5 min-w-0">

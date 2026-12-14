@@ -61,7 +61,6 @@ export default function WeatherWidget() {
     setIsLoading(true);
     let loadedData: any = null;
 
-    // 1. Try local/cloud backend proxy first (cached & resilient)
     try {
       const serverRes = await fetch(`${API_URL}/api/weather?lat=${loc.lat}&lon=${loc.lon}`, {
         headers: { Accept: "application/json" },
@@ -70,10 +69,8 @@ export default function WeatherWidget() {
         loadedData = await serverRes.json();
       }
     } catch {
-      // Fallback to direct external API
     }
 
-    // 2. Try Open-Meteo direct API if server didn't supply full data
     if (!loadedData || !loadedData.current) {
       try {
         const directUrl = `https://api.open-meteo.com/v1/forecast?latitude=${loc.lat}&longitude=${loc.lon}&current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m&hourly=temperature_2m,weather_code&daily=temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=3`;
@@ -82,7 +79,6 @@ export default function WeatherWidget() {
           loadedData = await directRes.json();
         }
       } catch {
-        // Fallback to internal cache/model
       }
     }
 
@@ -96,7 +92,6 @@ export default function WeatherWidget() {
         });
       }
 
-      // Parse hourly forecast robustly
       let parsedHourly: HourlyForecastItem[] = [];
       if (loadedData.hourly?.time && Array.isArray(loadedData.hourly.time)) {
         const nowMs = Date.now();
@@ -126,7 +121,6 @@ export default function WeatherWidget() {
       }
       setHourly(parsedHourly);
     } else {
-      // Offline fallback guarantee
       setHourly(generateFallbackHourly(31, 2));
     }
 
@@ -135,7 +129,7 @@ export default function WeatherWidget() {
 
   useEffect(() => {
     fetchWeather();
-    const interval = setInterval(fetchWeather, 600000); // 10 minutes
+    const interval = setInterval(fetchWeather, 600000);
     return () => clearInterval(interval);
   }, [fetchWeather]);
 
@@ -153,7 +147,6 @@ export default function WeatherWidget() {
       className="group relative rounded-2xl p-3.5 sm:p-4 shadow-xl w-full md:w-56 h-48 flex flex-col justify-between text-white shrink-0 select-none overflow-hidden transition-all duration-200 border border-white/12 hover:border-white/20 hover:shadow-2xl"
       style={{ background: "linear-gradient(150deg, #1a3356, #0e1e34)" }}
     >
-      {/* Top Header Row */}
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
           <div className="text-sm font-bold text-white tracking-tight truncate">
@@ -185,14 +178,12 @@ export default function WeatherWidget() {
         </div>
       </div>
 
-      {/* Weather Highlights Row */}
       <div className="flex items-center justify-between text-[10px] text-white/50 px-1 py-1 rounded-lg bg-black/20 font-mono">
         {feelsLike && <span>Feels {feelsLike}°</span>}
         <span>Humidity {humidity}%</span>
         <span>Wind {wind}km/h</span>
       </div>
 
-      {/* Hourly Forecast Row */}
       <div className="pt-1.5 border-t border-white/10">
         <div className="flex items-center justify-between text-white/40 text-[8.5px] uppercase tracking-wider font-semibold mb-1">
           <span>Hourly Forecast</span>

@@ -28,7 +28,6 @@ export default function PdfViewer() {
 
   const containerRef = useRef<HTMLDivElement>(null);
 
-  // Generate native vector PDF blob URL for iframe mode
   useEffect(() => {
     let url: string | null = null;
     try {
@@ -106,9 +105,7 @@ export default function PdfViewer() {
 
   return (
     <div className="flex flex-col h-full bg-[#131720] text-white select-none overflow-hidden">
-      {/* PDF Toolbar */}
       <div className="flex items-center justify-between px-3 py-2 border-b border-white/10 bg-[#0f131c]/95 backdrop-blur-md shrink-0 gap-2 flex-wrap sm:flex-nowrap">
-        {/* Left: Document Info */}
         <div className="flex items-center gap-2 min-w-0">
           <div className="relative flex items-center justify-center w-7 h-7 rounded-lg bg-rose-500/15 border border-rose-500/30 text-rose-400 shrink-0">
             <GIconFileText size={15} />
@@ -128,7 +125,6 @@ export default function PdfViewer() {
           </div>
         </div>
 
-        {/* Center: Zoom & View Controls */}
         <div className="flex items-center gap-1 shrink-0 mx-auto sm:mx-0">
           <div className="inline-flex items-center h-7.5 bg-white/5 border border-white/10 rounded-xl p-0.5 gap-0.5 shrink-0">
             <button
@@ -164,7 +160,6 @@ export default function PdfViewer() {
             Fit Width
           </button>
 
-          {/* Engine Mode Switcher */}
           {nativeBlobUrl && (
             <div className="hidden lg:inline-flex items-center h-7.5 bg-white/5 border border-white/10 rounded-xl p-0.5 gap-0.5 shrink-0">
               <button
@@ -191,7 +186,6 @@ export default function PdfViewer() {
           )}
         </div>
 
-        {/* Right: Actions (Copy, Print, Download) */}
         <div className="flex items-center gap-1.5 shrink-0">
           <button
             onClick={handleCopyText}
@@ -222,7 +216,6 @@ export default function PdfViewer() {
         </div>
       </div>
 
-      {/* Main PDF Viewport Canvas */}
       <div
         ref={containerRef}
         className="flex-1 bg-[#181b24] p-3 sm:p-6 overflow-auto thin-scroll flex items-start justify-center"
@@ -234,7 +227,6 @@ export default function PdfViewer() {
             className="w-full h-full rounded-xl border border-white/10 bg-white"
           />
         ) : (
-          /* HIGH-FIDELITY VECTOR LETTER PAGE MATCHING EXACT CV SCREENSHOT */
           <div
             style={{
               transform: `scale(${scaleFactor})`,
@@ -243,7 +235,6 @@ export default function PdfViewer() {
             }}
             className="w-[660px] min-h-[854px] bg-white text-[#111] p-10 sm:p-12 shadow-[0_20px_50px_rgba(0,0,0,0.65)] ring-1 ring-black/15 my-2 font-serif select-text cursor-auto leading-relaxed print:m-0 print:p-0 print:shadow-none print:w-full print:ring-0"
           >
-            {/* Header: Centered Serif */}
             <div className="text-center pb-2">
               <h1 className="text-[20px] font-bold tracking-wide uppercase text-black font-serif">
                 {RESUME_META.fullName}
@@ -281,7 +272,6 @@ export default function PdfViewer() {
               </div>
             </div>
 
-            {/* Section 1: Professional Experience */}
             <div className="mt-3">
               <h2 className="text-[12.5px] font-bold text-black font-serif uppercase tracking-tight">
                 Professional Experience
@@ -309,7 +299,6 @@ export default function PdfViewer() {
               </div>
             </div>
 
-            {/* Section 2: Technical and Professional Skills */}
             <div className="mt-4">
               <h2 className="text-[12.5px] font-bold text-black font-serif uppercase tracking-tight">
                 Technical and Professional Skills
@@ -325,7 +314,6 @@ export default function PdfViewer() {
               </ul>
             </div>
 
-            {/* Section 3: Achievements and Certifications */}
             <div className="mt-4">
               <h2 className="text-[12.5px] font-bold text-black font-serif uppercase tracking-tight">
                 Achievements and Certifications
@@ -342,7 +330,6 @@ export default function PdfViewer() {
               </div>
             </div>
 
-            {/* Section 4: Educational Attainment */}
             <div className="mt-4 pb-2">
               <h2 className="text-[12.5px] font-bold text-black font-serif uppercase tracking-tight">
                 Educational Attainment
@@ -362,7 +349,6 @@ export default function PdfViewer() {
         )}
       </div>
 
-      {/* Bottom Status Bar */}
       <div className="flex items-center justify-between px-3 py-1.5 border-t border-white/5 bg-black/40 text-[10.5px] text-white/50 shrink-0 select-none">
         <div className="flex items-center gap-2">
           <span>Page 1 of 1</span>
