@@ -32,6 +32,7 @@ import { useOS } from "../../store/useOS";
 import { soundFx } from "../../lib/soundFx";
 import { API_URL } from "../../lib/config";
 import { socket } from "../../lib/socket";
+import { sessionFetch } from "../../lib/session";
 
 interface CloudFile {
   id: string;
@@ -255,8 +256,8 @@ export default function Files() {
     setSyncingCloud(true);
     try {
       const [filesRes, statsRes] = await Promise.all([
-        fetch(`${API_URL}/api/files`).catch(() => null),
-        fetch(`${API_URL}/api/files/stats`).catch(() => null),
+        sessionFetch(`${API_URL}/api/files`).catch(() => null),
+        sessionFetch(`${API_URL}/api/files/stats`).catch(() => null),
       ]);
       if (filesRes && filesRes.ok) {
         const data = await filesRes.json();
@@ -517,7 +518,7 @@ export default function Files() {
     const currentPathStr = "/" + path.join("/");
 
     try {
-      const res = await fetch(`${API_URL}/api/files`, {
+      const res = await sessionFetch(`${API_URL}/api/files`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -575,7 +576,7 @@ export default function Files() {
 
     setLocalCustomFiles((prev) => [newCustomFile, ...prev]);
 
-    fetch(`${API_URL}/api/files`, {
+    sessionFetch(`${API_URL}/api/files`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -618,7 +619,7 @@ export default function Files() {
     );
 
     try {
-      await fetch(`${API_URL}/api/files`, {
+      await sessionFetch(`${API_URL}/api/files`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -656,7 +657,7 @@ export default function Files() {
 
     if (renamingItem.id) {
       try {
-        await fetch(`${API_URL}/api/files`, {
+        await sessionFetch(`${API_URL}/api/files`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
@@ -687,7 +688,7 @@ export default function Files() {
 
     if (item.id) {
       try {
-        await fetch(`${API_URL}/api/files/${item.id}`, { method: "DELETE" });
+        await sessionFetch(`${API_URL}/api/files/${item.id}`, { method: "DELETE" });
       } catch {}
       setCloudFiles((prev) => prev.filter((f) => f.id !== item.id));
     }
@@ -721,7 +722,7 @@ export default function Files() {
 
         setLocalCustomFiles((prev) => [newCustom, ...prev]);
 
-        fetch(`${API_URL}/api/files`, {
+        sessionFetch(`${API_URL}/api/files`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({

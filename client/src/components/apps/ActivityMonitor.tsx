@@ -3,6 +3,7 @@ import { useOS } from "../../store/useOS";
 import { soundFx } from "../../lib/soundFx";
 import { API_URL } from "../../lib/config";
 import { getSocket } from "../../lib/socket";
+import { sessionFetch } from "../../lib/session";
 import { ActivityMonitorSkeleton } from "../common/Skeletons";
 import {
   GIconActivity,
@@ -1156,7 +1157,7 @@ export default function ActivityMonitor() {
       const [infoRes, metricsRes, procRes, storageRes, logsRes, netRes, apiRes] = await Promise.all([
         fetch(`${API_URL}/api/system/info`),
         fetch(`${API_URL}/api/system/metrics`),
-        fetch(`${API_URL}/api/system/processes`).catch(() => null),
+        sessionFetch(`${API_URL}/api/system/processes`).catch(() => null),
         fetch(`${API_URL}/api/system/storage`).catch(() => null),
         fetch(`${API_URL}/api/system/logs`).catch(() => null),
         fetch(`${API_URL}/api/system/network`).catch(() => null),
@@ -1307,7 +1308,7 @@ export default function ActivityMonitor() {
     if (systemSounds) soundFx.playClick();
     setRestartingPid(pid);
     try {
-      const res = await fetch(`${API_URL}/api/system/process/${pid}/restart`, {
+      const res = await sessionFetch(`${API_URL}/api/system/process/${pid}/restart`, {
         method: "POST"
       });
       if (res.ok) {
@@ -1327,7 +1328,7 @@ export default function ActivityMonitor() {
     if (systemSounds) soundFx.playClose();
     setKillingPid(pid);
     try {
-      const res = await fetch(`${API_URL}/api/system/process/${pid}/kill`, {
+      const res = await sessionFetch(`${API_URL}/api/system/process/${pid}/kill`, {
         method: "POST"
       });
       if (res.ok) {
@@ -1347,7 +1348,11 @@ export default function ActivityMonitor() {
     if (systemSounds) soundFx.playClick();
     setClearingLogs(true);
     try {
-      await fetch(`${API_URL}/api/system/logs/clear`, { method: "POST" });
+      const res = await sessionFetch(`${API_URL}/api/system/logs/clear`, { method: "POST" });
+      if (!res.ok) {
+        setSystemLogs([]);
+        notify("Logs Cleared (Local View)", "Cleared your local log view (admin key required for server buffer).", "info");
+      }
     } catch {
       setSystemLogs([]);
       notify("Logs Cleared", "System logs buffer cleared locally.", "delete");

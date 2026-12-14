@@ -32,6 +32,7 @@ import { soundFx } from "../../lib/soundFx";
 import { useOS } from "../../store/useOS";
 import { API_URL } from "../../lib/config";
 import { getSocket } from "../../lib/socket";
+import { sessionFetch } from "../../lib/session";
 import CustomDropdown from "../ui/CustomDropdown";
 
 export interface NoteItem {
@@ -270,7 +271,7 @@ export default function Notes() {
     setIsSyncing(true);
     if (systemSounds) soundFx.playClick();
     try {
-      const res = await fetch(`${API_URL}/api/notes/sync`, {
+      const res = await sessionFetch(`${API_URL}/api/notes/sync`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ notes }),

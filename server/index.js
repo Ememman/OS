@@ -137,10 +137,22 @@ function isReservedDisplayName(name) {
 app.disable("x-powered-by");
 app.set("trust proxy", 1);
 
-const EXTRA_ALLOWED_ORIGINS = String(process.env.CLIENT_URL || "")
-  .split(",")
+const EXTRA_ALLOWED_ORIGINS = [
+  ...String(process.env.CLIENT_URL || "").split(","),
+  ...String(process.env.VERCEL_ALLOWED_ORIGINS || "").split(","),
+]
   .map((s) => s.trim().replace(/\/$/, ""))
   .filter(Boolean);
+
+const VERCEL_PROJECT_SLUG = String(process.env.VERCEL_PROJECT_SLUG || "").trim().toLowerCase();
+const VERCEL_TEAM_SLUG = String(process.env.VERCEL_TEAM_SLUG || "").trim().toLowerCase();
+const VERCEL_PREVIEW_RE =
+  VERCEL_PROJECT_SLUG && VERCEL_TEAM_SLUG
+    ? new RegExp(
+        `^https:\\/\\/${VERCEL_PROJECT_SLUG.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?:-[a-z0-9]+)?-${VERCEL_TEAM_SLUG.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\.vercel\\.app$`,
+        "i"
+      )
+    : null;
 
 const ALLOWED_EXACT_ORIGINS = new Set([
   "https://emman-os-portfolio.com",
@@ -157,7 +169,7 @@ function isAllowedOrigin(origin) {
   if (ALLOWED_EXACT_ORIGINS.has(normalized)) return true;
   if (/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(normalized)) return true;
   if (/^https:\/\/[a-z0-9-]*os[a-z0-9-]*\.mendozajamesemmanuel\.workers\.dev$/i.test(normalized)) return true;
-  if (/^https:\/\/[a-z0-9-]*(os|portfolio|ememman)[a-z0-9-]*\.vercel\.app$/i.test(normalized)) return true;
+  if (VERCEL_PREVIEW_RE && VERCEL_PREVIEW_RE.test(normalized)) return true;
   return false;
 }
 
@@ -246,6 +258,24 @@ function isAdminRequest(req) {
   } catch {
     return false;
   }
+}
+
+function checkAdminAccess(req, res) {
+  const configuredKey = (process.env.ADMIN_API_KEY || "").trim();
+  if (!configuredKey) {
+    res.status(503).json({ ok: false, error: "Admin API is not configured on this server." });
+    return false;
+  }
+  if (!isAdminRequest(req)) {
+    res.status(401).json({ ok: false, error: "Unauthorized" });
+    return false;
+  }
+  return true;
+}
+
+function requireAdmin(req, res, next) {
+  if (!checkAdminAccess(req, res)) return;
+  next();
 }
 
 export function sanitizeText(str, maxLen = 1000) {
@@ -746,7 +776,22 @@ app.get("/api/updates", async (req, res) => {
   res.json(list);
 });
 
-app.post("/api/updates/sync", async (req, res) => {
+let lastManualUpdatesSyncAt = 0;
+const MANUAL_UPDATES_SYNC_COOLDOWN_MS = 10 * 60 * 1000;
+
+app.post("/api/updates/sync", requireAdmin, async (req, res) => {
+  const now = Date.now();
+  const elapsed = now - lastManualUpdatesSyncAt;
+  if (lastManualUpdatesSyncAt > 0 && elapsed < MANUAL_UPDATES_SYNC_COOLDOWN_MS) {
+    const retryAfterSeconds = Math.ceil((MANUAL_UPDATES_SYNC_COOLDOWN_MS - elapsed) / 1000);
+    res.setHeader("Retry-After", String(retryAfterSeconds));
+    return res.status(429).json({
+      ok: false,
+      error: "Manual GitHub sync is on cooldown. Please try again later.",
+      retryAfterSeconds,
+    });
+  }
+  lastManualUpdatesSyncAt = now;
   lastGithubSync = 0;
   githubBackoffUntil = 0;
   await syncGithubUpdates(true).catch(() => {});
@@ -756,7 +801,7 @@ app.post("/api/updates/sync", async (req, res) => {
   res.json({ ok: true, count: liveUpdates.length, stale: githubDataStale, updates: liveUpdates });
 });
 
-app.post("/api/updates", strictSubmissionLimiter, (req, res) => {
+app.post("/api/updates", requireAdmin, strictSubmissionLimiter, (req, res) => {
   const { title, tag, body, date, pinned } = req.body || {};
   const errors = [];
 
@@ -837,7 +882,7 @@ app.get("/api/updates/reactions", (req, res) => {
   res.json({ counts, detailed });
 });
 
-app.post("/api/updates/:id/pin", (req, res) => {
+app.post("/api/updates/:id/pin", requireAdmin, (req, res) => {
   const { id } = req.params;
   if (!isSafeResourceId(id)) return res.status(404).json({ error: "Update not found" });
   const updateItem = liveUpdates.find((u) => u.id === id);
@@ -848,7 +893,7 @@ app.post("/api/updates/:id/pin", (req, res) => {
   res.json({ id, pinned: updateItem.pinned });
 });
 
-app.delete("/api/updates/:id", (req, res) => {
+app.delete("/api/updates/:id", requireAdmin, (req, res) => {
   const { id } = req.params;
   if (!isSafeResourceId(id)) return res.status(404).json({ error: "Update not found" });
   const index = liveUpdates.findIndex((u) => u.id === id);
@@ -950,10 +995,7 @@ app.post("/api/projects/:id/feedback", strictSubmissionLimiter, (req, res) => {
 
 let contactInquiries = [];
 
-app.get("/api/contact/inquiries", (req, res) => {
-  if (!isAdminRequest(req)) {
-    return res.status(401).json({ ok: false, error: "Unauthorized" });
-  }
+app.get("/api/contact/inquiries", requireAdmin, (req, res) => {
   res.json({ count: contactInquiries.length, inquiries: contactInquiries.slice(0, 20) });
 });
 
@@ -991,7 +1033,7 @@ app.post("/api/contact", strictSubmissionLimiter, (req, res) => {
 
   contactInquiries.unshift(inquiry);
   if (contactInquiries.length > 50) contactInquiries = contactInquiries.slice(0, 50);
-  addActivity("contact", `Inquiry received from ${cleanName}: "${cleanSubject}"`);
+  addActivity("contact", "New inquiry received");
   if (isDbConnected) {
     ContactInquiryModel.create(inquiry).catch((err) => console.error("[DB] Failed to save contact inquiry:", err.message));
   }
@@ -1313,11 +1355,10 @@ app.get("/api/system/network", (req, res) => {
     for (const addr of addrs) {
       ifaceList.push({
         name,
-        address: addr.address,
         family: addr.family,
-        mac: addr.mac,
-        internal: addr.internal,
-        netmask: addr.netmask,
+        internal: Boolean(addr.internal),
+        type: addr.internal ? "loopback" : "external",
+        status: "up",
       });
     }
   }
@@ -1343,7 +1384,6 @@ app.get("/api/system/network", (req, res) => {
       totalRxMb: Math.round((cumulativeRxBytes / 1024 / 1024) * 100) / 100,
       totalTxMb: Math.round((cumulativeTxBytes / 1024 / 1024) * 100) / 100,
       activeConnections: io.engine.clientsCount || 1,
-      httpPort: PORT,
       protocol: "HTTP/1.1 + WebSocket (Engine.IO v4)",
       latencyMs: 1
     }
@@ -1362,7 +1402,7 @@ app.get("/api/system/logs", (req, res) => {
   res.json(logs);
 });
 
-app.post("/api/system/logs/clear", (req, res) => {
+app.post("/api/system/logs/clear", requireAdmin, (req, res) => {
   systemLogs = [];
   const resetLog = {
     id: `log-${Date.now()}-reset`,
@@ -1377,34 +1417,61 @@ app.post("/api/system/logs/clear", (req, res) => {
   res.json({ ok: true, message: "System logs buffer cleared successfully." });
 });
 
-const processOverrides = new Map();
+const PROCESS_OVERRIDE_TTL_MS = 5 * 60 * 1000;
+const KNOWN_VIRTUAL_PIDS = new Set([1000, 1001, 1002, 1003, 1004, 1005, 1006]);
+const processOverridesBySession = new Map();
 
-function getProcessList() {
+function getSessionProcessOverrides(sessionId) {
+  if (!sessionId) return null;
+  const map = processOverridesBySession.get(sessionId);
+  if (!map) return null;
+  const now = Date.now();
+  for (const [pid, entry] of map.entries()) {
+    if (entry.expiresAt && entry.expiresAt <= now) {
+      map.delete(pid);
+    }
+  }
+  if (map.size === 0) {
+    processOverridesBySession.delete(sessionId);
+    return null;
+  }
+  return map;
+}
+
+function setSessionProcessOverride(sessionId, pid, patch, ttlMs = PROCESS_OVERRIDE_TTL_MS) {
+  if (!sessionId || !KNOWN_VIRTUAL_PIDS.has(pid)) return;
+  let map = processOverridesBySession.get(sessionId);
+  if (!map) {
+    if (processOverridesBySession.size >= 1000) {
+      const oldestKey = processOverridesBySession.keys().next().value;
+      if (oldestKey) processOverridesBySession.delete(oldestKey);
+    }
+    map = new Map();
+    processOverridesBySession.set(sessionId, map);
+  }
+  map.set(pid, { ...patch, expiresAt: Date.now() + ttlMs });
+}
+
+function getProcessList(sessionId = "") {
   const mem = process.memoryUsage();
   const rssMb = Math.round((mem.rss / 1024 / 1024) * 10) / 10;
   const heapUsedMb = Math.round((mem.heapUsed / 1024 / 1024) * 10) / 10;
   const heapFreeMb = Math.max(0.5, Math.round(((mem.heapTotal - mem.heapUsed) / 1024 / 1024) * 10) / 10);
   const coreCount = os.cpus().length;
-  let hostUser = "system";
-  try {
-    if (os.userInfo) hostUser = os.userInfo().username || "admin";
-  } catch {
-    hostUser = "admin";
-  }
 
   const baseProcesses = [
     {
-      pid: process.pid,
-      name: process.platform === "win32" ? "node.exe" : "node",
-      user: hostUser,
+      pid: 1000,
+      name: "portfolio-runtime",
+      user: "runtime",
       cpu: currentRealCpuPercent,
       memoryMb: rssMb,
       threads: coreCount,
       status: "running",
-      description: "Host Node.js Runtime & Application Server"
+      description: "Virtual Node.js Runtime & Application Server"
     },
     {
-      pid: process.pid + 1,
+      pid: 1001,
       name: "socket.io-engine",
       user: "system",
       cpu: Math.min(currentRealCpuPercent, 0.4),
@@ -1414,7 +1481,7 @@ function getProcessList() {
       description: `Active WebSocket Engine (${io.engine.clientsCount || 1} clients connected)`
     },
     {
-      pid: process.pid + 2,
+      pid: 1002,
       name: "express-dispatcher",
       user: "system",
       cpu: Math.min(currentRealCpuPercent, 0.6),
@@ -1424,7 +1491,7 @@ function getProcessList() {
       description: "HTTP REST API Dispatcher & Static File Server"
     },
     {
-      pid: process.pid + 3,
+      pid: 1003,
       name: "event-loop-scheduler",
       user: "system",
       cpu: Math.min(currentRealCpuPercent, 0.2),
@@ -1434,7 +1501,7 @@ function getProcessList() {
       description: "libuv Event Loop & Microtask Scheduler"
     },
     {
-      pid: process.pid + 4,
+      pid: 1004,
       name: "v8-gc-manager",
       user: "system",
       cpu: 0.1,
@@ -1444,7 +1511,7 @@ function getProcessList() {
       description: "V8 Heap Manager & Memory Compactor"
     },
     {
-      pid: process.pid + 5,
+      pid: 1005,
       name: "browser-renderer-engine",
       user: "system",
       cpu: 0.2,
@@ -1454,7 +1521,7 @@ function getProcessList() {
       description: "Unified Blink/WebKit Virtual Browser Engine & Predictive Search Indexer"
     },
     {
-      pid: process.pid + 6,
+      pid: 1006,
       name: "compositor-surface-worker",
       user: "system",
       cpu: 0.1,
@@ -1465,40 +1532,58 @@ function getProcessList() {
     }
   ];
 
+  const overrides = getSessionProcessOverrides(sessionId);
   return baseProcesses.map((p) => {
-    const override = processOverrides.get(p.pid);
+    const override = overrides?.get(p.pid);
     if (override) {
-      return { ...p, ...override };
+      return { ...p, status: override.status, cpu: override.cpu };
     }
     return p;
   });
 }
 
 app.get("/api/system/processes", (req, res) => {
-  res.json(getProcessList());
+  const verified = getVerifiedSessionFromReq(req);
+  res.json(getProcessList(verified?.sessionId || ""));
 });
 
 app.post("/api/system/process/:pid/restart", (req, res) => {
+  const verified = getVerifiedSessionFromReq(req);
+  if (!verified) {
+    return res.status(401).json({ ok: false, error: "Valid session token required." });
+  }
   const pid = Number(req.params.pid);
-  processOverrides.set(pid, { status: "restarting", cpu: 0 });
-  logSystem("warn", "ProcessMgr", `Subsystem PID: ${pid} restarted by user.`);
-  io.emit("system:process_updated", { pid, status: "restarting", cpu: 0 });
+  if (!Number.isInteger(pid) || !KNOWN_VIRTUAL_PIDS.has(pid)) {
+    return res.status(404).json({ ok: false, error: "Process not found" });
+  }
+  const sid = verified.sessionId;
+  setSessionProcessOverride(sid, pid, { status: "restarting", cpu: 0 }, 5000);
+  io.to(`s:${sid}`).emit("system:process_updated", { pid, status: "restarting", cpu: 0 });
 
   setTimeout(() => {
-    processOverrides.delete(pid);
-    io.emit("system:process_updated", { pid, status: "running" });
-    logSystem("info", "ProcessMgr", `Subsystem PID: ${pid} recovered successfully.`);
+    const map = processOverridesBySession.get(sid);
+    if (map) {
+      map.delete(pid);
+      if (map.size === 0) processOverridesBySession.delete(sid);
+    }
+    io.to(`s:${sid}`).emit("system:process_updated", { pid, status: "running" });
   }, 1000);
 
   res.json({ ok: true, pid });
 });
 
 app.post("/api/system/process/:pid/kill", (req, res) => {
+  const verified = getVerifiedSessionFromReq(req);
+  if (!verified) {
+    return res.status(401).json({ ok: false, error: "Valid session token required." });
+  }
   const pid = Number(req.params.pid);
-  processOverrides.set(pid, { status: "stopped", cpu: 0 });
-  logSystem("warn", "ProcessMgr", `Subsystem PID: ${pid} was stopped by user.`);
-  io.emit("system:process_updated", { pid, status: "stopped", cpu: 0 });
-  addActivity("system", `Stopped subsystem PID: ${pid}`);
+  if (!Number.isInteger(pid) || !KNOWN_VIRTUAL_PIDS.has(pid)) {
+    return res.status(404).json({ ok: false, error: "Process not found" });
+  }
+  const sid = verified.sessionId;
+  setSessionProcessOverride(sid, pid, { status: "stopped", cpu: 0 });
+  io.to(`s:${sid}`).emit("system:process_updated", { pid, status: "stopped", cpu: 0 });
 
   res.json({ ok: true, pid });
 });
@@ -1517,8 +1602,8 @@ app.get("/api/system/storage", async (req, res) => {
     const percentUsed = totalBytes > 0 ? Math.round((usedBytes / totalBytes) * 1000) / 10 : 0;
 
     res.json({
-      storageType: `Primary Host Disk (${rootPath})`,
-      mountPoint: rootPath,
+      storageType: "Primary System Volume",
+      mountPoint: "/",
       fileSystemType: process.platform === "win32" ? "NTFS / ReFS" : "APFS / ext4",
       totalGb,
       usedGb,
@@ -1528,16 +1613,17 @@ app.get("/api/system/storage", async (req, res) => {
       totalBlocks: stats.blocks,
       freeBlocks: stats.bavail,
       partitions: [
-        { name: `Used Disk Space (${rootPath})`, sizeGb: usedGb, color: "#38bdf8", desc: `Occupied volume sectors on ${rootPath}` },
-        { name: "Available Free Space", sizeGb: freeGb, color: "rgba(255, 255, 255, 0.2)", desc: `Unallocated sector space ready for writes` },
+        { name: "Used Disk Space", sizeGb: usedGb, color: "#38bdf8", desc: "Occupied volume sectors" },
+        { name: "Available Free Space", sizeGb: freeGb, color: "rgba(255, 255, 255, 0.2)", desc: "Unallocated sector space ready for writes" },
       ]
     });
   } catch (err) {
-    res.status(500).json({ error: "Failed to query host storage", message: err.message });
+    console.error("[Storage Telemetry Error]:", err);
+    res.status(500).json({ ok: false, error: "Unable to query storage telemetry." });
   }
 });
 
-let cloudNotes = [
+const SEED_NOTES = [
   {
     id: "welcome-note",
     title: "Welcome to Portfolio OS Notes",
@@ -1545,6 +1631,7 @@ let cloudNotes = [
     pinned: true,
     tag: "guide",
     color: "amber",
+    readOnly: true,
     content: `# Welcome to Portfolio OS Notes\n\nThis is your persistent notepad, rich markdown editor, and task scratchpad with real-time cloud sync.\n\n### Key Capabilities\n- [x] **Full Formatting Tools**: Bold, italic, underline, strikethrough, headings & code\n- [x] **Cloud Sync & Backup**: Seamlessly sync across tabs and devices\n- [x] **Document Analytics**: Word count, character count, and reading time\n- [x] **Smart Tagging**: Organize thoughts with #tags\n- [x] **Auto-saved**: Everything you write persists locally and in the cloud`
   },
   {
@@ -1554,59 +1641,110 @@ let cloudNotes = [
     pinned: false,
     tag: "architecture",
     color: "sky",
+    readOnly: true,
     content: `## Portfolio OS Technical Stack\n\n- **Frontend Core**: React 19 + Vite 8.1 + TypeScript\n- **Styling**: Tailwind CSS v4 + Frosted Glassmorphism\n- **Icons**: Gravity UI Icons (@gravity-ui/icons)\n- **Real-Time Backend**: Express 5 & Socket.IO realtime parity\n- **Storage**: Real-time cloud sync engine + localStorage persistence`
   }
 ];
 
+const sessionNotes = new Map();
+
+function sanitizeNotePayload(raw) {
+  if (!raw || typeof raw !== "object") return null;
+  const id = sanitizePlain(String(raw.id || ""), 64);
+  if (!id || !isSafeResourceId(id)) return null;
+  return {
+    id,
+    title: sanitizePlain(String(raw.title || "Untitled Note"), 120) || "Untitled Note",
+    content: typeof raw.content === "string" ? raw.content.slice(0, 50000) : "",
+    tag: sanitizePlain(String(raw.tag || "general"), 32) || "general",
+    color: sanitizePlain(String(raw.color || "amber"), 24) || "amber",
+    pinned: Boolean(raw.pinned),
+    updatedAt:
+      typeof raw.updatedAt === "string" || typeof raw.updatedAt === "number"
+        ? String(raw.updatedAt).slice(0, 48)
+        : new Date().toISOString(),
+  };
+}
+
+function getNotesForSession(sessionId) {
+  const owned = sessionId ? sessionNotes.get(sessionId) : null;
+  if (!owned || owned.length === 0) {
+    return SEED_NOTES.map((n) => ({ ...n }));
+  }
+  const merged = new Map();
+  for (const seed of SEED_NOTES) merged.set(seed.id, { ...seed });
+  for (const note of owned) merged.set(note.id, note);
+  return Array.from(merged.values());
+}
+
 app.get("/api/notes", (req, res) => {
-  res.json(cloudNotes);
+  const verified = getVerifiedSessionFromReq(req);
+  res.json(getNotesForSession(verified?.sessionId || ""));
 });
 
 app.post("/api/notes/sync", (req, res) => {
+  const verified = getVerifiedSessionFromReq(req);
+  if (!verified) {
+    return res.status(401).json({ ok: false, error: "Valid session token required." });
+  }
   const { notes } = req.body || {};
   if (!Array.isArray(notes)) {
-    return res.status(400).json({ error: "Invalid notes payload" });
+    return res.status(400).json({ ok: false, error: "Invalid notes payload" });
   }
 
+  const sid = verified.sessionId;
+  const existing = sessionNotes.get(sid) || [];
   const map = new Map();
-  cloudNotes.forEach((n) => map.set(n.id, n));
-  notes.forEach((clientNote) => {
-    if (clientNote && clientNote.id) {
-      map.set(clientNote.id, {
-        ...(map.get(clientNote.id) || {}),
-        ...clientNote,
-        serverSyncedAt: Date.now()
-      });
+  existing.forEach((n) => map.set(n.id, n));
+
+  notes.slice(0, 100).forEach((clientNote) => {
+    const clean = sanitizeNotePayload(clientNote);
+    if (clean) {
+      map.set(clean.id, clean);
     }
   });
 
-  cloudNotes = Array.from(map.values());
-  io.emit("notes:synced", cloudNotes);
-  addActivity("notes", `Notes synchronized with cloud (${cloudNotes.length} notes)`);
-  res.json({ ok: true, notes: cloudNotes });
+  const savedOwned = Array.from(map.values()).slice(0, 100);
+  sessionNotes.set(sid, savedOwned);
+  const fullList = getNotesForSession(sid);
+  io.to(`s:${sid}`).emit("notes:synced", fullList);
+  res.json({ ok: true, notes: fullList });
 });
 
 app.post("/api/notes", (req, res) => {
-  const note = req.body;
-  if (!note || !note.id) return res.status(400).json({ error: "Invalid note" });
-
-  const idx = cloudNotes.findIndex((n) => n.id === note.id);
-  const updatedNote = { ...note, serverSyncedAt: Date.now() };
-
-  if (idx !== -1) {
-    cloudNotes[idx] = updatedNote;
-  } else {
-    cloudNotes.unshift(updatedNote);
+  const verified = getVerifiedSessionFromReq(req);
+  if (!verified) {
+    return res.status(401).json({ ok: false, error: "Valid session token required." });
   }
+  const clean = sanitizeNotePayload(req.body);
+  if (!clean) return res.status(400).json({ ok: false, error: "Invalid note" });
 
-  io.emit("notes:updated", updatedNote);
-  res.json(updatedNote);
+  const sid = verified.sessionId;
+  const existing = [...(sessionNotes.get(sid) || [])];
+  const idx = existing.findIndex((n) => n.id === clean.id);
+  if (idx !== -1) {
+    existing[idx] = clean;
+  } else {
+    existing.unshift(clean);
+  }
+  sessionNotes.set(sid, existing.slice(0, 100));
+  io.to(`s:${sid}`).emit("notes:updated", clean);
+  res.json(clean);
 });
 
 app.delete("/api/notes/:id", (req, res) => {
+  const verified = getVerifiedSessionFromReq(req);
+  if (!verified) {
+    return res.status(401).json({ ok: false, error: "Valid session token required." });
+  }
   const { id } = req.params;
-  cloudNotes = cloudNotes.filter((n) => n.id !== id);
-  io.emit("notes:deleted", { id });
+  if (!isSafeResourceId(id)) {
+    return res.status(404).json({ ok: false, error: "Note not found" });
+  }
+  const sid = verified.sessionId;
+  const existing = sessionNotes.get(sid) || [];
+  sessionNotes.set(sid, existing.filter((n) => n.id !== id));
+  io.to(`s:${sid}`).emit("notes:deleted", { id });
   res.json({ ok: true, id });
 });
 
@@ -1673,22 +1811,32 @@ app.get("/api/calc/convert", (req, res) => {
   res.json({ ok: true, type: convType, from: f, to: t, value: num, result: Math.round(result * 1000000) / 1000000 });
 });
 
-let customSnippets = [];
+const sessionSnippets = new Map();
+
+function getSnippetsForSession(sessionId) {
+  const owned = sessionId ? sessionSnippets.get(sessionId) || [] : [];
+  return [...snippets, ...owned];
+}
 
 app.get("/api/snippets", (req, res) => {
+  const verified = getVerifiedSessionFromReq(req);
   const { lang, q } = req.query;
-  let all = [...snippets, ...customSnippets];
+  let all = getSnippetsForSession(verified?.sessionId || "");
   if (lang && lang !== "all") {
-    all = all.filter((s) => s.language.toLowerCase() === String(lang).toLowerCase());
+    all = all.filter((s) => (s.language || "").toLowerCase() === String(lang).toLowerCase());
   }
   if (q) {
     const query = String(q).toLowerCase();
-    all = all.filter((s) => s.title.toLowerCase().includes(query) || (s.description && s.description.toLowerCase().includes(query)));
+    all = all.filter((s) => (s.title || "").toLowerCase().includes(query) || (s.description && s.description.toLowerCase().includes(query)));
   }
   res.json(all);
 });
 
 app.post("/api/snippets", strictSubmissionLimiter, (req, res) => {
+  const verified = getVerifiedSessionFromReq(req);
+  if (!verified) {
+    return res.status(401).json({ ok: false, error: "Valid session token required." });
+  }
   const { title, language, code, description, category } = req.body || {};
   const errors = [];
   const cleanTitle = sanitizePlain(title, 80);
@@ -1706,6 +1854,7 @@ app.post("/api/snippets", strictSubmissionLimiter, (req, res) => {
     return res.status(400).json({ ok: false, error: "Validation Error", details: errors });
   }
 
+  const sid = verified.sessionId;
   const newSnippet = {
     id: `snippet-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
     title: cleanTitle,
@@ -1717,20 +1866,26 @@ app.post("/api/snippets", strictSubmissionLimiter, (req, res) => {
     createdAt: Date.now()
   };
 
-  customSnippets.unshift(newSnippet);
-  io.emit("snippet:created", newSnippet);
-  addActivity("codeplay", `New code snippet created: "${cleanTitle}" (${cleanLang})`);
+  const owned = [newSnippet, ...(sessionSnippets.get(sid) || [])].slice(0, 50);
+  sessionSnippets.set(sid, owned);
+  io.to(`s:${sid}`).emit("snippet:created", newSnippet);
   res.status(201).json({ ok: true, snippet: newSnippet });
 });
 
 app.delete("/api/snippets/:id", (req, res) => {
+  const verified = getVerifiedSessionFromReq(req);
+  if (!verified) {
+    return res.status(401).json({ ok: false, error: "Valid session token required." });
+  }
   const { id } = req.params;
-  const initialCount = customSnippets.length;
-  customSnippets = customSnippets.filter((s) => s.id !== id);
-  if (customSnippets.length === initialCount) {
+  const sid = verified.sessionId;
+  const owned = sessionSnippets.get(sid) || [];
+  const next = owned.filter((s) => s.id !== id);
+  if (next.length === owned.length) {
     return res.status(404).json({ ok: false, error: "Custom snippet not found or cannot delete default templates." });
   }
-  io.emit("snippet:deleted", { id });
+  sessionSnippets.set(sid, next);
+  io.to(`s:${sid}`).emit("snippet:deleted", { id });
   res.json({ ok: true, id });
 });
 
@@ -1896,11 +2051,17 @@ app.post("/api/games/leaderboard", leaderboardLimiter, (req, res) => {
   res.status(201).json({ ok: true, entry: newEntry });
 });
 
-let cloudFiles = [...initialCloudFiles];
+const sessionFiles = new Map();
+
+function getFilesForSession(sessionId) {
+  const owned = sessionId ? sessionFiles.get(sessionId) || [] : [];
+  return [...owned, ...initialCloudFiles];
+}
 
 app.get("/api/files", (req, res) => {
+  const verified = getVerifiedSessionFromReq(req);
   const { path: filterPath, search } = req.query;
-  let list = [...cloudFiles];
+  let list = getFilesForSession(verified?.sessionId || "");
   if (filterPath && filterPath !== "all") {
     list = list.filter((f) => f.path === filterPath);
   }
@@ -1916,10 +2077,12 @@ app.get("/api/files", (req, res) => {
 });
 
 app.get("/api/files/stats", (req, res) => {
-  const totalFiles = cloudFiles.length;
-  const totalBytes = cloudFiles.reduce((acc, f) => acc + (f.size || (f.content ? f.content.length : 0)), 0);
+  const verified = getVerifiedSessionFromReq(req);
+  const list = getFilesForSession(verified?.sessionId || "");
+  const totalFiles = list.length;
+  const totalBytes = list.reduce((acc, f) => acc + (f.size || (f.content ? f.content.length : 0)), 0);
   const byType = Object.create(null);
-  cloudFiles.forEach((f) => {
+  list.forEach((f) => {
     const key = String(f.type || "unknown").slice(0, 32);
     if (!FORBIDDEN_OBJECT_KEYS.has(key)) {
       byType[key] = (byType[key] || 0) + 1;
@@ -1937,12 +2100,18 @@ app.get("/api/files/stats", (req, res) => {
 });
 
 app.get("/api/files/:id", (req, res) => {
-  const file = cloudFiles.find((f) => f.id === req.params.id);
+  const verified = getVerifiedSessionFromReq(req);
+  const list = getFilesForSession(verified?.sessionId || "");
+  const file = list.find((f) => f.id === req.params.id);
   if (!file) return res.status(404).json({ ok: false, error: "File not found" });
   res.json({ ok: true, file });
 });
 
 app.post("/api/files", strictSubmissionLimiter, (req, res) => {
+  const verified = getVerifiedSessionFromReq(req);
+  if (!verified) {
+    return res.status(401).json({ ok: false, error: "Valid session token required." });
+  }
   const { id, name, path: filePath, content, type } = req.body || {};
   const cleanName = sanitizePlain(name, 60);
   if (!cleanName) return res.status(400).json({ ok: false, error: "Filename is required" });
@@ -1951,11 +2120,17 @@ app.post("/api/files", strictSubmissionLimiter, (req, res) => {
   const cleanPath = sanitizePlain(filePath || "/", 120) || "/";
   const fileType = String(type || "text").trim().toLowerCase().slice(0, 24);
 
-  const fileId = id || `file-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
-  const existingIdx = cloudFiles.findIndex((f) => f.id === fileId);
+  const sid = verified.sessionId;
+  const fileId = id && isSafeResourceId(String(id)) ? String(id) : `file-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+  if (initialCloudFiles.some((f) => f.id === fileId && f.readOnly)) {
+    return res.status(403).json({ ok: false, error: "System file is read-only and cannot be modified." });
+  }
 
-  if (existingIdx === -1 && cloudFiles.length >= 80) {
-    return res.status(429).json({ ok: false, error: "Cloud drive file limit reached." });
+  const owned = [...(sessionFiles.get(sid) || [])];
+  const existingIdx = owned.findIndex((f) => f.id === fileId);
+
+  if (existingIdx === -1 && owned.length >= 20) {
+    return res.status(429).json({ ok: false, error: "Session cloud drive file limit reached." });
   }
 
   const fileObj = {
@@ -1971,32 +2146,38 @@ app.post("/api/files", strictSubmissionLimiter, (req, res) => {
   };
 
   if (existingIdx !== -1) {
-    if (cloudFiles[existingIdx].readOnly) {
-      return res.status(403).json({ ok: false, error: "System file is read-only and cannot be modified." });
-    }
-    cloudFiles[existingIdx] = fileObj;
+    owned[existingIdx] = fileObj;
   } else {
-    cloudFiles.unshift(fileObj);
+    owned.unshift(fileObj);
   }
+  sessionFiles.set(sid, owned);
 
-  io.emit("files:updated", fileObj);
-  addActivity("files", `File "${cleanName}" saved to cloud drive`);
+  io.to(`s:${sid}`).emit("files:updated", fileObj);
   res.status(201).json({ ok: true, file: fileObj });
 });
 
 app.delete("/api/files/:id", (req, res) => {
+  const verified = getVerifiedSessionFromReq(req);
+  if (!verified) {
+    return res.status(401).json({ ok: false, error: "Valid session token required." });
+  }
   const { id } = req.params;
-  const existing = cloudFiles.find((f) => f.id === id);
+  if (initialCloudFiles.some((f) => f.id === id && f.readOnly)) {
+    return res.status(403).json({ ok: false, error: "System file is read-only and cannot be deleted." });
+  }
+  const sid = verified.sessionId;
+  const owned = sessionFiles.get(sid) || [];
+  const existing = owned.find((f) => f.id === id);
   if (!existing) return res.status(404).json({ ok: false, error: "File not found" });
-  if (existing.readOnly) return res.status(403).json({ ok: false, error: "System file is read-only and cannot be deleted." });
 
-  cloudFiles = cloudFiles.filter((f) => f.id !== id);
-  io.emit("files:deleted", { id });
-  addActivity("files", `File "${existing.name}" removed from cloud drive`);
+  sessionFiles.set(sid, owned.filter((f) => f.id !== id));
+  io.to(`s:${sid}`).emit("files:deleted", { id });
   res.json({ ok: true, id, message: `File ${existing.name} deleted successfully.` });
 });
 
 app.get("/api/search", (req, res) => {
+  const verified = getVerifiedSessionFromReq(req);
+  const sid = verified?.sessionId || "";
   const q = String(req.query.q || "").trim().toLowerCase();
   if (!q) {
     return res.json({
@@ -2030,14 +2211,14 @@ app.get("/api/search", (req, res) => {
       (g.role || "").toLowerCase().includes(q)
   ).slice(0, 6);
 
-  const matchedNotes = cloudNotes.filter(
+  const matchedNotes = getNotesForSession(sid).filter(
     (n) =>
       (n.title || "").toLowerCase().includes(q) ||
       (n.content || "").toLowerCase().includes(q) ||
       (n.tag || "").toLowerCase().includes(q)
   ).slice(0, 6);
 
-  const allSnippets = [...snippets, ...customSnippets];
+  const allSnippets = getSnippetsForSession(sid);
   const matchedSnippets = allSnippets.filter(
     (s) =>
       (s.title || "").toLowerCase().includes(q) ||
@@ -2045,7 +2226,7 @@ app.get("/api/search", (req, res) => {
       (s.language || "").toLowerCase().includes(q)
   ).slice(0, 6);
 
-  const matchedFiles = cloudFiles.filter(
+  const matchedFiles = getFilesForSession(sid).filter(
     (f) =>
       (f.name || "").toLowerCase().includes(q) ||
       (f.content || "").toLowerCase().includes(q)
@@ -2244,8 +2425,10 @@ app.post("/api/guestbook", strictSubmissionLimiter, (req, res) => {
     return res.status(400).json({ ok: false, error: "Validation Error", details: errors });
   }
 
+  const verified = getVerifiedSessionFromReq(req);
   const newEntry = {
     id: `gb-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+    sessionId: verified?.sessionId || "",
     name: cleanName,
     role: cleanRole,
     avatar: cleanAvatar,
@@ -2289,11 +2472,20 @@ app.post("/api/guestbook/:id/react", (req, res) => {
 
 app.delete("/api/guestbook/:id", (req, res) => {
   const { id } = req.params;
-  const initialLen = guestbookEntries.length;
-  guestbookEntries = guestbookEntries.filter((e) => e.id !== id);
-  if (guestbookEntries.length === initialLen) {
-    return res.status(404).json({ error: "Entry not found" });
+  const verified = getVerifiedSessionFromReq(req);
+  const admin = isAdminRequest(req);
+  if (!verified && !admin) {
+    return res.status(401).json({ ok: false, error: "Unauthorized" });
   }
+  const entry = guestbookEntries.find((e) => e.id === id);
+  if (!entry) {
+    return res.status(404).json({ ok: false, error: "Entry not found" });
+  }
+  const isAuthor = Boolean(verified && entry.sessionId && entry.sessionId === verified.sessionId);
+  if (!isAuthor && !admin) {
+    return res.status(403).json({ ok: false, error: "You can only delete your own guestbook entry." });
+  }
+  guestbookEntries = guestbookEntries.filter((e) => e.id !== id);
   io.emit("guestbook:deleted", { id });
   addActivity("guestbook", "A signature was removed from Guestbook");
   if (isDbConnected) {
@@ -2319,6 +2511,8 @@ const DEV_JOKES = [
 ];
 
 app.post("/api/terminal/exec", async (req, res) => {
+  const verified = getVerifiedSessionFromReq(req);
+  const sid = verified?.sessionId || "";
   const { command } = req.body || {};
   const trimmed = String(command || "").trim();
   const [cmd, ...args] = trimmed.split(/\s+/);
@@ -2429,7 +2623,7 @@ app.post("/api/terminal/exec", async (req, res) => {
 
     case "top":
     case "htop": {
-      const procs = getProcessList();
+      const procs = getProcessList(sid);
       const header = "PID    USER     STATUS      CPU%   MEM(MB)  THREADS  NAME";
       const rows = procs.map((p) =>
         `${String(p.pid).padEnd(6)} ${String(p.user || "system").padEnd(8)} ${String(p.status || "running").padEnd(11)} ${String(p.cpu + "%").padEnd(6)} ${String(p.memoryMb).padEnd(8)} ${String(p.threads).padEnd(8)} ${p.name}`
@@ -2441,19 +2635,21 @@ app.post("/api/terminal/exec", async (req, res) => {
     }
 
     case "kill": {
+      if (!checkAdminAccess(req, res)) return;
       const pidToKill = parseInt(args[0], 10);
       if (isNaN(pidToKill)) {
-        return res.status(400).json({ ok: false, error: "Usage: kill <pid> (e.g. kill 312)" });
+        return res.status(400).json({ ok: false, error: "Usage: kill <pid> (e.g. kill 1006)" });
       }
-      const procs = getProcessList();
+      const procs = getProcessList(sid);
       const targetProc = procs.find((p) => p.pid === pidToKill);
       if (!targetProc) {
         return res.status(404).json({ ok: false, error: `Process PID ${pidToKill} not found.` });
       }
-      processOverrides.set(pidToKill, { status: "stopped", cpu: 0 });
-      const updatedProc = { ...targetProc, status: "stopped", cpu: 0 };
-      io.emit("system:process_updated", updatedProc);
-      logSystem("warn", "Terminal", `Killed process ${targetProc.name} (PID: ${pidToKill}) via terminal.`);
+      if (sid) {
+        setSessionProcessOverride(sid, pidToKill, { status: "stopped", cpu: 0 });
+        io.to(`s:${sid}`).emit("system:process_updated", { ...targetProc, status: "stopped", cpu: 0 });
+      }
+      logSystem("warn", "Terminal", `Admin stopped virtual process ${targetProc.name} (PID: ${pidToKill}) via terminal.`);
       return res.json({
         ok: true,
         output: `[SIGTERM] Process ${targetProc.name} (PID ${pidToKill}) terminated successfully.`
@@ -2468,7 +2664,7 @@ app.post("/api/terminal/exec", async (req, res) => {
       }
       const pMatches = projects.filter((p) => (p.title || "").toLowerCase().includes(term) || (p.summary || "").toLowerCase().includes(term));
       const uMatches = liveUpdates.filter((u) => (u.title || "").toLowerCase().includes(term) || (u.body || "").toLowerCase().includes(term));
-      const nMatches = cloudNotes.filter((n) => (n.title || "").toLowerCase().includes(term) || (n.content || "").toLowerCase().includes(term));
+      const nMatches = getNotesForSession(sid).filter((n) => (n.title || "").toLowerCase().includes(term) || (n.content || "").toLowerCase().includes(term));
 
       const lines = [
         `🔍 Search results for '${term}':`,
@@ -2482,28 +2678,29 @@ app.post("/api/terminal/exec", async (req, res) => {
 
     case "netstat": {
       const ifaces = os.networkInterfaces();
-      const summary = [];
-      for (const [name, addrs] of Object.entries(ifaces)) {
+      let externalCount = 0;
+      let loopbackCount = 0;
+      for (const addrs of Object.values(ifaces)) {
         for (const a of addrs || []) {
-          if (!a.internal && a.family === "IPv4") {
-            summary.push(`• Interface [${name}]: IP ${a.address} (MAC: ${a.mac})`);
-          }
+          if (a.internal) loopbackCount++;
+          else externalCount++;
         }
       }
       return res.json({
         ok: true,
         output: [
-          `🌐 Network Interfaces & Active Sockets:`,
+          `🌐 Network Telemetry & Active Sockets:`,
           `----------------------------------------`,
-          ...summary,
+          `• Active Interfaces:           ${externalCount} external, ${loopbackCount} loopback`,
           `• Connected WebSocket Clients: ${io.engine.clientsCount}`,
-          `• HTTP Server Port:            ${PORT}`,
+          `• Protocol:                    HTTP/1.1 + WebSocket (Engine.IO v4)`,
           `• Cumulative Traffic:          Rx: ${(cumulativeRxBytes / 1024 / 1024).toFixed(2)} MB | Tx: ${(cumulativeTxBytes / 1024 / 1024).toFixed(2)} MB`
         ].join("\n")
       });
     }
 
     case "clearlogs": {
+      if (!checkAdminAccess(req, res)) return;
       systemLogs = [];
       const resetLog = {
         id: `log-${Date.now()}-reset`,
@@ -2572,7 +2769,7 @@ app.post("/api/terminal/exec", async (req, res) => {
 
     case "processes":
     case "ps": {
-      const procs = getProcessList();
+      const procs = getProcessList(sid);
       const header = "PID    USER     STATUS      CPU%   MEM(MB)  NAME";
       const rows = procs.map((p) =>
         `${String(p.pid).padEnd(6)} ${String(p.user || "system").padEnd(8)} ${String(p.status || "running").padEnd(11)} ${String(p.cpu + "%").padEnd(6)} ${String(p.memoryMb).padEnd(8)} ${p.name}`
@@ -2632,18 +2829,21 @@ app.post("/api/terminal/exec", async (req, res) => {
     }
 
     case "notes": {
-      const list = cloudNotes.map((n) => `• [${n.tag || "general"}] ${n.title} (${n.pinned ? "Pinned" : "Normal"})`);
+      const userNotes = getNotesForSession(sid);
+      const list = userNotes.map((n) => `• [${n.tag || "general"}] ${n.title} (${n.pinned ? "Pinned" : "Normal"})`);
       return res.json({
         ok: true,
-        output: `📝 Cloud Notes Repository (${cloudNotes.length} notes):\n${list.join("\n")}`
+        output: `📝 Cloud Notes Repository (${userNotes.length} notes):\n${list.join("\n")}`
       });
     }
 
     case "storage":
     case "df": {
       const mem = process.memoryUsage();
-      const filesBytes = cloudFiles.reduce((acc, f) => acc + (f.size || 0), 0);
-      const notesBytes = cloudNotes.reduce((acc, n) => acc + JSON.stringify(n).length, 0);
+      const userFiles = getFilesForSession(sid);
+      const userNotes = getNotesForSession(sid);
+      const filesBytes = userFiles.reduce((acc, f) => acc + (f.size || 0), 0);
+      const notesBytes = userNotes.reduce((acc, n) => acc + JSON.stringify(n).length, 0);
       return res.json({
         ok: true,
         output: [
@@ -2651,8 +2851,8 @@ app.post("/api/terminal/exec", async (req, res) => {
           `--------------------------------------------------`,
           `• V8 Heap Memory:      ${Math.round(mem.heapUsed / 1024 / 1024)} MB / ${Math.round(mem.heapTotal / 1024 / 1024)} MB (${Math.round((mem.heapUsed / mem.heapTotal) * 100)}% Used)`,
           `• Resident Set (RSS):  ${Math.round(mem.rss / 1024 / 1024)} MB`,
-          `• Cloud Files Pool:    ${cloudFiles.length} files (${(filesBytes / 1024).toFixed(1)} KB)`,
-          `• Notes Repository:    ${cloudNotes.length} notes (${(notesBytes / 1024).toFixed(1)} KB)`,
+          `• Cloud Files Pool:    ${userFiles.length} files (${(filesBytes / 1024).toFixed(1)} KB)`,
+          `• Notes Repository:    ${userNotes.length} notes (${(notesBytes / 1024).toFixed(1)} KB)`,
           `• System Logs Buffer:  ${systemLogs.length} audit records`,
           `• Host Storage Free:   ${(os.freemem() / 1024 / 1024 / 1024).toFixed(2)} GB / ${(os.totalmem() / 1024 / 1024 / 1024).toFixed(2)} GB Host RAM`
         ].join("\n")
@@ -2725,13 +2925,14 @@ app.post("/api/terminal/exec", async (req, res) => {
 
     case "files":
     case "ls": {
+      const userFiles = getFilesForSession(sid);
       const lines = [
-        `📁 Virtual Cloud Drive Files (${cloudFiles.length} items):`,
+        `📁 Virtual Cloud Drive Files (${userFiles.length} items):`,
         "--------------------------------------------------",
         "PERMS   SIZE      UPDATED      NAME",
         "-".repeat(50)
       ];
-      cloudFiles.forEach((f) => {
+      userFiles.forEach((f) => {
         const perm = f.readOnly ? "r-- " : "rw- ";
         const sz = String(`${f.size || 0}B`).padEnd(9);
         const date = new Date(f.updatedAt).toLocaleDateString().padEnd(12);
@@ -3026,7 +3227,7 @@ app.get("/api/chat/pinned", (req, res) => {
   res.json(pinnedChatMessages.map(toPublicChatMessage));
 });
 
-app.post("/api/chat/:id/pin", (req, res) => {
+app.post("/api/chat/:id/pin", requireAdmin, (req, res) => {
   const { id } = req.params;
   const msg = chatHistory.find((m) => m.id === id);
   if (!msg) return res.status(404).json({ error: "Message not found" });
@@ -3119,7 +3320,7 @@ app.delete("/api/chat/:id", strictSubmissionLimiter, (req, res) => {
   return res.json({ ok: true, id, removed: true });
 });
 
-app.get("/api/chat/export", (req, res) => {
+app.get("/api/chat/export", requireAdmin, (req, res) => {
   res.setHeader("Content-Disposition", 'attachment; filename="chat-transcript.json"');
   res.json({
     exportedAt: new Date().toISOString(),
@@ -3149,6 +3350,7 @@ io.on("connection", (socket) => {
 
   const sessionId = socket.data.sessionId;
   const sessionToken = socket.data.sessionToken;
+  socket.join(`s:${sessionId}`);
   const auth = socket.handshake?.auth || {};
   const rawIncomingName = sanitizePlain(auth.name || "", 20);
   const incomingName = rawIncomingName && !isReservedDisplayName(rawIncomingName) ? rawIncomingName : "";
@@ -3444,9 +3646,10 @@ app.use((err, req, res, next) => {
   if (err instanceof SyntaxError && err.status === 400 && "body" in err) {
     return res.status(400).json({ ok: false, error: "Malformed JSON payload in request body." });
   }
-  res.status(err.status || 500).json({
+  const status = err.status && err.status >= 400 && err.status < 600 ? err.status : 500;
+  res.status(status).json({
     ok: false,
-    error: err.message || "An unexpected internal server error occurred."
+    error: status >= 500 ? "An unexpected internal server error occurred." : (err.message || "Request error.")
   });
 });
 

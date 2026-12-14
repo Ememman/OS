@@ -161,6 +161,11 @@ NODE_ENV=development
 # Allowed Frontend Origins for CORS & Socket.IO (comma-separated)
 CLIENT_URL=http://localhost:5173
 
+# Optional: Exact Vercel origins or project/team slugs for scoped Vercel preview CORS
+VERCEL_ALLOWED_ORIGINS=
+VERCEL_PROJECT_SLUG=
+VERCEL_TEAM_SLUG=
+
 # Required in production (min 32 chars): HMAC-SHA256 signing secret for server-issued sessions
 SESSION_SECRET=replace-with-a-random-secret-at-least-32-characters-long
 
