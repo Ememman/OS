@@ -29,6 +29,7 @@ import { soundFx } from "../../lib/soundFx";
 import { getAssetUrl } from "../../lib/assets";
 import { API_URL } from "../../lib/config";
 import { encodeWorkspaceShareCode, parseAndValidateWorkspaceImport } from "../../lib/workspaceShare";
+import { triggerGuidedTour } from "../GuidedTour";
 import OwnerConsoleSection from "./OwnerConsoleSection";
 import { useIsMobile } from "../../lib/useMediaQuery";
 import { useDesktopStore } from "../../store/useDesktopStore";
@@ -1592,10 +1593,31 @@ export default function Settings() {
         </section>
       )}
 
-      {matchesFilter("features", ["terminal", "spotlight", "notes", "calculator", "shell", "gravity ui", "features", "dynamic island", "island", "notch"]) && (
+      {matchesFilter("features", ["terminal", "spotlight", "notes", "calculator", "shell", "gravity ui", "features", "dynamic island", "island", "notch", "tour", "guide", "walkthrough"]) && (
         <section className="space-y-3">
           <GroupHeader icon={GIconCpu} label="Next-Gen Features & Gravity UI" />
           <div className="p-3.5 rounded-xl border border-white/10 bg-white/5 space-y-3">
+            <div className="flex items-center justify-between gap-2 pb-2 border-b border-white/10">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="w-8 h-8 rounded-lg bg-accent/20 border border-accent/30 flex items-center justify-center text-accent shrink-0">
+                  <GIconLayoutHeader size={16} />
+                </div>
+                <div className="min-w-0">
+                  <h4 className="text-xs font-semibold text-white truncate">30-Second Guided Tour</h4>
+                  <p className="text-[10px] text-white/45 truncate">Replay the interactive walkthrough: Resume → Library → Updates → Contact</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  soundFx.playClick();
+                  triggerGuidedTour();
+                }}
+                className="text-xs px-3 py-1.5 rounded-lg bg-accent hover:brightness-110 font-semibold transition text-white cursor-pointer shrink-0"
+              >
+                Start Tour
+              </button>
+            </div>
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2.5 min-w-0">
                 <div className="w-8 h-8 rounded-lg bg-indigo-500/20 border border-indigo-500/30 flex items-center justify-center text-indigo-400 shrink-0">

@@ -5,6 +5,7 @@ import { fallbackProjects } from "../data/projects";
 import { fileTree } from "../data/files";
 import { API_URL } from "../lib/config";
 import { sessionFetch } from "../lib/session";
+import { triggerGuidedTour } from "./GuidedTour";
 import {
   GIconSearch,
   GIconTerminal,
@@ -162,6 +163,15 @@ export default function SpotlightSearch() {
         category: "System",
         action: toggleChatSound,
       },      {
+        id: "act-guided-tour",
+        title: "Start 30-Second Guided Tour",
+        desc: "Replay the interactive Resume → Library → Updates → Contact walkthrough",
+        icon: GIconLayoutCells,
+        color: "#10b981",
+        category: "System",
+        action: () => triggerGuidedTour(),
+      },
+      {
         id: "act-mission-control",
         title: "Mission Control / Task View",
         desc: "Show visual overview grid of all active windows (F3)",

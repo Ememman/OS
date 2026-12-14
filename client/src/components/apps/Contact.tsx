@@ -22,8 +22,8 @@ interface AvailabilityInfo {
 }
 
 const SUBJECT_PRESETS = [
-  "Full-Time Role Opportunity",
-  "Freelance / Project Inquiry",
+  "Freelance / Part-Time Project",
+  "Contract / Consulting",
   "Technical Collaboration",
   "General Hello",
 ];
@@ -34,7 +34,7 @@ export default function Contact() {
   const [availability, setAvailability] = useState<AvailabilityInfo>({
     available: true,
     status: "open",
-    label: "Available for Full-Stack & Frontend Roles",
+    label: "Open for Freelance & Part-Time Work",
     responseTime: "Usually replies within 24h",
     location: "Manila, PH (Remote Friendly)",
   });
@@ -188,17 +188,12 @@ export default function Contact() {
           </div>
 
           <div
-            className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-medium border self-start sm:self-auto ${
+            className={`inline-flex items-center px-3 py-1.5 rounded-full text-xs font-medium border self-start sm:self-auto ${
               availability.available
                 ? "bg-emerald-500/10 text-emerald-300 border-emerald-400/30"
                 : "bg-amber-500/10 text-amber-300 border-amber-400/30"
             }`}
           >
-            <span
-              className={`w-2 h-2 rounded-full ${
-                availability.available ? "bg-emerald-400 animate-pulse" : "bg-amber-400"
-              }`}
-            />
             <span>{availability.label}</span>
           </div>
         </div>

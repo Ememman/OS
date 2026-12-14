@@ -1789,10 +1789,10 @@ export default function Browser() {
               initial={{ opacity: 0, y: 8, scale: 0.98 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
               transition={{ delay: 0.06, type: "spring", stiffness: 450, damping: 30 }}
-              className={`relative w-full max-w-2xl mb-3 sm:mb-5 rounded-2xl sm:rounded-full transition-[background-color,border-color,box-shadow] duration-150 ${
+              className={`relative w-full max-w-2xl mb-3 sm:mb-5 transition-[background-color,border-color,box-shadow] duration-150 ${
                 isHomeSearchFocused && homeSuggestions.length > 0
-                  ? "bg-[#181d29]/95 border border-white/30 shadow-[0_16px_45px_rgba(0,0,0,0.7)] backdrop-blur-2xl ring-1 ring-white/15 rounded-2xl sm:rounded-3xl"
-                  : "bg-[#161a25]/85 hover:bg-[#1c2231]/90 border border-white/20 shadow-[0_10px_35px_rgba(0,0,0,0.5)] backdrop-blur-xl"
+                  ? "bg-[#181d29]/95 border border-white/30 shadow-[0_16px_45px_rgba(0,0,0,0.7)] backdrop-blur-2xl ring-1 ring-white/15 rounded-2xl overflow-hidden"
+                  : "bg-[#161a25]/85 hover:bg-[#1c2231]/90 border border-white/20 shadow-[0_10px_35px_rgba(0,0,0,0.5)] backdrop-blur-xl rounded-2xl sm:rounded-full"
               }`}
             >
               <form

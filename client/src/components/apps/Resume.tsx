@@ -952,12 +952,10 @@ export default function Resume() {
                     </div>
 
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="inline-flex items-center gap-1.5 text-[10px] font-semibold px-2.5 py-1 rounded-lg bg-cyan-400/10 text-cyan-300 border border-cyan-400/25">
-                        <span className="w-1.5 h-1.5 rounded-full bg-cyan-400 animate-pulse" />
+                      <span className="inline-flex items-center text-[10px] font-semibold px-2.5 py-1 rounded-lg bg-accent/15 text-accent border border-accent/30">
                         Core Stack: Expert
                       </span>
-                      <span className="inline-flex items-center gap-1.5 text-[10px] font-semibold px-2.5 py-1 rounded-lg bg-emerald-400/10 text-emerald-300 border border-emerald-400/25">
-                        <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
+                      <span className="inline-flex items-center text-[10px] font-semibold px-2.5 py-1 rounded-lg bg-white/8 text-white/80 border border-white/15">
                         Production: Enterprise
                       </span>
                     </div>
@@ -997,17 +995,10 @@ export default function Resume() {
                             {cat.skills.map((s) => {
                               const tierBadgeStyle =
                                 s.tier === "Core Stack"
-                                  ? "bg-cyan-400/15 text-cyan-300 border-cyan-400/30"
+                                  ? "bg-accent/15 text-accent border-accent/30"
                                   : s.tier === "Production"
-                                  ? "bg-emerald-400/15 text-emerald-300 border-emerald-400/30"
-                                  : "bg-purple-400/15 text-purple-300 border-purple-400/30";
-
-                              const tierDotColor =
-                                s.tier === "Core Stack"
-                                  ? "bg-cyan-400"
-                                  : s.tier === "Production"
-                                  ? "bg-emerald-400"
-                                  : "bg-purple-400";
+                                  ? "bg-white/10 text-white/80 border-white/15"
+                                  : "bg-white/5 text-white/65 border-white/10";
 
                               return (
                                 <div
@@ -1025,8 +1016,7 @@ export default function Resume() {
                                     </div>
 
                                     <div className="flex items-center gap-2 shrink-0">
-                                      <span className={`inline-flex items-center gap-1 text-[9px] font-semibold px-2 py-0.5 rounded-full border ${tierBadgeStyle}`}>
-                                        <span className={`w-1.5 h-1.5 rounded-full ${tierDotColor} animate-pulse`} />
+                                      <span className={`inline-flex items-center text-[9px] font-semibold px-2 py-0.5 rounded-full border ${tierBadgeStyle}`}>
                                         {s.tier}
                                       </span>
                                       <span className="text-white/95 font-mono text-[11px] font-bold">
@@ -1038,8 +1028,11 @@ export default function Resume() {
                                   <div className="space-y-1">
                                     <div className="relative w-full h-2 rounded-full bg-black/50 border border-white/10 p-[1px] overflow-hidden">
                                       <div
-                                        className="h-full rounded-full bg-gradient-to-r from-accent via-sky-400 to-emerald-400 transition-all duration-700 shadow-[0_0_12px_rgba(56,189,248,0.35)]"
-                                        style={{ width: `${s.level}%` }}
+                                        className="h-full rounded-full bg-accent transition-all duration-700"
+                                        style={{
+                                          width: `${s.level}%`,
+                                          boxShadow: "0 0 10px rgba(var(--accent), 0.35)",
+                                        }}
                                       />
                                       <div className="absolute inset-0 flex justify-between pointer-events-none px-[20%]">
                                         <div className="w-[1px] h-full bg-white/15" />

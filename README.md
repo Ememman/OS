@@ -185,7 +185,7 @@ PUBLIC_API_URL=https://portfolio-os-api-5c7z.onrender.com
 
 # Optional: Contact / Hire Me availability badge, Turnstile, and best-effort notifications
 AVAILABILITY_STATUS=open
-AVAILABILITY_LABEL=Available for Full-Stack & Frontend Roles
+AVAILABILITY_LABEL=Open for Freelance & Part-Time Work
 AVAILABILITY_RESPONSE_TIME=Usually replies within 24h
 AVAILABILITY_LOCATION=Manila, PH (Remote Friendly)
 AVAILABILITY_JSON=
