@@ -1,189 +1,178 @@
-# Portfolio OS — Interactive Web Desktop Experience
+# Portfolio OS
 
-A modern, highly interactive web operating system and developer portfolio engineered with **React, TypeScript, Vite, Tailwind CSS, and Framer Motion** on the frontend, powered by an **Express and Socket.IO** backend.
+![React 19](https://img.shields.io/badge/React-19-20232A?style=flat&logo=react&logoColor=61DAFB)
+![Express 5](https://img.shields.io/badge/Express-5-000000?style=flat&logo=express&logoColor=white)
+![TypeScript](https://img.shields.io/badge/TypeScript-7-3178C6?style=flat&logo=typescript&logoColor=white)
+![Vite 8](https://img.shields.io/badge/Vite-8-646CFF?style=flat&logo=vite&logoColor=white)
+![Tailwind CSS 4](https://img.shields.io/badge/Tailwind_CSS-4-06B6D4?style=flat&logo=tailwindcss&logoColor=white)
+![Socket.IO 4](https://img.shields.io/badge/Socket.IO-4-010101?style=flat&logo=socketdotio&logoColor=white)
+![MongoDB Atlas](https://img.shields.io/badge/MongoDB-Atlas-47A248?style=flat&logo=mongodb&logoColor=white)
+![License MIT](https://img.shields.io/badge/License-MIT-3B82F6?style=flat)
 
-Portfolio OS delivers a desktop-grade user experience with draggable/resizable windows, dual desktop interface styles (macOS & Windows 11), a rich ecosystem of built-in applications, interactive games, live widgets, and real-time multiplayer features.
+A full-stack **Interactive Web Operating System & Developer Portfolio** built with **React 19 (Vite 8)**, **Express 5**, **Socket.IO 4**, and **MongoDB Atlas**. Features dual desktop interfaces (**macOS** & **Windows 11**), HMAC-signed session and owner authentication, real-time multi-channel chat with theme-linked quick reactions, live <kbd>Ctrl</kbd> + <kbd>K</kbd> Spotlight & AI Portfolio Assistant search, sandboxed in-browser code execution, 18 built-in applications, and an adaptive glassmorphic design system.
 
----
-
-## 🌟 Key Features & Highlights
-
-### 🖥️ Dual Desktop Interfaces & Experience Switcher
-* **Interactive Boot & OS Picker**: Choose your desktop paradigm on boot:
-  * **macOS Style**: Top menu bar with functional dropdowns, floating bottom dock with magnification effect, and classic traffic-light window controls (`red/yellow/green`).
-  * **Windows 11 Style**: Centered taskbar with pinned apps, system tray with expandable flyouts, start menu, and native squared window controls.
-* **On-the-Fly Switching**: Instantly switch between macOS and Windows 11 paradigms at any time via the Menu Bar, Taskbar, Control Center, or Settings without reloading the page.
-* **Full Power Management**:
-  * **Shut Down**: Halts system processes and transitions to a power-off state with a one-click reboot button.
-  * **Restart / Clean Reboot**: Flushes session states and performs a clean reboot sequence.
-  * **Sleep / Lock Screen**: Dims screen until next click or keypress.
-
-### 🪟 Advanced Window Management System
-* **Draggable & Resizable**: Natural physics, fluid dragging, corner/edge resizing, and edge constraints powered by `framer-motion`.
-* **Window Snapping & Layouts**: Hover over the maximize button to access snap layout flyouts (Left Half, Right Half, Top Half, Center Stage, and Fullscreen).
-* **Double-Click Titlebar**: Instantly maximize or restore window bounds.
-* **Genie Minimize Animation**: Windows smoothly minimize into their respective dock or taskbar slot with running status pips.
-* **Z-Index Layering**: Automatic window focusing, elevation, and click-to-front management.
-* **Mobile-Adaptive Windowing**: Automatically expands windows edge-to-edge on smartphones and tablets, disabling dragging/resizing collisions for optimal touch usability.
-
-### 🎨 Design System, Motion & Audio
-* **Glassmorphism 2.0**: Frosted glass surfaces with customizable transparency (`--glass-alpha`), subtle specular borders, and high-performance backdrop filters.
-* **Calibrated Default System Accent**: Modern Electric Blue accent (`#3b82f6` / `#2563eb`) with dedicated styling for **Active**, **Hovering**, and **Clicking** (`:active`) micro-interactions.
-* **Framer Motion Micro-Interactions**: Smooth spring animations across modals, tooltips, dock magnification, window state transitions, and icon presses.
-* **Synthesized Web Audio System (`soundFx.ts`)**: Built-in sound effects (clicks, pops, snaps, minimize, power-down) generated dynamically via Web Audio API—zero external audio file dependencies.
-* **Interactive Particle Background**: Subtle canvas particle constellation field with proximity connections that can be toggled in Control Center.
+**Live Production:** [emman-os-portfolio.com](https://emman-os-portfolio.com) · **API Reference:** [portfolio-os-api-5c7z.onrender.com/docs](https://portfolio-os-api-5c7z.onrender.com/docs)
 
 ---
 
-## 📱 Built-In Applications
+## Key Features & Highlights
 
-| Application | Description | Key Capabilities |
+### Dual Desktop Environments & Window Manager
+- **On-the-Fly OS Switching**: Choose between **macOS Style** (top menu bar, magnifying dock with bottom/left/right placement, traffic-light controls) and **Windows 11 Style** (centered/left taskbar with spring hover magnification, Start menu, Widgets board, system tray flyouts, and squared window controls) on boot or anytime from Settings, Menu Bar, or Control Center.
+- **Physics-Driven Windowing**: Smooth dragging, 8-direction edge/corner resizing, double-click titlebar maximize/restore, maximize-hover **Snap Layouts** (Left/Right 50/50, Top/Bottom, Center Stage, Fullscreen), genie minimize animations, automatic Z-index layering, and mobile full-bleed adaptation.
+- **Power & Session Lifecycle**: Functional Sleep/Lock Screen (with optional Dark Nature Live Show screensaver), Restart, Shut Down, and a dedicated **404 Route Resolver** screen for unknown URL paths.
+- **30-Second Guided Tour**: Interactive walkthrough (`Resume -> Library -> Updates -> Contact`) shown once on first visit and replayable anytime from Settings or Spotlight.
+
+### Design System, Motion & Audio
+- **Adaptive Glassmorphism & Color Harmonization**: Customizable translucent glass surfaces (`--glass-alpha`), Slate Dark & OLED Night themes, Dynamic Island pill hub, and WCAG-checked accent color harmonization.
+- **Unified Atmospheric Particles**: Synchronized particle canvas across all wallpapers and Live Show screensaver supporting **Fireflies**, **Stars**, **Embers**, and **Off** modes.
+- **Synthesized Web Audio (`soundFx.ts`)**: Zero-dependency procedural sound effects (clicks, pops, window chimes, minimize, power-down) generated via the Web Audio API.
+- **PWA & Keyboard Shortcuts**: Service worker with network-first HTML shell and cache-first hashed asset caching, install prompt, and a <kbd>Cmd</kbd>/<kbd>Ctrl</kbd> + <kbd>/</kbd> shortcut cheat sheet.
+
+### Security, Persistence & Owner Console
+- **Stateless HMAC-SHA256 Sessions**: Server-issued anonymous `sessionId` tokens verified via `crypto.timingSafeEqual` for per-session isolation of Notes, Cloud Files, Code Snippets, Activity Monitor overrides, likes, and reactions.
+- **Hidden Owner / Admin Console (`ADMIN_001`)**: Unlock in **Settings** by clicking `Portfolio OS v2.0` 5 times (or <kbd>Alt</kbd> + <kbd>Shift</kbd> + <kbd>O</kbd>). Exchanges `ADMIN_API_KEY` for a 12-hour signed owner token stored in memory only (persists across window minimize/restore, clears on page reload), sets chat identity to `ADMIN_001` with verified `Admin` badges, and manages inquiries, chat moderation, guestbook entries, and all GitHub/custom updates.
+- **Hardened Express 5 API**: Helmet CSP headers, Zod request validation on every route, IPv6 `/64` + per-session rate limiting, prototype-pollution guards, safe recursive-descent math parser (zero `eval`/`Function`), signed anti-cheat arcade runs (`POST /api/games/run-start`), and automatic MongoDB Atlas persistence with graceful in-memory fallback (`X-Persistence: memory`).
+
+---
+
+## Built-In Applications
+
+| Application | Category | Capabilities |
 | :--- | :--- | :--- |
-| **Library (Projects)** | Interactive software portfolio & case studies | Search, category filtering (Web, Mobile, Full-Stack, Tools), tech stack badges, live demo links, architecture highlights, and screenshot modals. |
-| **CodePlay** | Sandboxed in-browser code playground | Multi-language code editor with pre-loaded templates (React, TypeScript, HTML/CSS/JS, Python, Tailwind), live runner, and console log output. |
-| **Chats** | Real-time live guest chatroom | Anonymous Socket.IO messaging with live presence count, 5 distinct themes (*Midnight Dark*, *Evening Slate*, *Soft Paper*, *Notebook*, *Warm Neutral*), message quotes, replies, emoji reactions, pin message, chat transcript export, font-size scaler (A-/A+), and offline **Portfolio Bot** fallback. |
-| **Terminal** | Interactive UNIX-style shell | Features command auto-complete, command history navigation (Up/Down arrows), `neofetch` / `specs`, `weather`, `matrix`, `cowsay`, `open <app>`, `clear`, and `help`. |
-| **Notes** | Persistent Markdown note-taking app | Create, edit, pin, search, delete, and export markdown notes with local storage persistence. |
-| **Calculator** | Standard desktop calculator | Full arithmetic, keyboard numeric entry support, and calculation history audit roll. |
-| **Activity Monitor** | Task manager & system telemetry | Real-time CPU usage chart, memory pressure, active process list with process kill capability, and server health diagnostics. |
-| **Guestbook** | Digital visitor ledger | Leave signed messages, feedback, and greetings backed by the backend API and local storage. |
-| **Games** | Retro arcade suite | Includes **Block Blast** (8x8 block puzzle with combo clears, audio synthesis, and board shake), **2048** (tile slider with high-score tracking), and **Snake Retro** (classic arcade snake). |
-| **Music Player** | Streaming audio player & visualizer | Dual-mode search: iTunes 30-second previews and full-length YouTube streaming. Features real-time Web Audio API frequency visualizer, and persistent background playback with a floating **MiniPlayer**. |
-| **Resume** | Interactive curriculum vitae | Professional summary, work experience timeline, technical skills, education, and direct PDF resume download button. |
-| **Settings** | Central OS configuration center | Configure desktop mode, dock position (bottom/left/right), wallpapers, glass opacity, sound effects, particle field, motion reduction, and weather location. |
+| **Browser (Safari / Chrome)** | Web | Multi-tab browsing, bookmarks bar, live search suggestions, developer knowledge portal, and shareable deep links. |
+| **Library (Projects)** | Portfolio | Showcase of full-stack & frontend projects (`Portfolio OS`, `DevTrack`, `Reneverse`, etc.) with live links, per-session likes, feedback, and preview modals. |
+| **Resume** | Portfolio | Interactive curriculum vitae with experience timeline, system-accented skill bars, education, and direct PDF resume viewer/download. |
+| **Contact / Hire Me** | Portfolio | Responsive desktop/fullscreen inquiry workspace, live freelance & part-time availability badge, honeypot + optional Cloudflare Turnstile, and best-effort Resend/Discord/Telegram alerts. |
+| **Updates** | Engineering | Live GitHub Pull Request tracker (`Ememman/OS`) from first PR to latest with accurate category parsing, full pagination, search, GitHub avatars, reactions, and pinned announcements. |
+| **Chats** | Real-Time | Multi-channel (`#general`, `#projects`, `#feedback`) Socket.IO chat with 5 themes, Messenger-style theme-linked & customizable quick emoji button, jumbo emoji rendering, replies, reactions, safe React Markdown/code blocks, and offline bot fallback. |
+| **Terminal** | Developer | Interactive UNIX-style shell with tab completion, command history, `neofetch`, `ps`, `top`, `kill`, safe `calc`, `weather`, `guestbook`, `updates`, `matrix`, and `open <app>`. |
+| **CodePlay** | Developer | Sandboxed in-browser code playground (`iframe sandbox="allow-scripts"`) supporting React, TypeScript, HTML/CSS/JS, and custom per-session snippets. |
+| **Files** | Workspace | Virtual filesystem + per-session cloud file storage with glassmorphic sort dropdown (`Name A–Z/Z–A`, `File Type`, `Size`), search filter, grid/list views, and preview/edit modals. |
+| **Notes** | Workspace | Per-session Markdown scratchpad and note organizer with search, pinning, color tags, and cloud write-through sync. |
+| **Activity Monitor** | System | Live telemetry, virtual process table with per-session demo kill/restart, API & package directory, live logs, real-time RTT/FPS diagnostics, and Visitor Analytics. |
+| **Music Player** | Media | Dual-mode search (iTunes previews + YouTube Data API v3 with quota guard & LRU cache), Web Audio visualizer, and persistent floating MiniPlayer. |
+| **Games** | Arcade | **Block Blast**, **2048**, **Snake Retro**, and **Minesweeper Retro** backed by anti-cheat signed runs and server-verified leaderboards. |
+| **Guestbook** | Social | Visitor ledger with DiceBear/allowlisted avatars, per-session reactions, and author/admin deletion. |
+| **Gallery** | Media | Curated photography and project gallery viewer with lightbox inspection. |
+| **Calculator** | Utility | Desktop calculator with keyboard support and calculation history. |
+| **PDF Viewer** | Utility | Built-in resume and document viewer. |
+| **Settings** | System | Central configuration for themes, wallpapers, atmospheric particles, glass opacity, widgets, Guided Tour replay, workspace JSON/share-code export & import, and the hidden Owner Console. |
 
 ---
 
-## 🛠️ System Utilities & Navigation
+## System Utilities & Shortcuts
 
-* **Spotlight Global Search (`⌘K` / `Ctrl+K`)**: Rapidly search and launch applications, trigger system commands, open settings, or switch operating modes from anywhere.
-* **Mission Control (`F3` / `⌘M`)**: Exposé-style birds-eye view displaying all active open windows with instant focus switching.
-* **macOS Desktop Widgets**: Floating modular widgets including Photo Frame, Live Weather Forecast, Dual Clock (Analog + Digital), Agenda / Interactive Calendar, Sticky Notes, and Quick-Launch Shortcut Tiles.
-* **Control Center & Quick Settings**: Fast-access slide-out panel for Wi-Fi status, API gateway health, glass intensity slider, audio mute, particles toggle, and media player controls.
-* **Desktop Context Menu**: Right-click anywhere on the desktop to open Spotlight, launch apps, toggle widgets, change wallpapers, or switch OS style.
+| Shortcut | Action |
+| :--- | :--- |
+| <kbd>Ctrl</kbd> + <kbd>K</kbd> / <kbd>Cmd</kbd> + <kbd>K</kbd> | Open **Spotlight Search** & **Ask AI** Portfolio Assistant |
+| <kbd>F3</kbd> / <kbd>Cmd</kbd> + <kbd>M</kbd> | Toggle **Mission Control** / **Task View** |
+| <kbd>Ctrl</kbd> + <kbd>/</kbd> / <kbd>Cmd</kbd> + <kbd>/</kbd> | Open **Keyboard Shortcut Cheat Sheet** |
+| <kbd>Alt</kbd> + <kbd>Shift</kbd> + <kbd>O</kbd> | Unlock hidden **Owner Console** inside Settings |
 
 ---
 
-## 📂 Project Architecture
+## Project Architecture
 
-```
-PROJ/OS/
-├── client/                     # Frontend Application (React + Vite + Tailwind v4)
-│   ├── public/                 # Static assets (audio, wallpapers, resume.pdf)
-│   ├── src/
-│   │   ├── components/         # Core UI components
-│   │   │   ├── apps/           # Application windows (Library, Chats, CodePlay, etc.)
-│   │   │   │   └── games/      # Arcade games (BlockBlast, Game2048, SnakeRetro)
-│   │   │   ├── icons/          # Icon library wrappers (Gravity UI & Lucide)
-│   │   │   ├── widgets/        # Desktop widgets (Weather, Clock, Agenda, Notes)
-│   │   │   ├── win/            # Windows 11 components (WinTaskbar, StartMenu, Tray)
-│   │   │   ├── Dock.tsx        # macOS magnification dock
-│   │   │   ├── MenuBar.tsx     # macOS top menu bar
-│   │   │   ├── Window.tsx      # Window frame, drag, resize, snap layouts
-│   │   │   ├── ControlCenter.tsx
-│   │   │   ├── SpotlightSearch.tsx
-│   │   │   ├── MissionControl.tsx
-│   │   │   └── OsPicker.tsx    # OS selection screen on boot
-│   │   ├── data/               # Static data (music, projects, resume, code templates)
-│   │   ├── lib/                # Utility helpers (socket, soundFx, colorHarmonizer, runner)
-│   │   ├── store/              # Global state management (Zustand: useOS, usePlayer)
-│   │   ├── types/              # TypeScript interfaces and types
-│   │   ├── App.tsx             # Root desktop orchestrator
-│   │   └── index.css           # Tailwind v4 styles, themes, and glassmorphic variables
-│   ├── package.json
-│   └── vite.config.ts
+```text
+OS/
+├── client/                              # React 19 + TypeScript + Vite 8 + Tailwind CSS 4 + Zustand
+│   ├── public/                          # Static assets (wallpapers, audio, icons, sw.js, _headers)
+│   └── src/
+│       ├── components/
+│       │   ├── apps/                    # 18 native window apps + OwnerConsoleSection + SafeChatMarkdown
+│       │   │   └── games/               # BlockBlast, Game2048, SnakeRetro, MinesweeperRetro, ArcadeLeaderboard
+│       │   ├── icons/                   # Gravity UI icon wrappers & PortfolioLogo
+│       │   ├── ui/                      # CustomDropdown, DockTooltip, GlobalHoverTooltip, ErrorBoundary
+│       │   ├── widgets/                 # Clock, Weather, Calendar, Agenda, Note, Photo, ShortcutTiles
+│       │   ├── win/                     # WinTaskbar, StartMenu, WinWidgetsBoard, WeatherChip
+│       │   ├── Dock.tsx                 # macOS magnifying dock
+│       │   ├── MenuBar.tsx              # macOS top menu bar
+│       │   ├── Window.tsx               # Drag, resize, snap layouts, minimize animations
+│       │   ├── SpotlightSearch.tsx      # Global search + Ask AI assistant
+│       │   ├── GuidedTour.tsx           # 30-second interactive tour
+│       │   ├── NotFoundPage.tsx         # 404 Route Resolver screen
+│       │   └── Wallpaper.tsx            # Wallpaper scenes + StarfieldCanvas / LiveShowWallpaper
+│       ├── data/                        # Projects, resume, browser knowledge, music, files, templates
+│       ├── lib/                         # session, ownerAuth, socket, mathParser, soundFx, workspaceShare
+│       └── store/                       # Zustand stores (useOS, useDesktopStore, usePlayer)
 │
-└── server/                     # Backend API & WebSocket Service (Node.js + Express)
-    ├── index.js                # Express REST endpoints, YouTube API proxy, Socket.IO
-    ├── package.json
-    └── .env.example
+└── server/                              # Node ESM + Express 5 + Socket.IO 4 + Mongoose 9 + Zod 4
+    ├── app.js                           # Express + Socket.IO createApp() factory, Helmet CSP, CORS
+    ├── server.js                        # Boot checks, graceful SIGTERM shutdown, HTTP listener
+    ├── db.js                            # Mongoose schemas, unique/TTL indexes, connection lifecycle
+    ├── lib/                             # auth.js, session.js, limits.js, sanitize.js, mathParser.js, validate.js, state.js
+    ├── routes/                          # admin, assistant, projects, social, system, terminal, updates, workspace
+    ├── sockets/                         # chat.js (Socket.IO auth, channels, presence, owner moderation)
+    ├── data/                            # OpenAPI specification & seed data
+    └── tests/                           # Vitest + Supertest + Socket.IO & Node integration tests
 ```
 
 ---
 
-## 🚀 Installation & Local Setup
+## Local Setup & Development
 
 ### Prerequisites
-* **Node.js**: v18.0.0 or higher
-* **npm**: v9.0.0 or higher (or pnpm / yarn)
+- **Node.js** `>= 18.0.0` (Node 20 LTS recommended)
+- **npm** `>= 9.0.0`
 
 ### 1. Clone the Repository
 ```bash
-git clone https://github.com/your-username/portfolio-os.git
-cd portfolio-os
+git clone https://github.com/Ememman/OS.git
+cd OS
 ```
 
-### 2. Configure & Run Backend Server
+### 2. Configure & Start the Backend (`server/`)
 ```bash
 cd server
-
-# Install dependencies
 npm install
-
-# Setup environment variables
 cp .env.example .env
-
-# Start development server (runs on http://localhost:4000)
 npm run dev
 ```
+The API and Socket.IO server runs on `http://localhost:4000` (interactive API docs at `http://localhost:4000/docs`).
 
-### 3. Configure & Run Frontend Client
+### 3. Configure & Start the Frontend (`client/`)
 In a separate terminal:
 ```bash
 cd client
-
-# Install dependencies
 npm install
-
-# Setup environment variables
 cp .env.example .env
-
-# Start Vite development server (runs on http://localhost:5173)
 npm run dev
 ```
-
-Open your browser and navigate to **`http://localhost:5173`**.
+Open **`http://localhost:5173`** in your browser.
 
 ---
 
-## ⚙️ Configuration & Environment Variables
+## Environment Variables
 
-### Server Configuration (`server/.env`)
-Create a `.env` file in the `server/` directory:
+### Server (`server/.env`)
 
 ```env
-# Port for the Express & Socket.IO server
 PORT=4000
-
-# Environment (development | production | test)
 NODE_ENV=development
-
-# Allowed Frontend Origins for CORS & Socket.IO (comma-separated)
 CLIENT_URL=http://localhost:5173
 
-# Optional: Exact Vercel origins or project/team slugs for scoped Vercel preview CORS
+# Optional scoped Vercel preview CORS
 VERCEL_ALLOWED_ORIGINS=
 VERCEL_PROJECT_SLUG=
 VERCEL_TEAM_SLUG=
 
-# Required in production (min 32 chars): HMAC-SHA256 signing secret for server-issued sessions
+# Required in production (minimum 32 random characters each)
 SESSION_SECRET=replace-with-a-random-secret-at-least-32-characters-long
-
-# Required in production (min 32 chars): Admin key for privileged API operations
 ADMIN_API_KEY=replace-with-a-random-admin-key-at-least-32-characters-long
 
-# Optional: MongoDB Atlas connection string (falls back to in-memory storage if unset)
+# Optional MongoDB Atlas URI (gracefully falls back to in-memory storage if unset)
 MONGODB_URI=
 
-# Optional: GitHub token & repo overrides for /api/updates PR sync and live /api/github/stats
+# Optional GitHub PR sync & live /api/github/stats
 GITHUB_TOKEN=
 GITHUB_USERNAME=Ememman
 GITHUB_REPO=Ememman/OS
 
-# Optional: Canonical public API URL for OpenAPI docs servers field
+# Optional public canonical URL for OpenAPI docs
 PUBLIC_API_URL=https://portfolio-os-api-5c7z.onrender.com
 
-# Optional: Contact / Hire Me availability badge, Turnstile, and best-effort notifications
+# Optional Contact / Hire Me availability badge, Turnstile, and webhook alerts
 AVAILABILITY_STATUS=open
 AVAILABILITY_LABEL=Open for Freelance & Part-Time Work
 AVAILABILITY_RESPONSE_TIME=Usually replies within 24h
@@ -198,78 +187,58 @@ DISCORD_WEBHOOK_URL=
 TELEGRAM_BOT_TOKEN=
 TELEGRAM_CHAT_ID=
 
-# Optional: AI Portfolio Assistant in Spotlight (falls back to search when unset or budget reached)
+# Optional AI Portfolio Assistant in Spotlight
 OPENAI_API_KEY=
 OPENAI_MODEL=gpt-4o-mini
 GEMINI_API_KEY=
 GEMINI_MODEL=gemini-2.0-flash
 AI_DAILY_BUDGET=100
 
-# Optional: YouTube Data API v3 Key (for full-length music search in the Music app)
-# Get a free key at: https://console.cloud.google.com/apis/library/youtube.googleapis.com
-YOUTUBE_API_KEY=your_youtube_api_key_here
+# Optional YouTube Data API v3 key for Music app search
+YOUTUBE_API_KEY=
 ```
 
-### Client Configuration (`client/.env`)
-Create a `.env` file in the `client/` directory:
+Generate strong 64-character hex secrets with:
+```bash
+node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
+```
+
+### Client (`client/.env`)
 
 ```env
-# Backend API URL (Socket.IO and REST endpoints)
 VITE_API_URL=http://localhost:4000
 ```
 
 ---
 
-## 🛠️ Personalization & Customization Guide
+## Verification & Testing
 
-### 1. Replacing the Resume PDF
-* Place your resume PDF in `client/public/resume.pdf`.
-* Customize your employment history, bio, and technical proficiencies in [`client/src/data/resume.ts`](file:///c:/Users/Admin/PROJ/OS/client/src/data/resume.ts).
-
-### 2. Updating Showcase Projects
-* Edit [`client/src/data/projects.ts`](file:///c:/Users/Admin/PROJ/OS/client/src/data/projects.ts) to add or modify your projects, descriptions, screenshots, GitHub repositories, and live URLs.
-
-### 3. Adding Custom Wallpapers
-* Drop wallpaper images into `client/public/wallpapers/`.
-* Register wallpaper options in [`client/src/store/useOS.ts`](file:///c:/Users/Admin/PROJ/OS/client/src/store/useOS.ts) under the `WALLPAPERS` array and in [`client/src/components/Wallpaper.tsx`](file:///c:/Users/Admin/PROJ/OS/client/src/components/Wallpaper.tsx).
-
-### 4. Customizing Music Playlists
-* Replace audio files in `client/public/audio/`.
-* Update default ambient track lists and metadata in [`client/src/data/music.ts`](file:///c:/Users/Admin/PROJ/OS/client/src/data/music.ts).
-
-### 5. Configuring Full-Song YouTube Search
-1. Visit [Google Cloud Console](https://console.cloud.google.com/).
-2. Create a project and enable the **YouTube Data API v3**.
-3. Generate an API Key under **Credentials**.
-4. Paste the key into `server/.env` as `YOUTUBE_API_KEY=your_key`.
-5. Restart the backend server. Full songs can now be searched and played inline directly inside the Music app!
-
----
-
-## 🧪 Production Build & Deployment
-
-For a full step-by-step walkthrough, see the dedicated [**Deployment Guide (DEPLOYMENT.md)**](DEPLOYMENT.md).
-
-### 🚀 Automated GitHub Actions Workflows
-Portfolio OS uses automated deployments for both client and server:
-* **Cloudflare Workers (Primary Frontend)**: [`.github/workflows/deploy-cloudflare.yml`](.github/workflows/deploy-cloudflare.yml) builds and deploys `client/` to `https://emman-os-portfolio.com/`.
-* **Vercel (Frontend Mirror & Previews)**: [`.github/workflows/deploy-vercel.yml`](.github/workflows/deploy-vercel.yml) builds and deploys preview and production builds on Vercel.
-* **Render (Backend API & Socket.IO)**: Automatically deploys `server/` via `server/Dockerfile` to `https://portfolio-os-api-5c7z.onrender.com` (with interactive Scalar API docs at `/docs`).
-
-### Build the Frontend Locally
 ```bash
-cd client
-npm run build
-```
-This generates an optimized static bundle in `client/dist/` with relative base paths (`./`) compatible with any domain or subdirectory.
+# Client typecheck, production build, and linter (enforces no-eval & no-new-func)
+npx --prefix client tsc -p client/tsconfig.json --noEmit
+npm --prefix client run build
+npm --prefix client run lint
 
-### Run with Docker Compose
-```bash
-# Build and run both client & server with a single command
-docker compose up --build
+# Server syntax check, Vitest/Supertest/Socket.IO suite, and Node integration suite
+npm --prefix server test
 ```
 
 ---
 
-## 📄 License
+## Deployment
+
+See [DEPLOYMENT.md](DEPLOYMENT.md) for the full deployment walkthrough.
+
+- **Cloudflare Workers (Primary Frontend)**: Automated via [`.github/workflows/deploy-cloudflare.yml`](.github/workflows/deploy-cloudflare.yml) to `https://emman-os-portfolio.com`.
+- **Vercel (Mirror & Preview Deploys)**: Automated via [`.github/workflows/deploy-vercel.yml`](.github/workflows/deploy-vercel.yml).
+- **Render (Backend API & Socket.IO)**: Containerized via `server/Dockerfile` to `https://portfolio-os-api-5c7z.onrender.com`. Set `SESSION_SECRET` and `ADMIN_API_KEY` (32+ chars each) in Render's **Environment Variables** dashboard.
+- **Docker Compose (Local Full Stack)**:
+  ```bash
+  docker compose up --build
+  ```
+
+---
+
+## License
+
 This project is open-source and available under the [MIT License](LICENSE).
