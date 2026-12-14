@@ -24,11 +24,28 @@ import {
 } from "../icons/GravityIcons";
 import { getSocket, getCachedChatInit } from "../../lib/socket";
 import { getChatSession, touchChatActivity, saveChatName, getLastReadChatTs, setLastReadChatTs } from "../../lib/chatSession";
+import { getStoredSession, saveStoredSession, sessionFetch, useSession } from "../../lib/session";
+import {
+  ADMIN_DISPLAY_NAME,
+  getOwnerUsername,
+  isOwnerAuthenticated,
+  ownerFetch,
+  subscribeOwnerAuth,
+} from "../../lib/ownerAuth";
 import { useOS } from "../../store/useOS";
 import { useOutsideClick } from "../../lib/useOutsideClick";
 import { useIsMobile } from "../../lib/useMediaQuery";
 import { soundFx } from "../../lib/soundFx";
 import { API_URL } from "../../lib/config";
+import SafeChatMarkdown from "./SafeChatMarkdown";
+
+const CHAT_CHANNELS = [
+  { id: "general", label: "#general", desc: "Open lobby & introductions" },
+  { id: "projects", label: "#projects", desc: "Discuss portfolio apps & architecture" },
+  { id: "feedback", label: "#feedback", desc: "Feature ideas & bug reports" },
+] as const;
+
+type ChatChannelId = (typeof CHAT_CHANNELS)[number]["id"];
 
 const BG_OPTIONS = [
   {
@@ -37,6 +54,7 @@ const BG_OPTIONS = [
     desc: "Deep OLED night mode",
     swatch: "#0d1117",
     border: "border-slate-700",
+    defaultEmoji: "👍",
   },
   {
     id: "action",
@@ -44,6 +62,7 @@ const BG_OPTIONS = [
     desc: "Manga ink & dark graphite tone",
     swatch: "#151d28",
     border: "border-slate-600",
+    defaultEmoji: "🔥",
   },
   {
     id: "halftone",
@@ -51,6 +70,7 @@ const BG_OPTIONS = [
     desc: "Vintage newsprint halftone texture",
     swatch: "#f4f1ea",
     border: "border-stone-400/50",
+    defaultEmoji: "☕",
   },
   {
     id: "notebook",
@@ -58,6 +78,7 @@ const BG_OPTIONS = [
     desc: "Lined legal blue rules",
     swatch: "#f4f8fc",
     border: "border-sky-300/60",
+    defaultEmoji: "💙",
   },
   {
     id: "plain",
@@ -65,8 +86,34 @@ const BG_OPTIONS = [
     desc: "Creamy editorial paper tone",
     swatch: "#f5f0e6",
     border: "border-stone-300/60",
+    defaultEmoji: "❤️",
   },
 ];
+
+const QUICK_EMOJI_CHOICES = [
+  "👍",
+  "❤️",
+  "🔥",
+  "😂",
+  "🚀",
+  "🎉",
+  "☕",
+  "💙",
+  "🙌",
+  "💯",
+  "⚡",
+  "👋",
+];
+
+function getThemeDefaultEmoji(themeId: string): string {
+  return BG_OPTIONS.find((o) => o.id === themeId)?.defaultEmoji || "👍";
+}
+
+function isSingleQuickEmoji(text: string): boolean {
+  const trimmed = (text || "").trim();
+  if (!trimmed || trimmed.length > 8) return false;
+  return QUICK_EMOJI_CHOICES.includes(trimmed);
+}
 
 const CHAT_REACTIONS = [
   { id: "heart", label: "Love", Icon: GIconHeart, color: "text-rose-500", glow: "shadow-rose-500/50" },
@@ -161,7 +208,19 @@ function nameColor(name: string) {
   return palette[Math.abs(hash) % palette.length];
 }
 
-function BgPicker({ current, onPick, onClose }: any) {
+function BgPicker({
+  current,
+  quickEmoji,
+  onPick,
+  onPickEmoji,
+  onClose,
+}: {
+  current: string;
+  quickEmoji: string;
+  onPick: (id: string) => void;
+  onPickEmoji: (emoji: string) => void;
+  onClose: () => void;
+}) {
   const ref = useRef<HTMLDivElement>(null);
   const { systemSounds } = useOS();
   useOutsideClick(ref, onClose);
@@ -174,16 +233,17 @@ function BgPicker({ current, onPick, onClose }: any) {
       exit={{ opacity: 0, scale: 0.94, y: -6 }}
       transition={{ type: "spring", stiffness: 450, damping: 28 }}
       role="group"
-      aria-label="Chat color theme"
-      className="absolute top-full right-0 mt-2 w-64 sm:w-72 z-[1300] bg-[#101524]/95 backdrop-blur-2xl rounded-2xl p-3 border border-white/15 shadow-[0_20px_50px_rgba(0,0,0,0.7)] text-white select-none"
+      aria-label="Chat color theme and quick emoji"
+      className="absolute top-full right-0 mt-2 w-72 sm:w-80 z-[1300] bg-[#101524]/95 backdrop-blur-2xl rounded-2xl p-3 border border-white/15 shadow-[0_20px_50px_rgba(0,0,0,0.7)] text-white select-none"
       onClick={(e) => e.stopPropagation()}
     >
       <div className="flex items-center justify-between pb-2 mb-2 border-b border-white/10">
         <div className="flex items-center gap-1.5">
           <GIconSliders size={13} className="text-accent" />
-          <span className="text-xs font-semibold text-white/90">Chat Theme</span>
+          <span className="text-xs font-semibold text-white/90">Theme &amp; Quick Emoji</span>
         </div>
         <button
+          type="button"
           onClick={onClose}
           className="p-1 rounded-lg hover:bg-white/10 text-white/50 hover:text-white transition cursor-pointer"
           title="Close"
@@ -198,12 +258,12 @@ function BgPicker({ current, onPick, onClose }: any) {
           return (
             <motion.button
               key={o.id}
+              type="button"
               whileHover={{ x: 2 }}
               whileTap={{ scale: 0.98 }}
               onClick={() => {
                 if (systemSounds) soundFx.playClick();
                 onPick(o.id);
-                onClose();
               }}
               aria-pressed={isSelected}
               className={`w-full flex items-center gap-2.5 p-2 rounded-xl transition-all cursor-pointer text-left ${
@@ -226,9 +286,14 @@ function BgPicker({ current, onPick, onClose }: any) {
               </div>
 
               <div className="flex-1 min-w-0">
-                <div className="text-xs font-medium text-white/95 flex items-center justify-between">
-                  <span>{o.label}</span>
-                  {isSelected && <GIconCheck size={12} className="text-accent shrink-0 ml-1" />}
+                <div className="text-xs font-medium text-white/95 flex items-center justify-between gap-1">
+                  <span className="truncate">{o.label}</span>
+                  <span className="flex items-center gap-1 shrink-0">
+                    <span className="text-sm leading-none" title={`Theme emoji: ${o.defaultEmoji}`}>
+                      {o.defaultEmoji}
+                    </span>
+                    {isSelected && <GIconCheck size={12} className="text-accent shrink-0" />}
+                  </span>
                 </div>
                 <div className="text-[10px] text-white/50 truncate leading-tight mt-0.5">
                   {o.desc}
@@ -237,6 +302,41 @@ function BgPicker({ current, onPick, onClose }: any) {
             </motion.button>
           );
         })}
+      </div>
+
+      <div className="mt-2.5 pt-2.5 border-t border-white/10">
+        <div className="flex items-center justify-between mb-1.5 px-0.5">
+          <span className="text-[10px] font-semibold uppercase tracking-wider text-white/55">
+            Quick Emoji Button
+          </span>
+          <span className="text-[10px] font-mono text-white/45">Active: {quickEmoji}</span>
+        </div>
+        <div className="grid grid-cols-6 gap-1">
+          {QUICK_EMOJI_CHOICES.map((emo) => {
+            const active = quickEmoji === emo;
+            return (
+              <motion.button
+                key={emo}
+                type="button"
+                whileHover={{ scale: 1.14 }}
+                whileTap={{ scale: 0.9 }}
+                onClick={() => {
+                  if (systemSounds) soundFx.playPop();
+                  onPickEmoji(emo);
+                }}
+                aria-label={`Set quick emoji to ${emo}`}
+                aria-pressed={active}
+                className={`h-8 rounded-lg flex items-center justify-center text-base leading-none transition cursor-pointer ${
+                  active
+                    ? "bg-accent/25 border border-accent/60 ring-1 ring-accent/40 shadow-sm"
+                    : "bg-white/5 hover:bg-white/12 border border-transparent"
+                }`}
+              >
+                {emo}
+              </motion.button>
+            );
+          })}
+        </div>
       </div>
     </motion.div>
   );
@@ -335,13 +435,16 @@ export default function Chats() {
     return clean;
   };
 
-  const session = useMemo(() => getChatSession(), []);
-  const clientId = session.clientId;
+  const chatProfile = useMemo(() => getChatSession(), []);
+  const { sessionId } = useSession();
 
   const cached = getCachedChatInit();
   const [connected, setConnected] = useState(() => getSocket().connected);
   const [connecting, setConnecting] = useState(() => !getSocket().connected);
-  const [name, setName] = useState(() => session.name || cached?.name || "");
+  const [isOwner, setIsOwner] = useState(() => isOwnerAuthenticated());
+  const [name, setName] = useState(() =>
+    isOwnerAuthenticated() ? getOwnerUsername() : chatProfile.name || cached?.name || ""
+  );
   const [editingName, setEditingName] = useState(false);
   const [draftName, setDraftName] = useState("");
   const [messages, setMessages] = useState<any[]>(() => scrubChatMessages(cached?.history || []));
@@ -354,10 +457,41 @@ export default function Chats() {
   const [text, setText] = useState("");
   const [typingName, setTypingName] = useState<string | null>(null);
   const [bgPickerOpen, setBgPickerOpen] = useState(false);
+  const [emojiPickerOpen, setEmojiPickerOpen] = useState(false);
+  const [quickEmoji, setQuickEmoji] = useState<string>(() => {
+    try {
+      const saved = localStorage.getItem("os_chat_quick_emoji");
+      if (saved && saved.trim()) return saved.trim();
+    } catch {}
+    return getThemeDefaultEmoji(chatBg);
+  });
   const [textScale, setTextScale] = useState(() => Number(localStorage.getItem("os_chat_text_scale") || 1));
+
+  const emojiPickerRef = useRef<HTMLDivElement>(null);
+  useOutsideClick(emojiPickerRef, () => setEmojiPickerOpen(false));
+
+  const handleThemePick = useCallback(
+    (themeId: string) => {
+      setChatBg(themeId as any);
+      const nextEmoji = getThemeDefaultEmoji(themeId);
+      setQuickEmoji(nextEmoji);
+      try {
+        localStorage.setItem("os_chat_quick_emoji", nextEmoji);
+      } catch {}
+    },
+    [setChatBg]
+  );
+
+  const handleQuickEmojiPick = useCallback((emoji: string) => {
+    setQuickEmoji(emoji);
+    try {
+      localStorage.setItem("os_chat_quick_emoji", emoji);
+    } catch {}
+  }, []);
 
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
+  const [activeChannel, setActiveChannel] = useState<ChatChannelId>("general");
   const [replyTarget, setReplyTarget] = useState<{ id: string; name: string; text: string } | null>(null);
 
   const [activeReactionMenu, setActiveReactionMenu] = useState<string | null>(null);
@@ -378,8 +512,8 @@ export default function Chats() {
   const usersModalRef = useRef<HTMLDivElement>(null);
   const nameRef = useRef(name);
   nameRef.current = name;
-  const clientIdRef = useRef(clientId);
-  clientIdRef.current = clientId;
+  const sessionIdRef = useRef(sessionId);
+  sessionIdRef.current = sessionId;
   const mySentIds = useRef<Set<string>>(new Set());
   const pendingTexts = useRef<Array<{ tempId: string; text: string; ts: number }>>([]);
   const longPressTimer = useRef<any>(null);
@@ -415,14 +549,15 @@ export default function Chats() {
       return true;
     });
 
-    if (!searchQuery.trim()) return unique;
+    const inChannel = unique.filter((m) => (m.channel || "general") === activeChannel);
+    if (!searchQuery.trim()) return inChannel;
     const q = searchQuery.toLowerCase();
-    return unique.filter(
+    return inChannel.filter(
       (m) =>
         (!m.removed && m.text && m.text.toLowerCase().includes(q)) ||
         (m.name && m.name.toLowerCase().includes(q))
     );
-  }, [messages, searchQuery]);
+  }, [messages, searchQuery, activeChannel]);
 
   const initialLastReadTsRef = useRef<number>(getLastReadChatTs());
   const [showNewDivider, setShowNewDivider] = useState(true);
@@ -432,14 +567,13 @@ export default function Chats() {
     if (!lastRead || !showNewDivider) return -1;
     return displayedMessages.findIndex((m) => {
       const isSelf = Boolean(
-        (m.senderId && m.senderId === clientId) ||
+        (sessionId && m.sessionId && m.sessionId === sessionId) ||
         mySentIds.current.has(m.id) ||
-        (m.tempId && mySentIds.current.has(m.tempId)) ||
-        (!m.senderId && name && name.toLowerCase() !== "guest" && m.name === name)
+        (m.tempId && mySentIds.current.has(m.tempId))
       );
       return !isSelf && m.ts > lastRead;
     });
-  }, [displayedMessages, showNewDivider, clientId, name]);
+  }, [displayedMessages, showNewDivider, sessionId]);
 
   const markAsRead = useCallback(() => {
     setShowNewDivider(false);
@@ -529,6 +663,19 @@ export default function Chats() {
   useOutsideClick(usersModalRef, () => setShowUsersModal(false));
 
   useEffect(() => {
+    return subscribeOwnerAuth(() => {
+      const authed = isOwnerAuthenticated();
+      setIsOwner(authed);
+      if (authed) {
+        setName(getOwnerUsername());
+      } else {
+        const cur = getChatSession();
+        if (cur.name) setName(cur.name);
+      }
+    });
+  }, []);
+
+  useEffect(() => {
     const socket = getSocket();
 
     const onConnect = () => {
@@ -536,20 +683,30 @@ export default function Chats() {
       setConnected(true);
       setConnecting(false);
       const cur = getChatSession();
-      socket.emit("chat:join", { clientId: cur.clientId, name: cur.name });
-      if (cur.name) socket.emit("chat:rename", cur.name);
+      const joinName = isOwnerAuthenticated() ? getOwnerUsername() : cur.name;
+      socket.emit("chat:join", { name: joinName });
     };
     const onDisconnect = () => {
       setConnected(false);
       setConnecting(false);
     };
     const onConnecting = () => setConnecting(true);
-    const onInit = ({ name: serverName, history, pinned, users, online: onlineCount }: any) => {
+    const onInit = ({ sessionId: srvSessionId, token: srvToken, name: serverName, isOwner: srvIsOwner, history, pinned, users, online: onlineCount }: any) => {
       touchChatActivity();
       setConnected(true);
       setConnecting(false);
+      if (srvSessionId && srvToken) {
+        saveStoredSession({ sessionId: String(srvSessionId), token: String(srvToken) });
+      }
+      if (typeof srvIsOwner === "boolean") {
+        setIsOwner(srvIsOwner || isOwnerAuthenticated());
+      }
+      const activeSessionId = String(srvSessionId || getStoredSession()?.sessionId || sessionIdRef.current || "");
       const cur = getChatSession();
-      const chosenName = cur.name || serverName || "Guest";
+      const chosenName =
+        srvIsOwner || isOwnerAuthenticated()
+          ? serverName || ADMIN_DISPLAY_NAME
+          : serverName || cur.name || "Guest";
       setName(chosenName);
       saveChatName(chosenName);
 
@@ -557,8 +714,8 @@ export default function Chats() {
         setUserReactions((prev) => {
           const merged = { ...prev };
           for (const h of history) {
-            if (h.userReactions && h.userReactions[cur.clientId]) {
-              merged[h.id] = h.userReactions[cur.clientId];
+            if (activeSessionId && h.userReactions && h.userReactions[activeSessionId]) {
+              merged[h.id] = h.userReactions[activeSessionId];
             }
           }
           try {
@@ -585,9 +742,10 @@ export default function Chats() {
       setMessages((m) => {
         if (m.some((x) => x.id === msg.id)) return m;
 
+        const currentSid = getStoredSession()?.sessionId || sessionIdRef.current;
         const isFromThisClient = Boolean(
           (msg.tempId && mySentIds.current.has(msg.tempId)) ||
-          (msg.senderId && msg.senderId === clientIdRef.current) ||
+          (currentSid && msg.sessionId && msg.sessionId === currentSid) ||
           pendingTexts.current.some(
             (p) => p.text === msg.text && Math.abs(msg.ts - p.ts) < 30000
           )
@@ -617,7 +775,7 @@ export default function Chats() {
               ? { ...msg.replyTo, text: "Removed message", removed: true }
               : msg.replyTo
             : undefined,
-          senderId: msg.senderId || (isFromThisClient ? clientIdRef.current : undefined),
+          sessionId: msg.sessionId || (isFromThisClient ? currentSid : undefined),
           reactions: isRemoved ? {} : normalizeReactions(msg.reactions),
         };
 
@@ -637,15 +795,17 @@ export default function Chats() {
         return [...m, normalizedMsg];
       });
 
-      if (chatSound && msg.senderId !== clientIdRef.current && !mySentIds.current.has(msg.id)) {
+      const currentSid = getStoredSession()?.sessionId || sessionIdRef.current;
+      if (chatSound && msg.sessionId !== currentSid && !mySentIds.current.has(msg.id)) {
         playPing();
       }
     };
-    const onReacted = ({ id, emoji, reactions, senderId, userReactions: srvUserReactions, removed }: any) => {
+    const onReacted = ({ id, emoji, reactions, sessionId: actorSessionId, userReactions: srvUserReactions, removed }: any) => {
       touchChatActivity();
       const canonicalKey = UNICODE_TO_KEY[emoji] || emoji || "heart";
+      const currentSid = getStoredSession()?.sessionId || sessionIdRef.current;
 
-      const isFromMe = Boolean(senderId && senderId === clientIdRef.current);
+      const isFromMe = Boolean(currentSid && actorSessionId && actorSessionId === currentSid);
       if (isFromMe) {
         setUserReactions((prev) => {
           const next = { ...prev };
@@ -690,11 +850,11 @@ export default function Chats() {
             }
           }
           const nextUserReactions = { ...(srvUserReactions || x.userReactions || {}) };
-          if (senderId) {
+          if (actorSessionId) {
             if (removed) {
-              delete nextUserReactions[senderId];
+              delete nextUserReactions[actorSessionId];
             } else {
-              nextUserReactions[senderId] = canonicalKey;
+              nextUserReactions[actorSessionId] = canonicalKey;
             }
           }
           return { ...x, reactions: nextReactions, userReactions: nextUserReactions };
@@ -726,7 +886,15 @@ export default function Chats() {
       notify("Anti-Flood Notice", rateMsg || "Please wait a moment before sending more messages.", "warning", 3500);
     };
 
-    const onMessageRemoved = ({ id, name: removedByName, senderId: removedBySenderId }: { id: string; name?: string; senderId?: string }) => {
+    const onRenameRejected = ({ error, name: currentName }: any) => {
+      if (currentName) {
+        setName(currentName);
+        saveChatName(currentName);
+      }
+      notify("Reserved Name", error || "That display name is reserved. Please choose another.", "warning", 3200);
+    };
+
+    const onMessageRemoved = ({ id, name: removedByName, sessionId: removedBySessionId }: { id: string; name?: string; sessionId?: string }) => {
       setMessages((m) =>
         m.map((x) => {
           if (x.id === id) {
@@ -737,7 +905,7 @@ export default function Chats() {
               reactions: {},
               userReactions: {},
               name: x.name || removedByName || "Guest",
-              senderId: x.senderId || removedBySenderId,
+              sessionId: x.sessionId || removedBySessionId,
             };
           }
           if (x.replyTo && x.replyTo.id === id) {
@@ -758,8 +926,8 @@ export default function Chats() {
       setReplyTarget((curr) => (curr?.id === id ? null : curr));
     };
 
-    const onMessageDeleted = ({ id, name: removedByName, senderId: removedBySenderId }: { id: string; removed?: boolean; name?: string; senderId?: string }) => {
-      onMessageRemoved({ id, name: removedByName, senderId: removedBySenderId });
+    const onMessageDeleted = ({ id, name: removedByName, sessionId: removedBySessionId }: { id: string; removed?: boolean; name?: string; sessionId?: string }) => {
+      onMessageRemoved({ id, name: removedByName, sessionId: removedBySessionId });
     };
 
     socket.on("connect", onConnect);
@@ -773,6 +941,7 @@ export default function Chats() {
     socket.on("chat:pinned", onPinned);
     socket.on("chat:typing", onTyping);
     socket.on("chat:rate_limited", onRateLimited);
+    socket.on("chat:rename_rejected", onRenameRejected);
     socket.on("chat:message_deleted", onMessageDeleted);
     socket.on("chat:message_removed", onMessageRemoved);
 
@@ -794,6 +963,7 @@ export default function Chats() {
       socket.off("chat:pinned", onPinned);
       socket.off("chat:typing", onTyping);
       socket.off("chat:rate_limited", onRateLimited);
+      socket.off("chat:rename_rejected", onRenameRejected);
       socket.off("chat:message_deleted", onMessageDeleted);
       socket.off("chat:message_removed", onMessageRemoved);
     };
@@ -863,7 +1033,6 @@ export default function Chats() {
           id,
           emoji: unicodeEmoji,
           key: canonicalKey,
-          senderId: clientIdRef.current,
           action: "remove",
         });
 
@@ -876,7 +1045,8 @@ export default function Chats() {
                 if (current[canonicalKey] === 0) delete current[canonicalKey];
               }
               const userRx = { ...(x.userReactions || {}) };
-              delete userRx[clientIdRef.current];
+              const sid = getStoredSession()?.sessionId || sessionIdRef.current;
+              if (sid) delete userRx[sid];
               return { ...x, reactions: current, userReactions: userRx };
             }
             return x;
@@ -903,7 +1073,6 @@ export default function Chats() {
       id,
       emoji: unicodeEmoji,
       key: canonicalKey,
-      senderId: clientIdRef.current,
       action: "add",
     });
 
@@ -923,7 +1092,8 @@ export default function Chats() {
         if (x.id === id) {
           const current = normalizeReactions(x.reactions);
           current[canonicalKey] = (current[canonicalKey] || 0) + 1;
-          const userRx = { ...(x.userReactions || {}), [clientIdRef.current]: canonicalKey };
+          const sid = getStoredSession()?.sessionId || sessionIdRef.current;
+          const userRx = sid ? { ...(x.userReactions || {}), [sid]: canonicalKey } : { ...(x.userReactions || {}) };
           return { ...x, reactions: current, userReactions: userRx };
         }
         return x;
@@ -933,11 +1103,14 @@ export default function Chats() {
 
   const togglePinMessage = async (id: string) => {
     try {
-      const res = await fetch(`${API_URL}/api/chat/${id}/pin`, { method: "POST" });
+      const fetcher = isOwnerAuthenticated() ? ownerFetch : sessionFetch;
+      const res = await fetcher(`${API_URL}/api/chat/${id}/pin`, { method: "POST" });
       if (res.ok) {
         const data = await res.json();
         setPinnedList(data.pinned || []);
         notify("Chat Pin", data.isPinned ? "Message pinned to top" : "Message unpinned", "info");
+      } else if (res.status === 401) {
+        notify("Admin Only", "Sign in to Owner Console in Settings to pin messages.", "info", 2600);
       }
     } catch {}
   };
@@ -962,13 +1135,13 @@ export default function Chats() {
       setPinnedList((p) => p.filter((x) => x.id !== id));
       setActiveReactionMenu(null);
       setReplyTarget((curr) => (curr?.id === id ? null : curr));
-      socket.emit("chat:delete", { id, senderId: clientIdRef.current });
-      fetch(`${API_URL}/api/chat/${id}`, {
+      socket.emit("chat:delete", { id });
+      const fetcher = isOwnerAuthenticated() ? ownerFetch : sessionFetch;
+      fetcher(`${API_URL}/api/chat/${id}`, {
         method: "DELETE",
-        headers: { "x-client-id": clientIdRef.current },
       }).catch(() => {});
       if (chatSound) soundFx.playPop();
-      notify("Message Removed", "You removed a message.", "info", 2000);
+      notify("Message Removed", isOwnerAuthenticated() ? "Admin removed a message." : "You removed a message.", "info", 2000);
     },
     [chatSound, notify]
   );
@@ -982,10 +1155,12 @@ export default function Chats() {
     mySentIds.current.add(tempId);
     pendingTexts.current.push({ tempId, text: t, ts: Date.now() });
 
+    const currentSid = getStoredSession()?.sessionId || sessionIdRef.current;
+
     if (!connected && !connecting) {
       const localMsg = {
         id: tempId,
-        senderId: clientId,
+        sessionId: currentSid,
         name: currentName,
         text: t,
         ts: Date.now(),
@@ -1008,7 +1183,7 @@ export default function Chats() {
 
         const botMsg = {
           id: `bot-${Date.now()}`,
-          senderId: "bot",
+          sessionId: "bot",
           name: "Portfolio Bot",
           text: reply,
           ts: Date.now(),
@@ -1023,10 +1198,11 @@ export default function Chats() {
     const optimistic = {
       id: tempId,
       tempId,
-      senderId: clientId,
+      sessionId: currentSid,
       name: currentName,
       text: t,
       ts: Date.now(),
+      channel: activeChannel,
       pending: true,
       reactions: {},
       replyTo: replyTarget || undefined
@@ -1035,9 +1211,8 @@ export default function Chats() {
 
     const payload = {
       text: t,
-      senderId: clientId,
-      senderName: currentName,
       tempId,
+      channel: activeChannel,
       replyTo: replyTarget || undefined
     };
     setReplyTarget(null);
@@ -1062,7 +1237,7 @@ export default function Chats() {
         mySentIds.current.add(res.message.id);
         const resolved = {
           ...res.message,
-          senderId: res.message.senderId || clientIdRef.current,
+          sessionId: res.message.sessionId || getStoredSession()?.sessionId || sessionIdRef.current,
           reactions: normalizeReactions(res.message.reactions)
         };
         setMessages((m) => {
@@ -1093,9 +1268,13 @@ export default function Chats() {
   const saveName = () => {
     const clean = draftName.trim().slice(0, 20);
     if (clean) {
-      getSocket().emit("chat:rename", clean);
-      setName(clean);
-      saveChatName(clean);
+      getSocket().emit("chat:rename", clean, (res: any) => {
+        if (res?.ok === false) {
+          return;
+        }
+        setName(clean);
+        saveChatName(clean);
+      });
     }
     setEditingName(false);
   };
@@ -1177,11 +1356,11 @@ export default function Chats() {
                   <div className="max-h-44 overflow-y-auto thin-scroll space-y-1">
                     {activeUsers && activeUsers.length > 0 ? (
                       activeUsers.map((u, i) => {
-                        const isMe = (u.clientId && u.clientId === clientId) || u.name === name;
+                        const isMe = Boolean((sessionId && u.sessionId && u.sessionId === sessionId) || (!u.sessionId && u.name === name));
                         const isIdle = Boolean(u.lastActive && Date.now() - u.lastActive > 120000);
                         return (
                           <div
-                            key={u.clientId || i}
+                            key={u.sessionId || i}
                             className={`flex items-center gap-2 px-2 py-1.5 rounded-lg border ${
                               isMe ? "bg-accent/15 border-accent/30" : "bg-white/5 border-white/5"
                             }`}
@@ -1195,6 +1374,11 @@ export default function Chats() {
                             <span className="truncate text-white/90 font-medium" title={u.name}>
                               {formatUsername(u.name)}
                             </span>
+                            {u.isOwner && (
+                              <span className="px-1.5 py-0.2 rounded bg-amber-500/20 text-amber-300 border border-amber-400/35 text-[9px] font-mono font-bold uppercase tracking-wider shrink-0">
+                                Admin
+                              </span>
+                            )}
                             {isMe ? (
                               <span className="text-[10px] text-accent font-semibold ml-auto shrink-0 bg-accent/15 border border-accent/25 px-2 py-0.5 rounded-full">
                                 Active · you
@@ -1265,7 +1449,13 @@ export default function Chats() {
             </button>
             <AnimatePresence>
               {bgPickerOpen && (
-                <BgPicker current={chatBg} onPick={setChatBg} onClose={() => setBgPickerOpen(false)} />
+                <BgPicker
+                  current={chatBg}
+                  quickEmoji={quickEmoji}
+                  onPick={handleThemePick}
+                  onPickEmoji={handleQuickEmojiPick}
+                  onClose={() => setBgPickerOpen(false)}
+                />
               )}
             </AnimatePresence>
           </div>
@@ -1310,6 +1500,33 @@ export default function Chats() {
         </div>
       )}
 
+      <div className="flex items-center gap-1.5 px-3 sm:px-4 py-1.5 border-b border-white/10 bg-black/20 overflow-x-auto no-scrollbar shrink-0">
+        {CHAT_CHANNELS.map((ch) => {
+          const count = messages.filter((m) => (m.channel || "general") === ch.id && !m.removed).length;
+          const active = activeChannel === ch.id;
+          return (
+            <button
+              key={ch.id}
+              type="button"
+              onClick={() => setActiveChannel(ch.id)}
+              title={ch.desc}
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-medium whitespace-nowrap transition cursor-pointer border ${
+                active
+                  ? "bg-accent/20 text-accent border-accent/35"
+                  : "bg-white/[0.03] text-white/60 border-white/5 hover:bg-white/10 hover:text-white"
+              }`}
+            >
+              <span>{ch.label}</span>
+              {count > 0 && (
+                <span className="text-[9px] font-mono px-1.5 py-0.2 rounded-full bg-white/10 text-white/70">
+                  {count}
+                </span>
+              )}
+            </button>
+          );
+        })}
+      </div>
+
       <div
         ref={listRef}
         role="log"
@@ -1334,14 +1551,13 @@ export default function Chats() {
 
         {displayedMessages.map((m, idx) => {
           const isSelf = Boolean(
-            (m.senderId && m.senderId === clientId) ||
+            (sessionId && m.sessionId && m.sessionId === sessionId) ||
             mySentIds.current.has(m.id) ||
-            (m.tempId && mySentIds.current.has(m.tempId)) ||
-            (!m.senderId && name && name.toLowerCase() !== "guest" && m.name === name)
+            (m.tempId && mySentIds.current.has(m.tempId))
           );
           const color = nameColor(m.name);
           const isPinned = pinnedList.some((p) => p.id === m.id);
-          const myReactionOnMsg = userReactions[m.id] || (m.userReactions && m.userReactions[clientId]);
+          const myReactionOnMsg = userReactions[m.id] || (sessionId && m.userReactions && m.userReactions[sessionId]);
           const hasAlreadyReacted = Boolean(myReactionOnMsg);
           const isFirstUnread = showNewDivider && idx === firstUnreadIndex;
           const msgDateInfo = formatChatDateTime(m.ts);
@@ -1354,8 +1570,8 @@ export default function Chats() {
             Boolean(
               a &&
               b &&
-              ((a.senderId && b.senderId && a.senderId === b.senderId) ||
-                (!a.senderId && !b.senderId && a.name && b.name && a.name === b.name))
+              ((a.sessionId && b.sessionId && a.sessionId === b.sessionId) ||
+                (!a.sessionId && !b.sessionId && a.name && b.name && a.name === b.name))
             );
 
           const isGroupedWithPrev = Boolean(
@@ -1442,8 +1658,13 @@ export default function Chats() {
                     }`}
                   >
                     <span className="font-semibold text-[var(--chat-text)]/90" title={m.name}>
-                      {isSelf ? "You" : formatUsername(m.name)}
+                      {isSelf ? (isOwner ? formatUsername(m.name || ADMIN_DISPLAY_NAME) : "You") : formatUsername(m.name)}
                     </span>
+                    {m.isOwner && (
+                      <span className="px-1.5 py-0.2 rounded bg-amber-500/20 text-amber-300 border border-amber-400/35 text-[9px] font-mono font-bold uppercase tracking-wider">
+                        Admin
+                      </span>
+                    )}
                     <time
                       className="font-normal opacity-65 text-[10px]"
                       dateTime={new Date(m.ts).toISOString()}
@@ -1555,21 +1776,23 @@ export default function Chats() {
                           >
                             <GIconRotateLeft size={13} />
                           </button>
-                          <button
-                            type="button"
-                            onClick={() => togglePinMessage(m.id)}
-                            className="p-1 rounded-full text-white/65 hover:text-amber-400 hover:bg-white/10 transition cursor-pointer"
-                            title={isPinned ? "Unpin message" : "Pin message"}
-                            aria-label="Pin"
-                          >
-                            <GIconPin size={12} className={isPinned ? "text-amber-400" : ""} />
-                          </button>
-                          {isSelf && (
+                          {isOwner && (
+                            <button
+                              type="button"
+                              onClick={() => togglePinMessage(m.id)}
+                              className="p-1 rounded-full text-white/65 hover:text-amber-400 hover:bg-white/10 transition cursor-pointer"
+                              title={isPinned ? "Unpin message" : "Pin message"}
+                              aria-label="Pin"
+                            >
+                              <GIconPin size={12} className={isPinned ? "text-amber-400" : ""} />
+                            </button>
+                          )}
+                          {(isSelf || isOwner) && (
                             <button
                               type="button"
                               onClick={() => removeMessage(m.id)}
                               className="p-1 rounded-full text-white/55 hover:text-rose-400 hover:bg-rose-500/15 transition cursor-pointer"
-                              title="Unsend / Remove message"
+                              title={isSelf ? "Unsend / Remove message" : "Admin: Remove message"}
                               aria-label="Remove message"
                             >
                               <GIconTrash size={12} />
@@ -1720,13 +1943,26 @@ export default function Chats() {
                           }
                           reactToMessage(m.id, "heart");
                         }}
-                        className={`chat-bubble text-left whitespace-pre-wrap break-words px-3.5 py-2.5 leading-[1.48] relative transition-shadow select-none touch-manipulation [-webkit-touch-callout:none] [-webkit-user-select:none] [user-select:none] ${bubbleRadiusClass} ${
-                          isSelf ? "chat-bubble-self shadow-md shadow-black/20" : ""
-                        } ${m.pending ? "chat-bubble-pending" : ""} ${m.failed ? "chat-bubble-failed" : ""}`}
-                        style={{ fontSize: `${15 * textScale}px`, touchAction: "manipulation" }}
+                        className={
+                          isSingleQuickEmoji(m.text)
+                            ? `text-left leading-none px-1 py-0.5 relative select-none touch-manipulation [-webkit-touch-callout:none] [-webkit-user-select:none] [user-select:none] ${
+                                m.pending ? "opacity-60" : ""
+                              }`
+                            : `chat-bubble text-left whitespace-pre-wrap break-words px-3.5 py-2.5 leading-[1.48] relative transition-shadow select-none touch-manipulation [-webkit-touch-callout:none] [-webkit-user-select:none] [user-select:none] ${bubbleRadiusClass} ${
+                                isSelf ? "chat-bubble-self shadow-md shadow-black/20" : ""
+                              } ${m.pending ? "chat-bubble-pending" : ""} ${m.failed ? "chat-bubble-failed" : ""}`
+                        }
+                        style={{
+                          fontSize: isSingleQuickEmoji(m.text) ? `${34 * textScale}px` : `${15 * textScale}px`,
+                          touchAction: "manipulation",
+                        }}
                         title="Hold on mobile or double-click to react"
                       >
-                        {m.text}
+                        {isSingleQuickEmoji(m.text) ? (
+                          <span className="inline-block drop-shadow-sm">{m.text.trim()}</span>
+                        ) : (
+                          <SafeChatMarkdown text={m.text} />
+                        )}
                       </div>
                     </div>
                   )}
@@ -1887,6 +2123,11 @@ export default function Chats() {
                 ? `${formatUsername(name || "guest").slice(0, 8)}...`
                 : formatUsername(name || "guest")}
             </span>
+            {isOwner && (
+              <span className="px-1.5 py-0.2 rounded bg-amber-500/20 text-amber-300 border border-amber-400/35 text-[9px] font-mono font-bold uppercase tracking-wider shrink-0">
+                Admin
+              </span>
+            )}
           </button>
         )}
         {!editingName && (
@@ -1958,25 +2199,97 @@ export default function Chats() {
         />
         <AnimatePresence mode="wait">
           {!text.trim() ? (
-            <motion.button
-              key="quick-like"
-              type="button"
-              initial={{ scale: 0.7, opacity: 0 }}
-              animate={{ scale: 1, opacity: 1 }}
-              exit={{ scale: 0.7, opacity: 0 }}
-              whileHover={{ scale: 1.15, rotate: -8 }}
-              whileTap={{ scale: 0.85 }}
-              transition={{ type: "spring", stiffness: 500, damping: 20 }}
-              onClick={() => {
-                sendText("👍");
-                soundFx.playPop();
-              }}
-              className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-xl bg-accent/20 hover:bg-accent text-accent hover:text-white transition-all shadow-sm cursor-pointer shrink-0"
-              title="Send Quick Like (Messenger style)"
-              aria-label="Send Like"
-            >
-              <GIconThumbsUp size={20} />
-            </motion.button>
+            <div key="quick-like-wrap" ref={emojiPickerRef} className="relative flex items-center gap-1 shrink-0">
+              <AnimatePresence>
+                {emojiPickerOpen && (
+                  <motion.div
+                    initial={{ opacity: 0, scale: 0.92, y: 8 }}
+                    animate={{ opacity: 1, scale: 1, y: 0 }}
+                    exit={{ opacity: 0, scale: 0.92, y: 8 }}
+                    transition={{ type: "spring", stiffness: 480, damping: 28 }}
+                    className="absolute bottom-full right-0 mb-2 w-56 p-2.5 rounded-2xl bg-[#101524]/95 border border-white/15 shadow-[0_18px_45px_rgba(0,0,0,0.75)] backdrop-blur-2xl z-[1200] text-white"
+                  >
+                    <div className="flex items-center justify-between mb-1.5 px-0.5">
+                      <span className="text-[10px] font-semibold uppercase tracking-wider text-white/60">
+                        Change Quick Emoji
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setEmojiPickerOpen(false)}
+                        className="p-0.5 rounded hover:bg-white/10 text-white/45 hover:text-white cursor-pointer"
+                      >
+                        <GIconClose size={11} />
+                      </button>
+                    </div>
+                    <div className="grid grid-cols-6 gap-1">
+                      {QUICK_EMOJI_CHOICES.map((emo) => {
+                        const active = quickEmoji === emo;
+                        return (
+                          <button
+                            key={emo}
+                            type="button"
+                            onClick={() => {
+                              handleQuickEmojiPick(emo);
+                              soundFx.playPop();
+                              setEmojiPickerOpen(false);
+                            }}
+                            className={`h-8 rounded-lg flex items-center justify-center text-base leading-none transition cursor-pointer ${
+                              active
+                                ? "bg-accent/25 border border-accent/60 ring-1 ring-accent/40"
+                                : "bg-white/5 hover:bg-white/15 border border-transparent"
+                            }`}
+                          >
+                            {emo}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </motion.div>
+                )}
+              </AnimatePresence>
+
+              <button
+                type="button"
+                onClick={() => {
+                  soundFx.playClick();
+                  setEmojiPickerOpen((o) => !o);
+                }}
+                aria-label="Customize quick emoji"
+                title="Change quick emoji"
+                className={`inline-flex h-11 w-8 items-center justify-center rounded-xl border transition-colors cursor-pointer shrink-0 ${
+                  emojiPickerOpen
+                    ? "bg-accent/20 border-accent/50 text-accent"
+                    : "bg-white/[0.04] hover:bg-white/10 border-[var(--chat-border)] text-[var(--chat-muted)] hover:text-[var(--chat-text)]"
+                }`}
+              >
+                <GIconSmile size={15} />
+              </button>
+
+              <motion.button
+                key={`quick-emoji-${quickEmoji}`}
+                type="button"
+                initial={{ scale: 0.78, opacity: 0 }}
+                animate={{ scale: 1, opacity: 1 }}
+                exit={{ scale: 0.78, opacity: 0 }}
+                whileHover={{ scale: 1.12, rotate: -6 }}
+                whileTap={{ scale: 0.88 }}
+                transition={{ type: "spring", stiffness: 500, damping: 20 }}
+                onClick={() => {
+                  sendText(quickEmoji);
+                  soundFx.playPop();
+                }}
+                onContextMenu={(e) => {
+                  e.preventDefault();
+                  soundFx.playClick();
+                  setEmojiPickerOpen((o) => !o);
+                }}
+                className="inline-flex h-11 w-11 items-center justify-center rounded-xl bg-accent/15 hover:bg-accent/28 border border-accent/35 hover:border-accent/70 shadow-sm hover:shadow-md hover:shadow-accent/20 transition-colors cursor-pointer shrink-0 text-[21px] leading-none"
+                title={`Send ${quickEmoji} (Right-click or tap smile to change)`}
+                aria-label={`Send ${quickEmoji}`}
+              >
+                <span className="select-none">{quickEmoji}</span>
+              </motion.button>
+            </div>
           ) : (
             <motion.button
               key="send-btn"

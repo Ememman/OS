@@ -3,6 +3,7 @@ import { useOS } from "../../store/useOS";
 import { soundFx } from "../../lib/soundFx";
 import { API_URL } from "../../lib/config";
 import { getSocket } from "../../lib/socket";
+import { sessionFetch } from "../../lib/session";
 import { ActivityMonitorSkeleton } from "../common/Skeletons";
 import {
   GIconActivity,
@@ -13,7 +14,6 @@ import {
   GIconThunderbolt,
   GIconCircleInfo,
   GIconGlobe,
-  GIconHardDrive,
   GIconCpu,
   GIconFileText,
   GIconCopy,
@@ -906,8 +906,9 @@ const DEFAULT_ENDPOINTS: ApiEndpointInfo[] = [
       ok: true,
       kernelVersion: "3.2.0-lts",
       engine: "WebKit / Blink Hybrid Engine",
-      compositorFps: 60,
-      roundtripPingMs: 18,
+      compositorFps: null,
+      roundtripPingMs: null,
+      simulated: true,
       capabilities: ["window-manager", "socket-sync", "virtual-browser", "predictive-search", "theme-engine"]
     }
   },
@@ -1093,14 +1094,13 @@ export default function ActivityMonitor() {
   const isWin = osMode === "win";
 
   const [activeTab, setActiveTab] = useState<
-    "processes" | "apis" | "performance" | "network" | "logs" | "storage" | "specs" | "benchmark"
+    "processes" | "apis" | "performance" | "network" | "logs" | "specs" | "benchmark" | "analytics"
   >("processes");
 
   const [sysInfo, setSysInfo] = useState<SystemInfoData | null>(null);
   const [metrics, setMetrics] = useState<MetricPoint[]>([]);
   const [osProcesses, setOsProcesses] = useState<OsProcess[]>(DEFAULT_DAEMONS);
   const [systemLogs, setSystemLogs] = useState<SystemLogItem[]>([]);
-  const [storageData, setStorageData] = useState<StorageBreakdown | null>(null);
   const [networkData, setNetworkData] = useState<NetworkTelemetry | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -1146,6 +1146,14 @@ export default function ActivityMonitor() {
 
   const [benchmarkResult, setBenchmarkResult] = useState<any | null>(null);
   const [runningBenchmark, setRunningBenchmark] = useState(false);
+  const [memoryFallbackMode, setMemoryFallbackMode] = useState(false);
+  const [visitorAnalytics, setVisitorAnalytics] = useState<{
+    persisted: boolean;
+    today: { date: string; uniqueSessions: number; totalRequests: number };
+    latency: { p50Ms: number; p95Ms: number; sampleCount: number };
+    topProjects: { id: string; title: string; category: string; views: number; likes: number }[];
+    dailyHistory: { date: string; uniqueSessions: number; totalRequests: number; latencyP50Ms: number; latencyP95Ms: number }[];
+  } | null>(null);
 
   const [logLevelFilter, setLogLevelFilter] = useState<string>("all");
   const [logSearchQuery, setLogSearchQuery] = useState("");
@@ -1153,15 +1161,31 @@ export default function ActivityMonitor() {
 
   const fetchDiagnostics = async () => {
     try {
-      const [infoRes, metricsRes, procRes, storageRes, logsRes, netRes, apiRes] = await Promise.all([
+      const [infoRes, metricsRes, procRes, logsRes, netRes, apiRes, healthRes, analyticsRes] = await Promise.all([
         fetch(`${API_URL}/api/system/info`),
         fetch(`${API_URL}/api/system/metrics`),
-        fetch(`${API_URL}/api/system/processes`).catch(() => null),
-        fetch(`${API_URL}/api/system/storage`).catch(() => null),
+        sessionFetch(`${API_URL}/api/system/processes`).catch(() => null),
         fetch(`${API_URL}/api/system/logs`).catch(() => null),
         fetch(`${API_URL}/api/system/network`).catch(() => null),
-        fetch(`${API_URL}/api`).catch(() => null)
+        fetch(`${API_URL}/api`).catch(() => null),
+        fetch(`${API_URL}/api/health`).catch(() => null),
+        sessionFetch(`${API_URL}/api/analytics/visitors`).catch(() => null)
       ]);
+
+      if (analyticsRes && analyticsRes.ok) {
+        const aData = await analyticsRes.json().catch(() => null);
+        if (aData?.ok) setVisitorAnalytics(aData);
+      }
+
+      if (healthRes && healthRes.ok) {
+        const headerFallback = healthRes.headers.get("X-Persistence") === "memory";
+        const healthData = await healthRes.json().catch(() => null);
+        setMemoryFallbackMode(
+          headerFallback || healthData?.persistence === "memory-fallback"
+        );
+      } else if (infoRes.headers.get("X-Persistence") === "memory") {
+        setMemoryFallbackMode(true);
+      }
 
       if (infoRes.ok) {
         const infoData = await infoRes.json();
@@ -1176,10 +1200,6 @@ export default function ActivityMonitor() {
         if (Array.isArray(procs) && procs.length > 0) {
           setOsProcesses(procs);
         }
-      }
-      if (storageRes && storageRes.ok) {
-        const storage = await storageRes.json();
-        setStorageData(storage);
       }
       if (logsRes && logsRes.ok) {
         const logs = await logsRes.json();
@@ -1307,7 +1327,7 @@ export default function ActivityMonitor() {
     if (systemSounds) soundFx.playClick();
     setRestartingPid(pid);
     try {
-      const res = await fetch(`${API_URL}/api/system/process/${pid}/restart`, {
+      const res = await sessionFetch(`${API_URL}/api/system/process/${pid}/restart`, {
         method: "POST"
       });
       if (res.ok) {
@@ -1327,7 +1347,7 @@ export default function ActivityMonitor() {
     if (systemSounds) soundFx.playClose();
     setKillingPid(pid);
     try {
-      const res = await fetch(`${API_URL}/api/system/process/${pid}/kill`, {
+      const res = await sessionFetch(`${API_URL}/api/system/process/${pid}/kill`, {
         method: "POST"
       });
       if (res.ok) {
@@ -1347,7 +1367,11 @@ export default function ActivityMonitor() {
     if (systemSounds) soundFx.playClick();
     setClearingLogs(true);
     try {
-      await fetch(`${API_URL}/api/system/logs/clear`, { method: "POST" });
+      const res = await sessionFetch(`${API_URL}/api/system/logs/clear`, { method: "POST" });
+      if (!res.ok) {
+        setSystemLogs([]);
+        notify("Logs Cleared (Local View)", "Cleared your local log view (admin key required for server buffer).", "info");
+      }
     } catch {
       setSystemLogs([]);
       notify("Logs Cleared", "System logs buffer cleared locally.", "delete");
@@ -1718,18 +1742,6 @@ export default function ActivityMonitor() {
           </button>
 
           <button
-            onClick={() => setActiveTab("storage")}
-            className={`px-2.5 py-1 rounded-lg transition-all font-medium whitespace-nowrap shrink-0 cursor-pointer flex items-center gap-1.5 text-xs ${
-              activeTab === "storage"
-                ? "bg-accent text-white shadow-md shadow-accent/20"
-                : "text-white/60 hover:text-white hover:bg-white/10"
-            }`}
-          >
-            <GIconHardDrive size={12} className="shrink-0" />
-            <span>Storage</span>
-          </button>
-
-          <button
             onClick={() => setActiveTab("network")}
             className={`px-2.5 py-1 rounded-lg transition-all font-medium whitespace-nowrap shrink-0 cursor-pointer flex items-center gap-1.5 text-xs ${
               activeTab === "network"
@@ -1764,7 +1776,29 @@ export default function ActivityMonitor() {
             <GIconThunderbolt size={12} className="text-amber-400 shrink-0" />
             <span>Benchmark</span>
           </button>
+
+          <button
+            onClick={() => setActiveTab("analytics")}
+            className={`px-2.5 py-1 rounded-lg transition-all font-medium whitespace-nowrap shrink-0 cursor-pointer flex items-center gap-1.5 text-xs ${
+              activeTab === "analytics"
+                ? "bg-accent text-white shadow-md shadow-accent/20"
+                : "text-white/60 hover:text-white hover:bg-white/10"
+            }`}
+          >
+            <GIconActivity size={12} className="text-emerald-400 shrink-0" />
+            <span>Analytics</span>
+          </button>
         </div>
+
+        {memoryFallbackMode && (
+          <span
+            title="Database is currently offline; server is running in in-memory fallback mode."
+            className="hidden sm:inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-mono bg-amber-500/10 text-amber-300/90 border border-amber-400/25 shrink-0"
+          >
+            <span className="w-1.5 h-1.5 rounded-full bg-amber-400" />
+            demo mode — data may reset
+          </span>
+        )}
 
         <button
           onClick={fetchDiagnostics}
@@ -1791,11 +1825,11 @@ export default function ActivityMonitor() {
                 </div>
               </div>
               <div className="p-3 rounded-xl border border-white/10 bg-white/[0.03]">
-                <div className="text-[10px] text-white/40 uppercase font-mono tracking-wider">System Daemons</div>
+                <div className="text-[10px] text-white/40 uppercase font-mono tracking-wider">Virtual Daemons</div>
                 <div className="text-base sm:text-lg font-bold text-emerald-400 mt-0.5">
                   {osProcesses.filter((p) => p.status === "running").length} / {osProcesses.length}
                 </div>
-                <div className="text-[10px] text-white/40 mt-0.5">Background Workers</div>
+                <div className="text-[10px] text-white/40 mt-0.5">Simulated Virtual Tasks</div>
               </div>
               <div className="p-3 rounded-xl border border-white/10 bg-white/[0.03]">
                 <div className="text-[10px] text-white/40 uppercase font-mono tracking-wider">Compositor Engine</div>
@@ -2068,11 +2102,16 @@ export default function ActivityMonitor() {
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
                   <div>
-                    <h3 className="font-display text-sm font-semibold text-white/90">
-                      Core Daemons & Background Workers
-                    </h3>
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <h3 className="font-display text-sm font-semibold text-white/90">
+                        Virtual Process Table (Simulated Daemons)
+                      </h3>
+                      <span className="text-[9px] px-1.5 py-0.5 rounded bg-sky-500/15 text-sky-300 border border-sky-400/25 font-mono uppercase tracking-wider">
+                        Virtual
+                      </span>
+                    </div>
                     <p className="text-[11px] text-white/40">
-                      Services handling WebSockets, audio synthesis, file system & telemetry.
+                      Simulated Portfolio OS subsystem services (session-scoped demo controls; real host PIDs are hidden).
                     </p>
                   </div>
                 </div>
@@ -2738,87 +2777,6 @@ export default function ActivityMonitor() {
           </div>
         )}
 
-        {activeTab === "storage" && (
-          <div className="space-y-4">
-            <div>
-              <h3 className="font-display text-sm font-semibold text-white/90">
-                {storageData?.storageType || "Primary System Host Storage"}
-              </h3>
-              <p className="text-[11px] text-white/40">
-                Physical disk volume hosting the operating system, filesystem root ({storageData?.mountPoint || "C:\\"}), and active runtime workspace.
-              </p>
-            </div>
-
-            <div className="p-4 rounded-xl border border-white/10 bg-white/5 space-y-3">
-              <div className="flex items-center justify-between text-xs">
-                <span className="font-semibold text-white">
-                  {storageData?.mountPoint ? `Primary Volume (${storageData.mountPoint})` : "System Drive"}
-                </span>
-                <span className="text-white/60">
-                  {storageData?.usedGb ?? 0} GB used of {storageData?.totalGb ?? 0} GB ({storageData?.freeGb ?? 0} GB free)
-                </span>
-              </div>
-
-              <div className="h-4 w-full bg-black/40 rounded-full overflow-hidden flex p-0.5 border border-white/10">
-                <div
-                  title={`Occupied Space: ${storageData?.usedGb ?? 0} GB (${storageData?.percentUsed ?? 0}%)`}
-                  style={{
-                    width: `${Math.min(100, Math.max(0, storageData?.percentUsed ?? 0))}%`,
-                    backgroundColor: "#38bdf8"
-                  }}
-                  className="h-full rounded-l-full rounded-r-sm transition-all duration-500"
-                />
-                <div
-                  title={`Available Space: ${storageData?.freeGb ?? 0} GB`}
-                  style={{
-                    width: `${Math.min(100, Math.max(0, 100 - (storageData?.percentUsed ?? 0)))}%`,
-                    backgroundColor: "rgba(255, 255, 255, 0.12)"
-                  }}
-                  className="h-full rounded-r-full rounded-l-sm transition-all duration-500"
-                />
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
-                <div className="p-2.5 rounded-lg bg-black/25 border border-white/5 flex items-start gap-2.5">
-                  <span className="w-3 h-3 rounded-full mt-0.5 shrink-0 bg-[#38bdf8]" />
-                  <div>
-                    <div className="font-semibold text-white text-xs">Occupied Volume Space</div>
-                    <div className="text-[10px] text-white/40">In-use sectors on {storageData?.mountPoint || "system disk"}</div>
-                    <div className="font-mono text-xs text-white/80 mt-1">{storageData?.usedGb ?? 0} GB ({storageData?.percentUsed ?? 0}%)</div>
-                  </div>
-                </div>
-                <div className="p-2.5 rounded-lg bg-black/25 border border-white/5 flex items-start gap-2.5">
-                  <span className="w-3 h-3 rounded-full mt-0.5 shrink-0 bg-white/20" />
-                  <div>
-                    <div className="font-semibold text-white text-xs">Available Free Space</div>
-                    <div className="text-[10px] text-white/40">Unallocated sector space ready for writes</div>
-                    <div className="font-mono text-xs text-white/80 mt-1">{storageData?.freeGb ?? 0} GB ({Math.round((100 - (storageData?.percentUsed ?? 0)) * 10) / 10}%)</div>
-                  </div>
-                </div>
-              </div>
-
-              <div className="p-3 rounded-lg bg-white/[0.03] border border-white/5 grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
-                <div>
-                  <div className="text-[10px] text-white/40">Filesystem Type</div>
-                  <div className="font-mono text-white/80 mt-0.5">{storageData?.fileSystemType || "NTFS / ReFS"}</div>
-                </div>
-                <div>
-                  <div className="text-[10px] text-white/40">Sector Block Size</div>
-                  <div className="font-mono text-white/80 mt-0.5">{storageData?.blockSize ? `${storageData.blockSize} bytes` : "4096 bytes"}</div>
-                </div>
-                <div>
-                  <div className="text-[10px] text-white/40">Total Sectors</div>
-                  <div className="font-mono text-white/80 mt-0.5">{storageData?.totalBlocks ? storageData.totalBlocks.toLocaleString() : "N/A"}</div>
-                </div>
-                <div>
-                  <div className="text-[10px] text-white/40">Free Sectors</div>
-                  <div className="font-mono text-white/80 mt-0.5">{storageData?.freeBlocks ? storageData.freeBlocks.toLocaleString() : "N/A"}</div>
-                </div>
-              </div>
-            </div>
-          </div>
-        )}
-
         {activeTab === "performance" && (
           <div className="space-y-4">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -3138,6 +3096,96 @@ export default function ActivityMonitor() {
                   </div>
                 </div>
               )}
+            </div>
+          </div>
+        )}
+
+        {activeTab === "analytics" && (
+          <div className="space-y-4">
+            <div className="flex items-center justify-between flex-wrap gap-2">
+              <div>
+                <h3 className="font-display text-sm font-semibold text-white/95">
+                  Visitor Analytics &amp; API Latency
+                </h3>
+                <p className="text-[11px] text-white/45">
+                  Privacy-preserving aggregates keyed by anonymous sessionId only (zero raw IPs stored).
+                </p>
+              </div>
+              <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-white/5 border border-white/10 text-white/60">
+                {visitorAnalytics?.persisted ? "Persisted in MongoDB" : "In-Memory Daily Aggregate"}
+              </span>
+            </div>
+
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+              <div className="p-3 rounded-xl border border-white/10 bg-white/[0.03]">
+                <div className="text-[10px] text-white/40 uppercase font-mono">Unique Sessions Today</div>
+                <div className="text-lg font-bold text-emerald-400 mt-0.5">
+                  {visitorAnalytics?.today.uniqueSessions ?? 0}
+                </div>
+                <div className="text-[10px] text-white/40">{visitorAnalytics?.today.date || "Today"}</div>
+              </div>
+
+              <div className="p-3 rounded-xl border border-white/10 bg-white/[0.03]">
+                <div className="text-[10px] text-white/40 uppercase font-mono">API Requests Today</div>
+                <div className="text-lg font-bold text-sky-400 mt-0.5">
+                  {visitorAnalytics?.today.totalRequests ?? 0}
+                </div>
+                <div className="text-[10px] text-white/40">All /api routes</div>
+              </div>
+
+              <div className="p-3 rounded-xl border border-white/10 bg-white/[0.03]">
+                <div className="text-[10px] text-white/40 uppercase font-mono">API Latency p50</div>
+                <div className="text-lg font-bold text-cyan-400 mt-0.5">
+                  {visitorAnalytics?.latency.p50Ms ?? 0} ms
+                </div>
+                <div className="text-[10px] text-white/40">{visitorAnalytics?.latency.sampleCount ?? 0} samples</div>
+              </div>
+
+              <div className="p-3 rounded-xl border border-white/10 bg-white/[0.03]">
+                <div className="text-[10px] text-white/40 uppercase font-mono">API Latency p95</div>
+                <div className="text-lg font-bold text-amber-400 mt-0.5">
+                  {visitorAnalytics?.latency.p95Ms ?? 0} ms
+                </div>
+                <div className="text-[10px] text-white/40">95th percentile</div>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+              <div className="p-4 rounded-xl border border-white/10 bg-white/[0.02] space-y-2.5">
+                <h4 className="text-xs font-semibold text-white/85">Top Projects</h4>
+                <div className="space-y-2">
+                  {(visitorAnalytics?.topProjects || []).map((p) => (
+                    <div key={p.id} className="flex items-center justify-between gap-2 p-2 rounded-lg bg-black/25 border border-white/5 text-xs">
+                      <div className="min-w-0">
+                        <div className="text-white/90 font-medium truncate">{p.title}</div>
+                        <div className="text-[10px] text-white/40">{p.category}</div>
+                      </div>
+                      <div className="flex items-center gap-2 shrink-0 font-mono text-[11px]">
+                        <span className="text-sky-300">{p.views} views</span>
+                        <span className="text-rose-300">♥ {p.likes}</span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              <div className="p-4 rounded-xl border border-white/10 bg-white/[0.02] space-y-2.5">
+                <h4 className="text-xs font-semibold text-white/85">Daily Session Aggregates</h4>
+                <div className="space-y-1.5">
+                  {(visitorAnalytics?.dailyHistory || []).length === 0 ? (
+                    <p className="text-xs text-white/45 py-4 text-center">No daily aggregates recorded yet.</p>
+                  ) : (
+                    (visitorAnalytics?.dailyHistory || []).map((day) => (
+                      <div key={day.date} className="flex items-center justify-between gap-2 p-2 rounded-lg bg-black/25 border border-white/5 text-[11px] font-mono">
+                        <span className="text-white/80">{day.date}</span>
+                        <span className="text-emerald-300">{day.uniqueSessions} sessions</span>
+                        <span className="text-white/55">{day.totalRequests} reqs</span>
+                        <span className="text-amber-300">p95 {day.latencyP95Ms}ms</span>
+                      </div>
+                    ))
+                  )}
+                </div>
+              </div>
             </div>
           </div>
         )}

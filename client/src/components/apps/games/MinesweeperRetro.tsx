@@ -2,6 +2,7 @@ import { useState, useEffect, useRef, useCallback } from "react";
 import { soundFx } from "../../../lib/soundFx";
 import { useOS } from "../../../store/useOS";
 import { API_URL } from "../../../lib/config";
+import { sessionFetch, startGameRun } from "../../../lib/session";
 import { getEffectiveChatName, saveChatName } from "../../../lib/chatSession";
 import GameConfirmModal from "./GameConfirmModal";
 import {
@@ -159,6 +160,7 @@ export default function MinesweeperRetro({
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const longPressTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const isLongPressRef = useRef(false);
+  const runIdRef = useRef<string | null>(null);
   const sfx = useMinesAudio(soundOn);
 
   useEffect(() => {
@@ -195,6 +197,10 @@ export default function MinesweeperRetro({
     setShowSubmitModal(false);
     setSubmitted(false);
     if (timerRef.current) clearInterval(timerRef.current);
+    runIdRef.current = null;
+    void startGameRun("minesweeper").then((id) => {
+      runIdRef.current = id;
+    });
   }, []);
 
   useEffect(() => {
@@ -399,22 +405,29 @@ export default function MinesweeperRetro({
       saveChatName(cleanName);
       const timeStr = new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
 
-      fetch(`${API_URL}/api/games/leaderboard`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          game: "minesweeper",
-          player: cleanName,
-          score: finalTime,
-          details: `${config.label.split(" ")[0]} Clear (${finalTime}s)`,
-          time: timeStr,
-          ts: Date.now(),
-        }),
-      })
-        .then((r) => {
-          if (r.ok) setSubmitted(true);
+      const activeRunId = runIdRef.current;
+      if (activeRunId) {
+        sessionFetch(`${API_URL}/api/games/leaderboard`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            game: "minesweeper",
+            runId: activeRunId,
+            player: cleanName,
+            score: finalTime,
+            details: `${config.label.split(" ")[0]} Clear (${finalTime}s)`,
+            time: timeStr,
+            ts: Date.now(),
+          }),
         })
-        .catch(() => {});
+          .then((r) => {
+            if (r.ok) {
+              runIdRef.current = null;
+              setSubmitted(true);
+            }
+          })
+          .catch(() => {});
+      }
     }
   };
 
@@ -508,20 +521,25 @@ export default function MinesweeperRetro({
     }
 
     try {
-      const res = await fetch(`${API_URL}/api/games/leaderboard`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          game: "minesweeper",
-          player: cleanName,
-          score: finalTime,
-          details: `${config.label.split(" ")[0]} Clear (${finalTime}s)`,
-          time: timeStr,
-          ts: Date.now(),
-        }),
-      });
+      const activeRunId = runIdRef.current;
+      const res = activeRunId
+        ? await sessionFetch(`${API_URL}/api/games/leaderboard`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              game: "minesweeper",
+              runId: activeRunId,
+              player: cleanName,
+              score: finalTime,
+              details: `${config.label.split(" ")[0]} Clear (${finalTime}s)`,
+              time: timeStr,
+              ts: Date.now(),
+            }),
+          })
+        : null;
 
-      if (res.ok) {
+      if (res?.ok) {
+        runIdRef.current = null;
         setSubmitted(true);
         notify("Score Recorded!", `Your ${finalTime}s record was posted to the Arcade Leaderboard!`, "success");
         if (onOpenLeaderboard) {

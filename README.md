@@ -155,8 +155,55 @@ Create a `.env` file in the `server/` directory:
 # Port for the Express & Socket.IO server
 PORT=4000
 
-# Allowed Frontend Origins for CORS & Socket.IO
+# Environment (development | production | test)
+NODE_ENV=development
+
+# Allowed Frontend Origins for CORS & Socket.IO (comma-separated)
 CLIENT_URL=http://localhost:5173
+
+# Optional: Exact Vercel origins or project/team slugs for scoped Vercel preview CORS
+VERCEL_ALLOWED_ORIGINS=
+VERCEL_PROJECT_SLUG=
+VERCEL_TEAM_SLUG=
+
+# Required in production (min 32 chars): HMAC-SHA256 signing secret for server-issued sessions
+SESSION_SECRET=replace-with-a-random-secret-at-least-32-characters-long
+
+# Required in production (min 32 chars): Admin key for privileged API operations
+ADMIN_API_KEY=replace-with-a-random-admin-key-at-least-32-characters-long
+
+# Optional: MongoDB Atlas connection string (falls back to in-memory storage if unset)
+MONGODB_URI=
+
+# Optional: GitHub token & repo overrides for /api/updates PR sync and live /api/github/stats
+GITHUB_TOKEN=
+GITHUB_USERNAME=Ememman
+GITHUB_REPO=Ememman/OS
+
+# Optional: Canonical public API URL for OpenAPI docs servers field
+PUBLIC_API_URL=https://portfolio-os-api-5c7z.onrender.com
+
+# Optional: Contact / Hire Me availability badge, Turnstile, and best-effort notifications
+AVAILABILITY_STATUS=open
+AVAILABILITY_LABEL=Open for Freelance & Part-Time Work
+AVAILABILITY_RESPONSE_TIME=Usually replies within 24h
+AVAILABILITY_LOCATION=Manila, PH (Remote Friendly)
+AVAILABILITY_JSON=
+TURNSTILE_SITE_KEY=
+TURNSTILE_SECRET_KEY=
+RESEND_API_KEY=
+RESEND_FROM_EMAIL=Portfolio OS <onboarding@resend.dev>
+CONTACT_NOTIFY_EMAIL=
+DISCORD_WEBHOOK_URL=
+TELEGRAM_BOT_TOKEN=
+TELEGRAM_CHAT_ID=
+
+# Optional: AI Portfolio Assistant in Spotlight (falls back to search when unset or budget reached)
+OPENAI_API_KEY=
+OPENAI_MODEL=gpt-4o-mini
+GEMINI_API_KEY=
+GEMINI_MODEL=gemini-2.0-flash
+AI_DAILY_BUDGET=100
 
 # Optional: YouTube Data API v3 Key (for full-length music search in the Music app)
 # Get a free key at: https://console.cloud.google.com/apis/library/youtube.googleapis.com

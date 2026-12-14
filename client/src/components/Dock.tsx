@@ -24,6 +24,7 @@ import {
   GIconLayoutCells,
   GIconFileText,
   GIconSafari,
+  GIconMail,
 } from "./icons/GravityIcons";
 
 const DOCK_ITEMS = [
@@ -43,6 +44,7 @@ const DOCK_ITEMS = [
   { app: "files", label: "Files", icon: GIconFiles, color: "#E0B84E" },
   { app: "settings", label: "Settings", icon: GIconSettings, color: "#8892A6" },
   { app: "resume", label: "Resume", icon: GIconResume, color: "#4B5A73" },
+  { app: "contact", label: "Contact", icon: GIconMail, color: "#10b981" },
   { app: "pdf-viewer", label: "PDF Viewer", icon: GIconFileText, color: "#f43f5e" },
 ];
 

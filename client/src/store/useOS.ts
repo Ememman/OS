@@ -150,6 +150,10 @@ interface OSState {
   toggleDynamicIsland: () => void;
   dynamicIslandExpanded: boolean;
   setDynamicIslandExpanded: (expanded: boolean) => void;
+  ownerModeUnlocked: boolean;
+  setOwnerModeUnlocked: (unlocked: boolean) => void;
+  settingsCategory: string;
+  setSettingsCategory: (category: string) => void;
   nightShift: boolean;
   toggleNightShift: () => void;
   controlCenterOpen: boolean;
@@ -260,6 +264,7 @@ export const DEFAULT_DOCK_APPS = [
   "files",
   "settings",
   "resume",
+  "contact",
 ];
 
 export const APPS: Record<string, AppMetadata> = {
@@ -279,6 +284,7 @@ export const APPS: Record<string, AppMetadata> = {
   files: { title: "Files", w: 780, h: 540 },
   settings: { title: "Settings", w: 780, h: 560 },
   resume: { title: "Resume", w: 820, h: 740 },
+  contact: { title: "Contact / Hire Me", w: 720, h: 620 },
   "pdf-viewer": { title: "MendozaJamesEmmanuelCV.pdf", w: 840, h: 760 },
 };
 
@@ -288,6 +294,9 @@ const APP_URL_ALIASES: Record<string, string> = {
   finder: "files",
   file: "files",
   chat: "chats",
+  hire: "contact",
+  "hire-me": "contact",
+  email: "contact",
   game: "games",
   note: "notes",
   calc: "calculator",
@@ -599,7 +608,9 @@ export const useOS = create<OSState>((set, get) => ({
     : "fireflies",
   setLiveShowParticleMode: (mode: LiveShowParticleMode) => {
     localStorage.setItem("os_liveshow_particle_mode", mode);
-    set({ liveShowParticleMode: mode });
+    const enabled = mode !== "off";
+    localStorage.setItem("os_particles", enabled ? "on" : "off");
+    set({ liveShowParticleMode: mode, particlesEnabled: enabled });
   },
   cycleLiveShowParticleMode: () => {
     const modes: LiveShowParticleMode[] = ["fireflies", "stars", "embers", "off"];
@@ -646,10 +657,17 @@ export const useOS = create<OSState>((set, get) => ({
     set({ lockScreenLiveShow: enabled });
   },
 
-  particlesEnabled: localStorage.getItem("os_particles") !== "off",
+  particlesEnabled:
+    localStorage.getItem("os_particles") !== "off" &&
+    localStorage.getItem("os_liveshow_particle_mode") !== "off",
   toggleParticles: () => {
     const next = !get().particlesEnabled;
     localStorage.setItem("os_particles", next ? "on" : "off");
+    if (next && get().liveShowParticleMode === "off") {
+      localStorage.setItem("os_liveshow_particle_mode", "fireflies");
+      set({ particlesEnabled: true, liveShowParticleMode: "fireflies" });
+      return;
+    }
     set({ particlesEnabled: next });
   },
   widgetsVisible: localStorage.getItem("os_widgets") !== "off",
@@ -670,6 +688,10 @@ export const useOS = create<OSState>((set, get) => ({
   },
   dynamicIslandExpanded: false,
   setDynamicIslandExpanded: (expanded: boolean) => set({ dynamicIslandExpanded: expanded }),
+  ownerModeUnlocked: false,
+  setOwnerModeUnlocked: (unlocked: boolean) => set({ ownerModeUnlocked: unlocked }),
+  settingsCategory: "all",
+  setSettingsCategory: (category: string) => set({ settingsCategory: category }),
 
   nightShift: false,
   toggleNightShift: () => {},

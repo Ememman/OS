@@ -33,6 +33,7 @@ import LiveShowWallpaper from "./components/LiveShowWallpaper";
 import DynamicIsland from "./components/DynamicIsland";
 import { touchChatActivity } from "./lib/chatSession";
 import { API_URL } from "./lib/config";
+import { ensureSession } from "./lib/session";
 import { getSocket } from "./lib/socket";
 import PhotoWidget from "./components/widgets/PhotoWidget";
 import WeatherWidget from "./components/widgets/WeatherWidget";
@@ -60,7 +61,16 @@ const Notes = lazyWithRetry(() => import("./components/apps/Notes"), "notes");
 const ActivityMonitor = lazyWithRetry(() => import("./components/apps/ActivityMonitor"), "activity");
 const Guestbook = lazyWithRetry(() => import("./components/apps/Guestbook"), "guestbook");
 const CodePlay = lazyWithRetry(() => import("./components/apps/CodePlay"), "codeplay");
+const Contact = lazyWithRetry(() => import("./components/apps/Contact"), "contact");
 import MissionControl from "./components/MissionControl";
+import GuidedTour from "./components/GuidedTour";
+import ShortcutCheatSheet from "./components/ShortcutCheatSheet";
+import NotFoundPage from "./components/NotFoundPage";
+
+function isKnownPortfolioRoute(pathname: string): boolean {
+  const normalized = String(pathname || "/").replace(/\/+$/, "") || "/";
+  return normalized === "/" || normalized === "/index.html";
+}
 
 const APP_COMPONENTS: Record<string, any> = {
   library: Library,
@@ -72,6 +82,7 @@ const APP_COMPONENTS: Record<string, any> = {
   files: Files,
   settings: Settings,
   resume: Resume,
+  contact: Contact,
   "pdf-viewer": PdfViewer,
   browser: Browser,
   terminal: Terminal,
@@ -119,6 +130,22 @@ export default function App() {
   const macDockLeft = !isWin && !isMobile && dockPosition === "left";
   const macDockRight = !isWin && !isMobile && dockPosition === "right";
   const [contextMenu, setContextMenu] = useState<{ x: number; y: number } | null>(null);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const [currentPath, setCurrentPath] = useState<string>(() =>
+    typeof window !== "undefined" ? window.location.pathname : "/"
+  );
+
+  useEffect(() => {
+    const onPopState = () => setCurrentPath(window.location.pathname);
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
+  }, []);
+
+  useEffect(() => {
+    const onOpenShortcuts = () => setShortcutsOpen((prev) => !prev);
+    window.addEventListener("os:open-shortcuts", onOpenShortcuts);
+    return () => window.removeEventListener("os:open-shortcuts", onOpenShortcuts);
+  }, []);
 
   useEffect(() => {
     if (taskbarContextMenu || appContextMenu) {
@@ -261,6 +288,7 @@ export default function App() {
   }, [toggleSpotlight, toggleMissionControl]);
 
   useEffect(() => {
+    void ensureSession();
     getSocket();
 
     const checkRealUpdates = async () => {
@@ -331,6 +359,18 @@ export default function App() {
     startLiveShow,
     stopLiveShow,
   ]);
+
+  if (!isKnownPortfolioRoute(currentPath)) {
+    return (
+      <NotFoundPage
+        pathname={currentPath}
+        onGoHome={() => {
+          window.history.pushState({}, "", "/");
+          setCurrentPath("/");
+        }}
+      />
+    );
+  }
 
   if (isPoweredOff) return <PowerOffScreen />;
   if (!booted) return <BootScreen />;
@@ -478,6 +518,8 @@ export default function App() {
       <SpotlightSearch />
       <MissionControl />
       <ControlCenter />
+      <GuidedTour />
+      <ShortcutCheatSheet open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
       <NotificationToast />
       {contextMenu && (
         <DesktopContextMenu

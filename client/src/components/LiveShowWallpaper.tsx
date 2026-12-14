@@ -17,7 +17,9 @@ export default function LiveShowWallpaper({
   const storeSceneIndex = useOS((s) => s.liveWallpaperSceneIndex);
   const autoCycle = useOS((s) => s.liveWallpaperAutoCycle);
   const setStoreSceneIndex = useOS((s) => s.setLiveWallpaperSceneIndex);
-  const particleMode = useOS((s) => s.liveShowParticleMode);
+  const storedParticleMode = useOS((s) => s.liveShowParticleMode);
+  const particlesEnabled = useOS((s) => s.particlesEnabled);
+  const particleMode = isDesktopWallpaper && !particlesEnabled ? "off" : storedParticleMode;
   const cycleParticleMode = useOS((s) => s.cycleLiveShowParticleMode);
 
   const [sceneIndex, setSceneIndex] = useState(isDesktopWallpaper ? storeSceneIndex : 0);
@@ -133,12 +135,12 @@ export default function LiveShowWallpaper({
     if (isMini || isDesktopWallpaper) return;
     const label =
       particleMode === "fireflies"
-        ? "Particles: Emerald Fireflies 🌿"
+        ? "Particles: Emerald Fireflies"
         : particleMode === "stars"
-        ? "Particles: Twinkling Stars ✨"
+        ? "Particles: Twinkling Stars"
         : particleMode === "embers"
-        ? "Particles: Golden Embers 🔥"
-        : "Particles: Disabled 🚫";
+        ? "Particles: Golden Embers"
+        : "Particles: Disabled";
     setModeNotice(label);
     const timer = setTimeout(() => setModeNotice(null), 1800);
     return () => clearTimeout(timer);
@@ -311,7 +313,7 @@ export default function LiveShowWallpaper({
             ctx.moveTo(p.x - spikeLen, p.y);
             ctx.lineTo(p.x + spikeLen, p.y);
             ctx.moveTo(p.x, p.y - spikeLen);
-            ctx.lineTo(p.x + spikeLen, p.y);
+            ctx.lineTo(p.x, p.y + spikeLen);
             ctx.stroke();
           }
 

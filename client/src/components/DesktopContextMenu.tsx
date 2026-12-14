@@ -347,7 +347,7 @@ export default function DesktopContextMenu({ x, y, onClose, widgetsVisible }: Co
       >
         <GIconDisplayPulse size={14} className="text-cyan-400" />
         <span className="flex-1 font-medium">
-          {particlesEnabled ? "Hide Starfield" : "Show Starfield"}
+          {particlesEnabled ? "Hide Particles" : "Show Particles"}
         </span>
       </button>
 

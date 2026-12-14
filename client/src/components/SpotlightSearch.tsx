@@ -3,6 +3,9 @@ import { motion, AnimatePresence } from "framer-motion";
 import { useOS } from "../store/useOS";
 import { fallbackProjects } from "../data/projects";
 import { fileTree } from "../data/files";
+import { API_URL } from "../lib/config";
+import { sessionFetch } from "../lib/session";
+import { triggerGuidedTour } from "./GuidedTour";
 import {
   GIconSearch,
   GIconTerminal,
@@ -29,6 +32,8 @@ import {
   GIconChevronDown,
   GIconSafari,
   GIconChrome,
+  GIconMail,
+  GIconSparkles,
 } from "./icons/GravityIcons";
 
 const APP_META = [
@@ -48,6 +53,7 @@ const APP_META = [
   { id: "gallery", title: "Gallery", desc: "Curated photography & work showcase", icon: GIconGallery, color: "#B8C25A", category: "Applications" },
   { id: "settings", title: "Settings", desc: "Theme, dock, wallpapers & preferences", icon: GIconSettings, color: "#8892A6", category: "Applications" },
   { id: "resume", title: "Resume", desc: "Full work experience & PDF download", icon: GIconResume, color: "#4B5A73", category: "Applications" },
+  { id: "contact", title: "Contact / Hire Me", desc: "Live availability badge & direct inquiry inbox", icon: GIconMail, color: "#10b981", category: "Applications" },
 ];
 
 export default function SpotlightSearch() {
@@ -66,6 +72,15 @@ export default function SpotlightSearch() {
 
   const [query, setQuery] = useState("");
   const [selectedIdx, setSelectedIdx] = useState(0);
+  const [aiMode, setAiMode] = useState(false);
+  const [aiLoading, setAiLoading] = useState(false);
+  const [aiResult, setAiResult] = useState<{
+    mode: string;
+    answer: string;
+    budgetExceeded?: boolean;
+    matches?: { type: string; id: string; title: string; summary: string }[];
+  } | null>(null);
+  const [aiError, setAiError] = useState("");
   const inputRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
 
@@ -73,9 +88,42 @@ export default function SpotlightSearch() {
     if (spotlightOpen) {
       setQuery("");
       setSelectedIdx(0);
+      setAiMode(false);
+      setAiResult(null);
+      setAiError("");
       setTimeout(() => inputRef.current?.focus(), 50);
     }
   }, [spotlightOpen]);
+
+  const askPortfolioAi = async (questionText?: string) => {
+    const q = (questionText ?? query).trim().slice(0, 300);
+    if (!q) return;
+    setAiMode(true);
+    setAiLoading(true);
+    setAiError("");
+    try {
+      const res = await sessionFetch(`${API_URL}/api/assistant`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ message: q }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setAiError(data?.error || "Assistant request failed.");
+        return;
+      }
+      setAiResult({
+        mode: data.mode || "fallback-search",
+        answer: data.answer || "",
+        budgetExceeded: Boolean(data.budgetExceeded),
+        matches: Array.isArray(data.matches) ? data.matches : [],
+      });
+    } catch {
+      setAiError("Unable to reach Portfolio AI Assistant right now.");
+    } finally {
+      setAiLoading(false);
+    }
+  };
 
   const ACTIONS = useMemo(
     () => [
@@ -115,6 +163,15 @@ export default function SpotlightSearch() {
         category: "System",
         action: toggleChatSound,
       },      {
+        id: "act-guided-tour",
+        title: "Start 30-Second Guided Tour",
+        desc: "Replay the interactive Resume → Library → Updates → Contact walkthrough",
+        icon: GIconLayoutCells,
+        color: "#10b981",
+        category: "System",
+        action: () => triggerGuidedTour(),
+      },
+      {
         id: "act-mission-control",
         title: "Mission Control / Task View",
         desc: "Show visual overview grid of all active windows (F3)",
@@ -224,6 +281,16 @@ export default function SpotlightSearch() {
   };
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
+    if (aiMode) {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        askPortfolioAi();
+      } else if (e.key === "Escape") {
+        e.preventDefault();
+        closeSpotlight();
+      }
+      return;
+    }
     if (e.key === "ArrowDown") {
       e.preventDefault();
       setSelectedIdx((prev) => (prev + 1) % Math.max(1, filtered.length));
@@ -234,6 +301,8 @@ export default function SpotlightSearch() {
       e.preventDefault();
       if (filtered[selectedIdx]) {
         executeItem(filtered[selectedIdx]);
+      } else if (query.trim()) {
+        askPortfolioAi();
       }
     } else if (e.key === "Escape") {
       e.preventDefault();
@@ -261,23 +330,49 @@ export default function SpotlightSearch() {
             onClick={(e) => e.stopPropagation()}
           >
         <div className="flex items-center gap-3 px-4 py-3 border-b border-white/10 bg-white/5 focus-within:bg-white/[0.08] transition-all">
-          <GIconSearch size={18} className="text-white/40 shrink-0" />
+          {aiMode ? (
+            <GIconSparkles size={18} className="text-amber-400 shrink-0" />
+          ) : (
+            <GIconSearch size={18} className="text-white/40 shrink-0" />
+          )}
           <input
             ref={inputRef}
             type="text"
+            maxLength={300}
             value={query}
             onChange={(e) => {
               setQuery(e.target.value);
               setSelectedIdx(0);
             }}
             onKeyDown={handleKeyDown}
-            placeholder="Search applications, files, projects, settings (⌘K)..."
+            placeholder={
+              aiMode
+                ? "Ask AI about James's projects, stack, or experience (max 300 chars)..."
+                : "Search applications, files, projects, settings (⌘K)..."
+            }
             className="flex-1 bg-transparent text-sm sm:text-base text-white placeholder:text-white/40 outline-none font-sans"
           />
           <div className="flex items-center gap-1.5 shrink-0">
-            <span className="hidden sm:inline text-[10px] text-white/35 font-mono px-1.5 py-0.5 rounded border border-white/10">
-              ESC
-            </span>
+            <button
+              type="button"
+              onClick={() => {
+                if (!aiMode) {
+                  setAiMode(true);
+                  if (query.trim()) askPortfolioAi(query);
+                } else {
+                  setAiMode(false);
+                }
+              }}
+              className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-medium border transition cursor-pointer ${
+                aiMode
+                  ? "bg-amber-500/20 text-amber-200 border-amber-400/40"
+                  : "bg-white/5 text-white/70 border-white/10 hover:bg-white/10 hover:text-white"
+              }`}
+              title="Toggle Ask AI Portfolio Assistant"
+            >
+              <GIconSparkles size={12} />
+              <span>Ask AI</span>
+            </button>
             <button
               onClick={closeSpotlight}
               className="p-1 hover:bg-white/10 rounded-lg text-white/50 hover:text-white transition"
@@ -287,6 +382,92 @@ export default function SpotlightSearch() {
           </div>
         </div>
 
+        {aiMode ? (
+          <div className="p-4 space-y-3 max-h-96 overflow-y-auto thin-scroll">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[11px] text-white/55">
+                Portfolio-scoped AI Assistant · Max 300 chars · {query.length}/300
+              </span>
+              <button
+                type="button"
+                disabled={aiLoading || !query.trim()}
+                onClick={() => askPortfolioAi()}
+                className="px-3 py-1 rounded-lg bg-amber-500 hover:bg-amber-400 disabled:opacity-45 text-slate-950 font-semibold text-xs transition cursor-pointer"
+              >
+                {aiLoading ? "Thinking..." : "Ask"}
+              </button>
+            </div>
+
+            {!aiResult && !aiLoading && !aiError && (
+              <div className="flex flex-wrap gap-1.5">
+                {[
+                  "What projects has James built?",
+                  "What is James's tech stack?",
+                  "Tell me about Dowinn Group & Straive",
+                ].map((sample) => (
+                  <button
+                    key={sample}
+                    type="button"
+                    onClick={() => {
+                      setQuery(sample);
+                      askPortfolioAi(sample);
+                    }}
+                    className="px-2.5 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-[11px] text-white/80 cursor-pointer"
+                  >
+                    {sample}
+                  </button>
+                ))}
+              </div>
+            )}
+
+            {aiError && (
+              <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-xs text-rose-300">
+                {aiError}
+              </div>
+            )}
+
+            {aiResult && (
+              <div className="space-y-3">
+                <div className="p-3.5 rounded-xl bg-white/[0.04] border border-white/10 space-y-2">
+                  <div className="flex items-center justify-between text-[10px] font-mono text-white/45">
+                    <span>
+                      {aiResult.mode === "ai"
+                        ? "AI Portfolio Assistant"
+                        : aiResult.budgetExceeded
+                          ? "Daily AI budget reached — showing portfolio search"
+                          : "Instant Portfolio Search"}
+                    </span>
+                  </div>
+                  <p className="text-xs sm:text-sm text-white/90 whitespace-pre-wrap leading-relaxed">
+                    {aiResult.answer}
+                  </p>
+                </div>
+
+                {aiResult.matches && aiResult.matches.length > 0 && (
+                  <div className="space-y-1.5">
+                    <div className="text-[10px] font-mono uppercase tracking-wider text-white/40">
+                      Related Portfolio Items
+                    </div>
+                    {aiResult.matches.map((m) => (
+                      <button
+                        key={`${m.type}-${m.id}`}
+                        type="button"
+                        onClick={() => {
+                          closeSpotlight();
+                          openApp(m.type === "project" ? "library" : "resume");
+                        }}
+                        className="w-full text-left p-2.5 rounded-xl bg-white/[0.03] hover:bg-white/[0.08] border border-white/10 transition cursor-pointer"
+                      >
+                        <div className="text-xs font-semibold text-white">{m.title}</div>
+                        <div className="text-[11px] text-white/60 line-clamp-2">{m.summary}</div>
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        ) : (
         <div ref={listRef} className="max-h-90 overflow-y-auto thin-scroll p-2 space-y-1">
           {filtered.length === 0 ? (
             <div className="py-12 text-center text-white/40 text-xs">
@@ -340,6 +521,7 @@ export default function SpotlightSearch() {
             })
           )}
         </div>
+        )}
 
         <div className="px-4 py-2 border-t border-white/8 bg-black/20 flex items-center justify-between text-[11px] text-white/35">
           <div className="flex items-center gap-3">

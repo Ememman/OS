@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import { useOS } from "../../../store/useOS";
 import { API_URL } from "../../../lib/config";
+import { sessionFetch, startGameRun } from "../../../lib/session";
 import { getEffectiveChatName, saveChatName } from "../../../lib/chatSession";
 import GameConfirmModal from "./GameConfirmModal";
 import {
@@ -199,7 +200,6 @@ export default function Game2048({
   const [scoreSubmitted, setScoreSubmitted] = useState(false);
 
   const touchStartRef = useRef<{ x: number; y: number } | null>(null);
-  const syncTimerRef = useRef<any>(null);
   const sfx = use2048Audio(soundOn);
 
   useEffect(() => {
@@ -211,20 +211,34 @@ export default function Game2048({
     return () => onPlayingChange?.(false);
   }, [score, history.length, gameOver, onPlayingChange]);
 
+  const runIdRef = useRef<string | null>(null);
+  const beginRun = useCallback(() => {
+    runIdRef.current = null;
+    void startGameRun("2048").then((id) => {
+      runIdRef.current = id;
+    });
+  }, []);
+
+  useEffect(() => {
+    beginRun();
+  }, [beginRun]);
+
   const syncScoreToBackend = useCallback(async (scoreToSync: number) => {
-    if (scoreToSync <= 0) return;
+    if (scoreToSync <= 0 || !runIdRef.current) return false;
     const cleanName = playerName.trim() || getEffectiveChatName();
     saveChatName(cleanName);
     localStorage.setItem("os_player_name", cleanName);
+    const activeRunId = runIdRef.current;
 
     const maxTile = Math.max(...board.flat(), 0);
 
     try {
-      const res = await fetch(`${API_URL}/api/games/leaderboard`, {
+      const res = await sessionFetch(`${API_URL}/api/games/leaderboard`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           game: "2048",
+          runId: activeRunId,
           player: cleanName,
           score: scoreToSync,
           details: `Max Tile: ${maxTile}`,
@@ -233,26 +247,17 @@ export default function Game2048({
         }),
       });
       if (res.ok) {
+        runIdRef.current = null;
         setScoreSubmitted(true);
+        return true;
       }
     } catch {}
+    return false;
   }, [board, playerName]);
 
   useEffect(() => {
-    if (score > 0) {
-      if (syncTimerRef.current) clearTimeout(syncTimerRef.current);
-      syncTimerRef.current = setTimeout(() => {
-        syncScoreToBackend(score);
-      }, 1000);
-    }
-    return () => {
-      if (syncTimerRef.current) clearTimeout(syncTimerRef.current);
-    };
-  }, [score, syncScoreToBackend]);
-
-  useEffect(() => {
     if ((gameOver || won) && score > 0) {
-      syncScoreToBackend(score);
+      void syncScoreToBackend(score);
     }
   }, [gameOver, won, score, syncScoreToBackend]);
 
@@ -280,6 +285,7 @@ export default function Game2048({
     setScoreSubmitted(false);
     setMergedCoords(new Set());
     setSpawnedCoord(null);
+    beginRun();
   };
 
   const undoMove = useCallback(() => {

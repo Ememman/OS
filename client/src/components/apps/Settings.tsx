@@ -15,7 +15,6 @@ import {
   GIconDownload,
   GIconHardDrive,
   GIconMoon,
-  GIconSparkles,
   GIconRotateRight,
   GIconPalette,
   GIconUpload,
@@ -24,9 +23,18 @@ import {
   GIconLayoutCells,
   GIconChevronLeft,
   GIconChevronRight,
+  GIconGallery,
+  GIconLock,
+  GIconStar,
+  GIconFlame,
 } from "../icons/GravityIcons";
 import { soundFx } from "../../lib/soundFx";
 import { getAssetUrl } from "../../lib/assets";
+import { API_URL } from "../../lib/config";
+import { encodeWorkspaceShareCode, parseAndValidateWorkspaceImport } from "../../lib/workspaceShare";
+import { triggerGuidedTour } from "../GuidedTour";
+import OwnerConsoleSection from "./OwnerConsoleSection";
+import { isOwnerAuthenticated, subscribeOwnerAuth } from "../../lib/ownerAuth";
 import { useIsMobile } from "../../lib/useMediaQuery";
 import { useDesktopStore } from "../../store/useDesktopStore";
 import LiveShowWallpaper from "../LiveShowWallpaper";
@@ -64,7 +72,7 @@ const DOCK_POSITION_OPTIONS: { id: DockPosition; label: string }[] = [
 const SETTINGS_CATEGORIES = [
   { id: "all", label: "All Settings", icon: GIconSliders },
   { id: "appearance", label: "Appearance", icon: GIconPalette },
-  { id: "wallpaper", label: "Wallpaper & Glass", icon: GIconSparkles },
+  { id: "wallpaper", label: "Wallpaper & Glass", icon: GIconGallery },
   { id: "features", label: "Gravity UI", icon: GIconCpu },
   { id: "widgets", label: "Widgets", icon: GIconLayoutHeader },
   { id: "sound", label: "Sound & Motion", icon: GIconVolume },
@@ -175,6 +183,10 @@ export default function Settings() {
     dynamicIslandEnabled,
     toggleDynamicIsland,
     setSleeping,
+    ownerModeUnlocked,
+    setOwnerModeUnlocked,
+    settingsCategory,
+    setSettingsCategory,
   } = useOS();
 
   const isMobile = useIsMobile();
@@ -187,7 +199,51 @@ export default function Settings() {
   const [geoStatus, setGeoStatus] = useState("");
   const [imageErrors, setImageErrors] = useState<Record<string, boolean>>({});
   const [customHex, setCustomHex] = useState("");
-  const [activeCategory, setActiveCategory] = useState("all");
+  const activeCategory = settingsCategory;
+  const setActiveCategory = setSettingsCategory;
+  const [memoryFallbackMode, setMemoryFallbackMode] = useState(false);
+  const [ownerAuthed, setOwnerAuthed] = useState(() => isOwnerAuthenticated());
+  const [versionTapCount, setVersionTapCount] = useState(0);
+  const [shareCodeInput, setShareCodeInput] = useState("");
+  const [generatedShareCode, setGeneratedShareCode] = useState("");
+
+  useEffect(() => {
+    if (isOwnerAuthenticated() && !ownerModeUnlocked) {
+      setOwnerModeUnlocked(true);
+    }
+    return subscribeOwnerAuth(() => {
+      const authed = isOwnerAuthenticated();
+      setOwnerAuthed(authed);
+      if (authed) setOwnerModeUnlocked(true);
+    });
+  }, [ownerModeUnlocked, setOwnerModeUnlocked]);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.altKey && e.shiftKey && e.key.toLowerCase() === "o") {
+        e.preventDefault();
+        setOwnerModeUnlocked(true);
+        setActiveCategory("owner");
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [setOwnerModeUnlocked, setActiveCategory]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch(`${API_URL}/api/health`, { signal: controller.signal })
+      .then(async (res) => {
+        if (!res.ok) return;
+        const headerFallback = res.headers.get("X-Persistence") === "memory";
+        const data = await res.json().catch(() => null);
+        if (headerFallback || data?.persistence === "memory-fallback") {
+          setMemoryFallbackMode(true);
+        }
+      })
+      .catch(() => {});
+    return () => controller.abort();
+  }, []);
   const [searchQuery, setSearchQuery] = useState("");
   const [customWallUrl, setCustomWallUrl] = useState("");
 
@@ -332,6 +388,31 @@ export default function Settings() {
                   </button>
                 );
               })}
+              {(ownerModeUnlocked || ownerAuthed) && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundFx.playClick();
+                    setActiveCategory("owner");
+                    if (isNarrow) setMobileSidebar(false);
+                  }}
+                  className={`w-full flex items-center justify-between gap-2 text-left text-xs px-2.5 py-2 rounded-xl transition cursor-pointer ${
+                    activeCategory === "owner"
+                      ? "bg-amber-500/20 text-amber-300 font-semibold border border-amber-400/35"
+                      : "hover:bg-white/8 text-amber-300/75 hover:text-amber-200"
+                  }`}
+                >
+                  <span className="flex items-center gap-2 min-w-0">
+                    <GIconLock size={14} className="text-amber-400 shrink-0" />
+                    <span className="truncate">Owner Console</span>
+                  </span>
+                  {ownerAuthed && (
+                    <span className="px-1.5 py-0.5 rounded bg-emerald-500/20 border border-emerald-400/35 text-[9px] font-mono font-bold text-emerald-300 shrink-0">
+                      LIVE
+                    </span>
+                  )}
+                </button>
+              )}
             </div>
           </div>
 
@@ -386,10 +467,32 @@ export default function Settings() {
         </div>
 
         <div className="pt-2 border-t border-white/5 space-y-1">
-          <div className="flex items-center justify-between px-1 text-[10px] text-white/40 font-mono">
+          {memoryFallbackMode && (
+            <div
+              title="Database is currently offline; server is running in in-memory fallback mode."
+              className="flex items-center gap-1.5 px-2 py-1 rounded-lg bg-amber-500/10 border border-amber-400/25 text-[10px] font-mono text-amber-300/90"
+            >
+              <span className="w-1.5 h-1.5 rounded-full bg-amber-400 shrink-0" />
+              <span className="truncate">demo mode — data may reset</span>
+            </div>
+          )}
+          <button
+            type="button"
+            onClick={() => {
+              const next = versionTapCount + 1;
+              setVersionTapCount(next);
+              if (next >= 5 && !ownerModeUnlocked) {
+                setOwnerModeUnlocked(true);
+                setActiveCategory("owner");
+                notify("Owner Mode Unlocked", "Hidden Owner Console added to Settings.", "info", 2400);
+              }
+            }}
+            className="w-full flex items-center justify-between px-1 text-[10px] text-white/40 hover:text-white/60 font-mono cursor-pointer"
+            title="Portfolio OS Build"
+          >
             <span>Portfolio OS</span>
             <span>v2.0</span>
-          </div>
+          </button>
           <div className="flex items-center gap-1.5 px-1 text-[10px] text-white/30 truncate">
             <span
               className="w-2 h-2 rounded-full shrink-0"
@@ -415,13 +518,24 @@ export default function Settings() {
               </button>
             )}
             <div className="min-w-0 flex-1">
-              <h1 className="font-display text-xs sm:text-base font-semibold text-white truncate flex items-center gap-1 sm:gap-1.5">
-                <span className="text-white/40 font-normal hidden sm:inline">Settings</span>
-                <span className="text-white/30 hidden sm:inline">/</span>
-                <span className="text-white truncate">
-                  {SETTINGS_CATEGORIES.find((c) => c.id === activeCategory)?.label || "All Settings"}
-                </span>
-              </h1>
+              <div className="flex items-center gap-2 flex-wrap">
+                <h1 className="font-display text-xs sm:text-base font-semibold text-white truncate flex items-center gap-1 sm:gap-1.5">
+                  <span className="text-white/40 font-normal hidden sm:inline">Settings</span>
+                  <span className="text-white/30 hidden sm:inline">/</span>
+                  <span className="text-white truncate">
+                    {SETTINGS_CATEGORIES.find((c) => c.id === activeCategory)?.label || "All Settings"}
+                  </span>
+                </h1>
+                {memoryFallbackMode && (
+                  <span
+                    title="Database is currently offline; server is running in in-memory fallback mode."
+                    className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-mono bg-amber-500/10 text-amber-300/90 border border-amber-400/25 shrink-0"
+                  >
+                    <span className="w-1.5 h-1.5 rounded-full bg-amber-400" />
+                    demo mode — data may reset
+                  </span>
+                )}
+              </div>
               <p className="text-[10px] text-white/45 hidden md:block truncate">
                 Personalize wallpaper, accents, and system preferences.
               </p>
@@ -605,7 +719,7 @@ export default function Settings() {
 
               <div className="flex items-center justify-between gap-1">
                 <div className="flex items-center gap-1.5 min-w-0">
-                  <GIconSparkles size={14} className={themeMode === "night" ? "text-accent" : "text-white/60"} />
+                  <GIconMoon size={14} className={themeMode === "night" ? "text-accent" : "text-white/60"} />
                   <span className="text-xs sm:text-sm font-semibold text-white truncate">Night Mode</span>
                 </div>
                 {themeMode === "night" && (
@@ -1028,7 +1142,7 @@ export default function Settings() {
       {matchesFilter("wallpaper", ["wallpaper", "background", "desktop background", "image", "upload"]) && (
         <section className="space-y-3">
           <GroupHeader
-            icon={GIconSparkles}
+            icon={GIconGallery}
             label="Desktop Wallpaper"
             rightElement={
               <span className="text-[10px] font-mono text-white/40 capitalize">
@@ -1258,7 +1372,7 @@ export default function Settings() {
       {matchesFilter("wallpaper", ["liveshow", "live show", "screensaver", "dark nature", "inactivity"]) && (
         <section className="space-y-3">
           <GroupHeader
-            icon={GIconSparkles}
+            icon={GIconGallery}
             label="Live Show Wallpaper (Dark Nature)"
             rightElement={
               <span
@@ -1384,7 +1498,7 @@ export default function Settings() {
             <div className="pt-2.5 border-t border-white/5 space-y-2">
               <div className="flex items-center justify-between text-xs text-white/80">
                 <div className="flex items-center gap-1.5">
-                  <GIconSparkles size={12} className="text-emerald-400" />
+                  <GIconSliders size={12} className="text-emerald-400" />
                   <span className="text-[11px] font-medium text-white/70">Atmospheric Particles:</span>
                 </div>
                 <span className="text-[11px] font-mono text-accent font-semibold capitalize">
@@ -1392,32 +1506,73 @@ export default function Settings() {
                 </span>
               </div>
               <div className="grid grid-cols-2 min-[460px]:grid-cols-4 gap-1.5">
-                {[
-                  { id: "fireflies", label: "Fireflies", desc: "Emerald forest glow", icon: "🌿" },
-                  { id: "stars", label: "Stars", desc: "Twinkling night stars", icon: "✨" },
-                  { id: "embers", label: "Embers", desc: "Warm golden motes", icon: "🔥" },
-                  { id: "off", label: "Off", desc: "Clean nature scenery", icon: "🚫" },
-                ].map((opt) => (
-                  <button
-                    key={opt.id}
-                    type="button"
-                    onClick={() => {
-                      soundFx.playClick();
-                      setLiveShowParticleMode(opt.id as LiveShowParticleMode);
-                    }}
-                    className={`px-2 py-2 rounded-xl text-xs font-medium border transition cursor-pointer text-left flex flex-col gap-0.5 min-w-0 ${
-                      liveShowParticleMode === opt.id
-                        ? "border-emerald-500/50 bg-emerald-500/20 text-white shadow-sm ring-1 ring-emerald-500/30"
-                        : "border-white/10 bg-white/5 text-white/60 hover:text-white hover:bg-white/10"
-                    }`}
-                  >
-                    <div className="flex items-center gap-1.5 font-semibold">
-                      <span className="text-sm leading-none">{opt.icon}</span>
-                      <span className="truncate">{opt.label}</span>
-                    </div>
-                    <span className="text-[9px] text-white/40 truncate leading-tight">{opt.desc}</span>
-                  </button>
-                ))}
+                {([
+                  {
+                    id: "fireflies",
+                    label: "Fireflies",
+                    desc: "Emerald forest glow",
+                    activeColor: "text-emerald-400",
+                    icon: (
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" className="shrink-0">
+                        <circle cx="12" cy="12" r="3.5" />
+                        <circle cx="5.5" cy="7.5" r="1.5" fill="currentColor" stroke="none" />
+                        <circle cx="18.5" cy="8.5" r="1.5" fill="currentColor" stroke="none" />
+                        <circle cx="16.5" cy="17.5" r="1.25" fill="currentColor" stroke="none" />
+                      </svg>
+                    ),
+                  },
+                  {
+                    id: "stars",
+                    label: "Stars",
+                    desc: "Twinkling night stars",
+                    activeColor: "text-sky-400",
+                    icon: <GIconStar size={14} className="shrink-0" />,
+                  },
+                  {
+                    id: "embers",
+                    label: "Embers",
+                    desc: "Warm golden motes",
+                    activeColor: "text-amber-400",
+                    icon: <GIconFlame size={14} className="shrink-0" />,
+                  },
+                  {
+                    id: "off",
+                    label: "Off",
+                    desc: "Clean nature scenery",
+                    activeColor: "text-white/80",
+                    icon: (
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" className="shrink-0">
+                        <circle cx="12" cy="12" r="8.5" />
+                        <line x1="6" y1="6" x2="18" y2="18" />
+                      </svg>
+                    ),
+                  },
+                ] as const).map((opt) => {
+                  const isActive = liveShowParticleMode === opt.id;
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => {
+                        soundFx.playClick();
+                        setLiveShowParticleMode(opt.id as LiveShowParticleMode);
+                      }}
+                      className={`px-2.5 py-2 rounded-xl text-xs font-medium border transition cursor-pointer text-left flex flex-col gap-0.5 min-w-0 ${
+                        isActive
+                          ? "border-accent/50 bg-accent/15 text-white shadow-sm ring-1 ring-accent/30"
+                          : "border-white/10 bg-white/5 text-white/60 hover:text-white hover:bg-white/10"
+                      }`}
+                    >
+                      <div className="flex items-center gap-1.5 font-semibold min-w-0">
+                        <span className={`flex items-center justify-center shrink-0 ${isActive ? opt.activeColor : "text-white/55"}`}>
+                          {opt.icon}
+                        </span>
+                        <span className="truncate">{opt.label}</span>
+                      </div>
+                      <span className="text-[9px] text-white/40 truncate leading-tight">{opt.desc}</span>
+                    </button>
+                  );
+                })}
               </div>
             </div>
 
@@ -1463,7 +1618,7 @@ export default function Settings() {
                   className="flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-xl bg-accent text-accent-contrast text-xs font-semibold shadow-md shadow-accent/20 hover:brightness-110 active:scale-95 transition cursor-pointer min-w-0"
                   title="Play screensaver in fullscreen"
                 >
-                  <GIconSparkles size={13} className="shrink-0" />
+                  <GIconLayoutCells size={13} className="shrink-0" />
                   <span className="truncate">Play Fullscreen</span>
                 </button>
               </div>
@@ -1506,14 +1661,39 @@ export default function Settings() {
         </section>
       )}
 
-      {matchesFilter("features", ["terminal", "spotlight", "notes", "calculator", "shell", "gravity ui", "features", "dynamic island", "island", "notch"]) && (
+      {matchesFilter("features", ["terminal", "spotlight", "notes", "calculator", "shell", "gravity ui", "features", "dynamic island", "island", "notch", "tour", "guide", "walkthrough"]) && (
         <section className="space-y-3">
           <GroupHeader icon={GIconCpu} label="Next-Gen Features & Gravity UI" />
           <div className="p-3.5 rounded-xl border border-white/10 bg-white/5 space-y-3">
+            <div className="flex items-center justify-between gap-2 pb-2 border-b border-white/10">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="w-8 h-8 rounded-lg bg-accent/20 border border-accent/30 flex items-center justify-center text-accent shrink-0">
+                  <GIconLayoutHeader size={16} />
+                </div>
+                <div className="min-w-0">
+                  <h4 className="text-xs font-semibold text-white truncate">30-Second Guided Tour</h4>
+                  <p className="text-[10px] text-white/45 truncate">Replay the interactive walkthrough: Resume → Library → Updates → Contact</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  soundFx.playClick();
+                  triggerGuidedTour();
+                }}
+                className="text-xs px-3 py-1.5 rounded-lg bg-accent hover:brightness-110 font-semibold transition text-white cursor-pointer shrink-0"
+              >
+                Start Tour
+              </button>
+            </div>
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2.5 min-w-0">
-                <div className="w-8 h-8 rounded-lg bg-indigo-500/20 border border-indigo-500/30 flex items-center justify-center text-indigo-400 shrink-0">
-                  <GIconSparkles size={16} />
+                <div className="w-8 h-8 rounded-lg bg-accent/15 border border-accent/30 flex items-center justify-center text-accent shrink-0">
+                  <svg viewBox="0 0 24 24" className="w-4 h-4" fill="none" aria-hidden="true">
+                    <rect x="2.5" y="7.5" width="19" height="9" rx="4.5" stroke="currentColor" strokeWidth="1.9" />
+                    <circle cx="16.5" cy="12" r="1.6" fill="currentColor" />
+                    <rect x="6" y="10.8" width="6.5" height="2.4" rx="1.2" fill="currentColor" opacity="0.7" />
+                  </svg>
                 </div>
                 <div className="min-w-0">
                   <h4 className="text-xs font-semibold text-white truncate">Dynamic Island (iPhone Style)</h4>
@@ -1662,7 +1842,7 @@ export default function Settings() {
           <GroupHeader icon={GIconVolume} label="Sound & Motion" />
 
           <div className="space-y-2">
-            <ToggleRow label="Desktop starfield & constellation particles" checked={particlesEnabled} onToggle={toggleParticles} />
+            <ToggleRow label="Desktop atmospheric particles (Fireflies, Stars & Embers)" checked={particlesEnabled} onToggle={toggleParticles} />
           </div>
           <div className="space-y-2">
             <ToggleRow label="System sound effects (window chimes, pops & clicks)" checked={systemSounds} onToggle={toggleSystemSounds} />
@@ -1712,48 +1892,52 @@ export default function Settings() {
         </section>
       )}
 
-      {matchesFilter("backup", ["storage", "backup", "export", "restore", "json", "import"]) && (
+      {matchesFilter("backup", ["storage", "backup", "export", "restore", "json", "import", "share", "code"]) && (
         <section className="space-y-3">
-          <GroupHeader icon={GIconHardDrive} label="Storage & Backup" />
+          <GroupHeader icon={GIconHardDrive} label="Workspace Export / Import" />
           <p className="text-[10px] sm:text-[11px] text-white/40 leading-relaxed">
-            Export or restore your notes, custom files, and appearance configurations to a JSON file.
+            Export or import your theme, wallpaper, layout, and notes via Zod-validated JSON or a short share code.
           </p>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
             <button
+              type="button"
               onClick={() => {
                 const backup = {
-                  notes: localStorage.getItem("os_notes_data"),
-                  customFiles: localStorage.getItem("os_custom_files"),
-                  calcHistory: localStorage.getItem("os_calc_history"),
-                  accent: localStorage.getItem("os_accent"),
-                  themeMode: localStorage.getItem("os_theme_mode"),
-                  wallpaper: localStorage.getItem("os_wallpaper"),
-                  osMode: localStorage.getItem("os_mode"),
-                  dockPosition: localStorage.getItem("os_dock_position"),
-                  particles: localStorage.getItem("os_particles"),
-                  exportedAt: new Date().toISOString()
+                  version: 1 as const,
+                  notes: localStorage.getItem("os_notes_data") || undefined,
+                  customFiles: localStorage.getItem("os_custom_files") || undefined,
+                  calcHistory: localStorage.getItem("os_calc_history") || undefined,
+                  accent,
+                  themeMode,
+                  wallpaper,
+                  osMode,
+                  dockPosition,
+                  glassAlpha,
+                  compact,
+                  reduceMotion,
+                  exportedAt: new Date().toISOString(),
                 };
                 const blob = new Blob([JSON.stringify(backup, null, 2)], { type: "application/json" });
                 const url = URL.createObjectURL(blob);
                 const a = document.createElement("a");
                 a.href = url;
-                a.download = `portfolio-os-backup-${new Date().toISOString().slice(0, 10)}.json`;
+                a.download = `portfolio-os-workspace-${new Date().toISOString().slice(0, 10)}.json`;
                 document.body.appendChild(a);
                 a.click();
                 document.body.removeChild(a);
                 URL.revokeObjectURL(url);
                 soundFx.playNotification();
-                notify("Backup Exported", "System settings saved to JSON file.", "update", 3000);
+                notify("Workspace Exported", "Validated workspace snapshot saved to JSON.", "update", 3000);
               }}
               className="flex items-center justify-center gap-2 w-full text-xs sm:text-sm px-4 py-2.5 rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 active:scale-95 text-white/85 transition-all cursor-pointer"
             >
               <GIconDownload size={14} className="text-accent" />
-              <span>Export System Backup (JSON)</span>
+              <span>Export Workspace (JSON)</span>
             </button>
 
             <label className="flex items-center justify-center gap-2 w-full text-xs sm:text-sm px-4 py-2.5 rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 active:scale-95 text-white/85 transition-all cursor-pointer">
               <GIconUpload size={14} className="text-accent" />
-              <span>Restore Backup (JSON)</span>
+              <span>Import Workspace (JSON)</span>
               <input
                 type="file"
                 accept=".json,application/json"
@@ -1763,27 +1947,110 @@ export default function Settings() {
                   if (!file) return;
                   const reader = new FileReader();
                   reader.onload = (event) => {
-                    try {
-                      const data = JSON.parse(event.target?.result as string);
-                      if (data.notes) localStorage.setItem("os_notes_data", data.notes);
-                      if (data.customFiles) localStorage.setItem("os_custom_files", data.customFiles);
-                      if (data.calcHistory) localStorage.setItem("os_calc_history", data.calcHistory);
-                      if (data.accent) setAccent(data.accent);
-                      if (data.themeMode) setThemeMode(data.themeMode);
-                      if (data.wallpaper) setWallpaper(data.wallpaper);
-                      if (data.osMode) setOsMode(data.osMode);
-                      if (data.dockPosition) setDockPosition(data.dockPosition);
-                      soundFx.playNotification();
-                      notify("Backup Restored", "Configuration successfully imported.", "success", 3500);
-                    } catch {
-                      notify("Restore Failed", "Invalid backup JSON file.", "delete", 3500);
+                    const parsed = parseAndValidateWorkspaceImport(String(event.target?.result || ""));
+                    if (!parsed.ok || !parsed.data) {
+                      notify("Import Rejected", parsed.error || "Invalid workspace payload.", "delete", 3800);
+                      return;
                     }
+                    const d = parsed.data;
+                    if (typeof d.notes === "string") localStorage.setItem("os_notes_data", d.notes);
+                    else if (Array.isArray(d.notes)) localStorage.setItem("os_notes_data", JSON.stringify(d.notes));
+                    if (d.customFiles) localStorage.setItem("os_custom_files", d.customFiles);
+                    if (d.calcHistory) localStorage.setItem("os_calc_history", d.calcHistory);
+                    if (d.accent) setAccent(d.accent);
+                    if (d.themeMode) setThemeMode(d.themeMode);
+                    if (d.wallpaper) setWallpaper(d.wallpaper);
+                    if (d.osMode) setOsMode(d.osMode);
+                    if (d.dockPosition) setDockPosition(d.dockPosition);
+                    if (typeof d.glassAlpha === "number") setGlassAlpha(d.glassAlpha);
+                    soundFx.playNotification();
+                    notify("Workspace Imported", "Zod-validated workspace restored cleanly.", "success", 3500);
                   };
                   reader.readAsText(file);
                 }}
               />
             </label>
           </div>
+
+          <div className="p-3.5 rounded-xl border border-white/10 bg-white/[0.03] space-y-2.5">
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <span className="text-xs font-semibold text-white/80">Short Share Code</span>
+              <button
+                type="button"
+                onClick={async () => {
+                  const code = encodeWorkspaceShareCode({
+                    version: 1,
+                    themeMode,
+                    accent,
+                    wallpaper,
+                    osMode,
+                    dockPosition,
+                    glassAlpha,
+                    compact,
+                    reduceMotion,
+                    notes: localStorage.getItem("os_notes_data") || undefined,
+                  });
+                  setGeneratedShareCode(code);
+                  try {
+                    await navigator.clipboard.writeText(code);
+                    notify("Share Code Copied", "Paste this POS1 code into any browser to replicate your setup.", "success", 2800);
+                  } catch {}
+                }}
+                className="px-3 py-1 rounded-lg bg-accent/20 hover:bg-accent/30 text-accent text-[11px] font-semibold border border-accent/30 cursor-pointer"
+              >
+                Generate &amp; Copy Share Code
+              </button>
+            </div>
+
+            {generatedShareCode && (
+              <div className="p-2 rounded-lg bg-black/40 border border-white/10 font-mono text-[10px] text-white/75 break-all max-h-16 overflow-y-auto thin-scroll">
+                {generatedShareCode}
+              </div>
+            )}
+
+            <div className="flex gap-2">
+              <input
+                type="text"
+                value={shareCodeInput}
+                onChange={(e) => setShareCodeInput(e.target.value)}
+                placeholder="Paste POS1:... share code or raw JSON..."
+                className="flex-1 px-3 py-1.5 rounded-lg bg-black/30 border border-white/10 text-xs text-white placeholder-white/35 outline-none focus:border-accent"
+              />
+              <button
+                type="button"
+                disabled={!shareCodeInput.trim()}
+                onClick={() => {
+                  const parsed = parseAndValidateWorkspaceImport(shareCodeInput);
+                  if (!parsed.ok || !parsed.data) {
+                    notify("Invalid Share Code", parsed.error || "Invalid share code.", "delete", 3500);
+                    return;
+                  }
+                  const d = parsed.data;
+                  if (typeof d.notes === "string") localStorage.setItem("os_notes_data", d.notes);
+                  else if (Array.isArray(d.notes)) localStorage.setItem("os_notes_data", JSON.stringify(d.notes));
+                  if (d.accent) setAccent(d.accent);
+                  if (d.themeMode) setThemeMode(d.themeMode);
+                  if (d.wallpaper) setWallpaper(d.wallpaper);
+                  if (d.osMode) setOsMode(d.osMode);
+                  if (d.dockPosition) setDockPosition(d.dockPosition);
+                  if (typeof d.glassAlpha === "number") setGlassAlpha(d.glassAlpha);
+                  setShareCodeInput("");
+                  soundFx.playNotification();
+                  notify("Workspace Applied", "Validated share code imported successfully.", "success", 3000);
+                }}
+                className="px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 disabled:opacity-40 text-xs font-semibold text-white cursor-pointer"
+              >
+                Apply
+              </button>
+            </div>
+          </div>
+        </section>
+      )}
+
+      {(ownerModeUnlocked || ownerAuthed) && (activeCategory === "owner" || activeCategory === "all") && (
+        <section className="space-y-3">
+          <GroupHeader icon={GIconLock} label="Owner Console" />
+          <OwnerConsoleSection />
         </section>
       )}
 

@@ -95,7 +95,7 @@ export default function CustomDropdown<T extends string = string>({
         onKeyDown={handleKeyDown}
         className={`focus-stroke flex items-center justify-between bg-white/5 border border-white/10 text-white/90 font-medium transition-all cursor-pointer select-none disabled:opacity-50 disabled:cursor-not-allowed ${
           isOpen
-            ? "border-[#0091ff] ring-2 ring-[#0091ff]/40 shadow-[0_0_14px_rgba(0,145,255,0.28)] bg-white/10 text-white"
+            ? "border-accent ring-2 ring-accent/35 shadow-[0_0_14px_rgba(var(--accent),0.22)] bg-white/10 text-white"
             : "hover:bg-white/10 hover:border-white/20"
         } ${sizeClasses} ${className}`}
       >
@@ -131,7 +131,7 @@ export default function CustomDropdown<T extends string = string>({
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.95, y: -4 }}
             transition={{ type: "spring", stiffness: 500, damping: 30 }}
-            className={`absolute top-full z-[300] mt-1.5 ${menuMinW} w-max max-w-[calc(100vw-32px)] sm:max-w-[280px] max-h-60 overflow-y-auto thin-scroll p-1 rounded-xl bg-[#0b101c] border border-white/20 shadow-2xl backdrop-blur-2xl ring-1 ring-white/10 ${
+            className={`absolute top-full z-[300] mt-1.5 ${menuMinW} w-max max-w-[calc(100vw-32px)] sm:max-w-[280px] max-h-60 overflow-y-auto thin-scroll p-1 rounded-xl bg-[#0b101c]/95 border border-white/15 shadow-[0_18px_42px_rgba(0,0,0,0.75)] backdrop-blur-2xl ring-1 ring-white/10 space-y-0.5 ${
               align === "right" ? "right-0" : "left-0"
             } ${menuClassName}`}
           >
@@ -146,12 +146,12 @@ export default function CustomDropdown<T extends string = string>({
                   onClick={() => handleSelect(opt.value)}
                   className={`w-full flex items-center justify-between ${itemPadding} transition cursor-pointer select-none text-left ${
                     isSelected
-                      ? "bg-[#0091ff]/20 text-white font-semibold border border-[#0091ff]/40 shadow-xs"
-                      : "text-white/70 hover:text-white hover:bg-white/10"
+                      ? "bg-accent/20 text-white font-semibold border border-accent/40 shadow-xs"
+                      : "text-white/75 hover:text-white hover:bg-white/10 border border-transparent"
                   }`}
                 >
                   <span className="flex items-center gap-2 truncate">
-                    {Icon && <Icon size={12} className={isSelected ? "text-[#0091ff]" : "text-white/40"} />}
+                    {Icon && <Icon size={12} className={isSelected ? "text-accent" : "text-white/45"} />}
                     <span className="truncate">{opt.label}</span>
                     {opt.badge && (
                       <span
@@ -165,7 +165,7 @@ export default function CustomDropdown<T extends string = string>({
                   </span>
 
                   {isSelected && (
-                    <GIconCheck size={12} className="text-[#0091ff] shrink-0 ml-2" />
+                    <GIconCheck size={12} className="text-accent shrink-0 ml-2" />
                   )}
                 </button>
               );

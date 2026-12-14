@@ -12,6 +12,7 @@ import {
   GIconPaperPlane,
 } from "../icons/GravityIcons";
 import { API_URL } from "../../lib/config";
+import { sessionFetch } from "../../lib/session";
 import { fallbackProjects, type ProjectItem } from "../../data/projects";
 import { getSocket } from "../../lib/socket";
 import { useOS } from "../../store/useOS";
@@ -101,6 +102,13 @@ export default function Library() {
   const [search, setSearch] = useState("");
   const [active, setActive] = useState<ProjectItem | null>(null);
   const [modalTab, setModalTab] = useState<"overview" | "highlights" | "stack" | "reviews">("overview");
+
+  useEffect(() => {
+    if (!active?.id) return;
+    sessionFetch(`${API_URL}/api/projects/${encodeURIComponent(active.id)}/view`, {
+      method: "POST",
+    }).catch(() => {});
+  }, [active?.id]);
   const [reviews, setReviews] = useState<FeedbackItem[]>([]);
   const [reviewAuthor, setReviewAuthor] = useState("");
   const [reviewRole, setReviewRole] = useState("Developer");
@@ -316,7 +324,7 @@ export default function Library() {
       setLikes((prev) => ({ ...prev, [id]: Math.max(0, (prev[id] || 1) - 1) }));
 
       try {
-        await fetch(`${API_URL}/api/projects/${id}/like`, {
+        await sessionFetch(`${API_URL}/api/projects/${id}/like`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ action: "unlike" }),
@@ -338,7 +346,7 @@ export default function Library() {
     setLikes((prev) => ({ ...prev, [id]: (prev[id] || 0) + 1 }));
 
     try {
-      const res = await fetch(`${API_URL}/api/projects/${id}/like`, {
+      const res = await sessionFetch(`${API_URL}/api/projects/${id}/like`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ action: "like" }),

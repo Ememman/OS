@@ -6,6 +6,7 @@ import { useIsMobile } from "../lib/useMediaQuery";
 import { soundFx } from "../lib/soundFx";
 import { getSocket, getCachedChatInit } from "../lib/socket";
 import { getChatSession } from "../lib/chatSession";
+import { getStoredSession } from "../lib/session";
 import EqualizerBars from "./EqualizerBars";
 import {
   GIconPlay,
@@ -37,7 +38,7 @@ import {
 interface ChatSnippet {
   id: string;
   name: string;
-  senderId?: string;
+  sessionId?: string;
   text: string;
   ts: number;
   removed?: boolean;
@@ -247,12 +248,13 @@ export default function DynamicIsland() {
       if (!Array.isArray(history) || history.length === 0) return;
 
       const curSession = getChatSession();
+      const curSessionId = getStoredSession()?.sessionId || "";
 
       setUserReactions((prev) => {
         const merged = { ...prev };
         for (const h of history) {
-          if (h.userReactions && h.userReactions[curSession.clientId]) {
-            merged[h.id] = h.userReactions[curSession.clientId];
+          if (curSessionId && h.userReactions && h.userReactions[curSessionId]) {
+            merged[h.id] = h.userReactions[curSessionId];
           }
         }
         try {
@@ -262,10 +264,7 @@ export default function DynamicIsland() {
       });
 
       const formatted: ChatSnippet[] = history.slice(-8).map((h: any) => {
-        const isFromMe = Boolean(
-          (h?.senderId && h.senderId === curSession.clientId) ||
-          (curSession.name && h?.name && h.name.toLowerCase() === curSession.name.toLowerCase())
-        );
+        const isFromMe = Boolean(curSessionId && h?.sessionId && h.sessionId === curSessionId);
         const isRemoved = Boolean(
           h.removed ||
           h.text === "You unsent a message" ||
@@ -275,7 +274,7 @@ export default function DynamicIsland() {
         return {
           id: h.id || String(h.ts || Math.random()),
           name: isFromMe ? (curSession.name || "You") : (h.name || "Guest"),
-          senderId: h.senderId,
+          sessionId: h.sessionId,
           text: isRemoved
             ? (isFromMe ? "You removed a message" : `${h.name || "A user"} removed a message`)
             : (h.text || ""),
@@ -300,10 +299,8 @@ export default function DynamicIsland() {
 
     const onMessage = (msg: any) => {
       const curSession = getChatSession();
-      const isFromMe = Boolean(
-        (msg?.senderId && msg.senderId === curSession.clientId) ||
-        (curSession.name && msg?.name && msg.name.toLowerCase() === curSession.name.toLowerCase())
-      );
+      const curSessionId = getStoredSession()?.sessionId || "";
+      const isFromMe = Boolean(curSessionId && msg?.sessionId && msg.sessionId === curSessionId);
       const isRemoved = Boolean(
         msg.removed ||
         msg.text === "You unsent a message" ||
@@ -314,7 +311,7 @@ export default function DynamicIsland() {
       const snippet: ChatSnippet = {
         id: msg.id || String(Date.now()),
         name: isFromMe ? (curSession.name || "You") : (msg.name || "Guest"),
-        senderId: msg.senderId,
+        sessionId: msg.sessionId,
         text: isRemoved
           ? (isFromMe ? "You removed a message" : `${msg.name || "A user"} removed a message`)
           : (msg.text || ""),
@@ -354,10 +351,10 @@ export default function DynamicIsland() {
       }
     };
 
-    const onReacted = ({ id, emoji, reactions, senderId, removed }: any) => {
+    const onReacted = ({ id, emoji, reactions, sessionId: actorSessionId, removed }: any) => {
       const canonicalKey = UNICODE_TO_KEY[emoji] || emoji || "heart";
-      const curSession = getChatSession();
-      const isFromMe = Boolean(senderId && senderId === curSession.clientId);
+      const curSessionId = getStoredSession()?.sessionId || "";
+      const isFromMe = Boolean(curSessionId && actorSessionId && actorSessionId === curSessionId);
 
       if (isFromMe) {
         setUserReactions((prev) => {
@@ -396,12 +393,9 @@ export default function DynamicIsland() {
       );
     };
 
-    const onMessageRemoved = ({ id, name, senderId }: { id: string; name?: string; senderId?: string }) => {
-      const curSession = getChatSession();
-      const isFromMe = Boolean(
-        (senderId && senderId === curSession.clientId) ||
-        (curSession.name && name && name.toLowerCase() === curSession.name.toLowerCase())
-      );
+    const onMessageRemoved = ({ id, name, sessionId: actorSessionId }: { id: string; name?: string; sessionId?: string }) => {
+      const curSessionId = getStoredSession()?.sessionId || "";
+      const isFromMe = Boolean(curSessionId && actorSessionId && actorSessionId === curSessionId);
       setChatMessages((prev) =>
         prev.map((m) => {
           if (m.id !== id) return m;
@@ -629,12 +623,11 @@ export default function DynamicIsland() {
 
     try {
       const curSession = getChatSession();
+      const curSessionId = getStoredSession()?.sessionId || "";
       const socket = getSocket();
       const tempId = `temp-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
       const payload = {
         text: quickChatInput.trim(),
-        name: curSession.name || "Guest",
-        senderId: curSession.clientId,
         tempId,
       };
 
@@ -643,7 +636,7 @@ export default function DynamicIsland() {
         {
           id: tempId,
           name: curSession.name || "You",
-          senderId: curSession.clientId,
+          sessionId: curSessionId,
           text: quickChatInput.trim(),
           ts: Date.now(),
           reactions: {},
@@ -660,7 +653,7 @@ export default function DynamicIsland() {
                 ? {
                     id: res.message.id,
                     name: curSession.name || "You",
-                    senderId: curSession.clientId,
+                    sessionId: res.message.sessionId || curSessionId,
                     text: res.message.text,
                     ts: res.message.ts,
                     reactions: normalizeReactions(res.message.reactions),
@@ -680,7 +673,6 @@ export default function DynamicIsland() {
     const canonicalKey = UNICODE_TO_KEY[rawKey] || rawKey;
     const currentReaction = userReactions[msgId];
     const unicodeEmoji = KEY_TO_UNICODE[canonicalKey] || rawKey;
-    const curSession = getChatSession();
 
     if (currentReaction) {
       if (currentReaction === canonicalKey) {
@@ -698,7 +690,6 @@ export default function DynamicIsland() {
             id: msgId,
             emoji: unicodeEmoji,
             key: canonicalKey,
-            senderId: curSession.clientId,
             action: "remove",
           });
         } catch {}
@@ -724,14 +715,12 @@ export default function DynamicIsland() {
             id: msgId,
             emoji: oldUnicode,
             key: oldKey,
-            senderId: curSession.clientId,
             action: "remove",
           });
           s.emit("chat:react", {
             id: msgId,
             emoji: unicodeEmoji,
             key: canonicalKey,
-            senderId: curSession.clientId,
             action: "add",
           });
         } catch {}
@@ -773,7 +762,6 @@ export default function DynamicIsland() {
         id: msgId,
         emoji: unicodeEmoji,
         key: canonicalKey,
-        senderId: curSession.clientId,
         action: "add",
       });
     } catch {}
@@ -1270,10 +1258,9 @@ export default function DynamicIsland() {
                   <div className="space-y-2 max-h-[200px] overflow-y-auto thin-scroll pr-1">
                     {chatMessages.length > 0 ? (
                       chatMessages.map((msg) => {
-                        const curSession = getChatSession();
+                        const curSessionId = getStoredSession()?.sessionId || "";
                         const isFromMe = Boolean(
-                          (msg.senderId && msg.senderId === curSession.clientId) ||
-                          (curSession.name && msg.name.toLowerCase() === curSession.name.toLowerCase()) ||
+                          (curSessionId && msg.sessionId && msg.sessionId === curSessionId) ||
                           msg.name === "You"
                         );
                         const activeReaction = userReactions[msg.id];
@@ -1301,7 +1288,7 @@ export default function DynamicIsland() {
                             <div className="min-w-0 flex-1">
                               <div className="flex items-center justify-between gap-1">
                                 <span className={`font-semibold text-[11px] truncate ${isFromMe ? "text-accent" : "text-white/90"}`}>
-                                  {isFromMe ? (curSession.name || "You") : msg.name}
+                                  {isFromMe ? (getChatSession().name || "You") : msg.name}
                                 </span>
                                 <span className="text-[9px] text-white/35 font-mono shrink-0">
                                   {new Date(msg.ts).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}

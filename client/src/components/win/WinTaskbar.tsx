@@ -36,6 +36,7 @@ import {
   GIconCode,
   GIconLayoutCells,
   GIconPencil,
+  GIconMail,
 } from "../icons/GravityIcons";
 
 const TASKBAR_ITEMS = [
@@ -55,6 +56,7 @@ const TASKBAR_ITEMS = [
   { app: "files", label: "Files", icon: GIconFiles, color: "#E0B84E" },
   { app: "settings", label: "Settings", icon: GIconSettings, color: "#8892A6" },
   { app: "resume", label: "Resume", icon: GIconResume, color: "#4B5A73" },
+  { app: "contact", label: "Contact", icon: GIconMail, color: "#10b981" },
   { app: "pdf-viewer", label: "PDF Viewer", icon: GIconFileText, color: "#f43f5e" },
 ];
 
@@ -602,6 +604,13 @@ export default function WinTaskbar() {
 
   const btnSize = isMobile ? "w-9 h-9" : "w-10 h-10";
   const iconSize = isMobile ? 18 : 19;
+  const hoverMotion = isMobile
+    ? undefined
+    : {
+        scale: 1.22,
+        y: -7,
+        transition: { type: "spring" as const, stiffness: 450, damping: 20 },
+      };
 
   return (
     <>
@@ -653,7 +662,7 @@ export default function WinTaskbar() {
           }`}
         >
           <div className="flex items-center gap-0.5 sm:gap-1 shrink-0">
-            <button
+            <motion.button
               data-start-trigger="true"
               onClick={() => {
                 hideTooltip();
@@ -661,9 +670,11 @@ export default function WinTaskbar() {
               }}
               onMouseEnter={(e) => showTooltip(e, { id: "win-start", label: "Start" })}
               onMouseLeave={hideTooltip}
+              whileHover={hoverMotion}
+              whileTap={{ scale: 0.92 }}
               aria-label="Start"
-              className={`${btnSize} rounded-xl flex items-center justify-center transition-all cursor-pointer ${
-                panel === "start" ? "bg-white/20 scale-95 shadow-sm" : "hover:bg-white/10 active:scale-95"
+              className={`${btnSize} rounded-xl flex items-center justify-center transition-colors cursor-pointer ${
+                panel === "start" ? "bg-white/20 shadow-sm" : "hover:bg-white/10"
               }`}
             >
               <div className="grid grid-cols-2 gap-0.5 w-3.5 h-3.5 sm:w-4 sm:h-4">
@@ -672,10 +683,10 @@ export default function WinTaskbar() {
                 <span className="bg-sky-400 rounded-[1.5px]" />
                 <span className="bg-sky-400 rounded-[1.5px]" />
               </div>
-            </button>
+            </motion.button>
 
             {winTaskbarConfig.showSearch && (
-              <button
+              <motion.button
                 onClick={() => {
                   hideTooltip();
                   if (systemSounds) soundFx.playClick();
@@ -683,15 +694,17 @@ export default function WinTaskbar() {
                 }}
                 onMouseEnter={(e) => showTooltip(e, { id: "win-search", label: "Search", sub: "Ctrl+K" })}
                 onMouseLeave={hideTooltip}
+                whileHover={hoverMotion}
+                whileTap={{ scale: 0.92 }}
                 aria-label="Search (Ctrl+K)"
-                className={`${btnSize} rounded-xl flex items-center justify-center hover:bg-white/10 active:scale-95 transition-all text-white/70 hover:text-white cursor-pointer`}
+                className={`${btnSize} rounded-xl flex items-center justify-center hover:bg-white/10 transition-colors text-white/70 hover:text-white cursor-pointer`}
               >
                 <GIconSearch size={iconSize} />
-              </button>
+              </motion.button>
             )}
 
             {winTaskbarConfig.showTaskView && (
-              <button
+              <motion.button
                 onClick={() => {
                   hideTooltip();
                   if (systemSounds) soundFx.playClick();
@@ -699,19 +712,21 @@ export default function WinTaskbar() {
                 }}
                 onMouseEnter={(e) => showTooltip(e, { id: "win-taskview", label: "Task View", sub: "F3" })}
                 onMouseLeave={hideTooltip}
+                whileHover={hoverMotion}
+                whileTap={{ scale: 0.92 }}
                 aria-label="Task View (F3 / Alt+Tab)"
-                className={`${btnSize} rounded-xl flex items-center justify-center transition-all cursor-pointer ${
-                  missionControlOpen ? "bg-white/20 text-accent shadow-sm" : "hover:bg-white/10 text-white/70 hover:text-white active:scale-95"
+                className={`${btnSize} rounded-xl flex items-center justify-center transition-colors cursor-pointer ${
+                  missionControlOpen ? "bg-white/20 text-accent shadow-sm" : "hover:bg-white/10 text-white/70 hover:text-white"
                 }`}
               >
                 <GIconLayoutCells size={iconSize} />
-              </button>
+              </motion.button>
             )}
           </div>
 
           <div className="w-px h-5 bg-white/15 shrink-0 mx-0.5 sm:mx-1" />
 
-          <div className="flex items-center gap-1 sm:gap-1.5 overflow-x-auto no-scrollbar touch-pan-x flex-1 min-w-0 py-0.5 px-0.5">
+          <div className="flex items-center gap-1 sm:gap-1.5 overflow-x-auto xl:overflow-visible no-scrollbar touch-pan-x flex-1 min-w-0 py-0.5 px-0.5">
             {taskbarApps.map(({ app, label, icon: Icon, color }) => {
               const existing = windows.find((w) => w.app === app);
               const isOpen = !!existing;
@@ -734,10 +749,10 @@ export default function WinTaskbar() {
                   onDragLeave={(e) => handleDragLeave(e, app)}
                   onDrop={(e) => handleDrop(e, app)}
                 >
-                  <button
+                  <motion.button
                     data-dock-app={app}
                     draggable
-                    onDragStart={(e) => handleDragStart(e, app)}
+                    onDragStart={(e: any) => handleDragStart(e, app)}
                     onDragEnd={handleDragEnd}
                     onTouchStart={() => handleTouchStart(app)}
                     onTouchMove={handleTouchMove}
@@ -762,6 +777,8 @@ export default function WinTaskbar() {
                       })
                     }
                     onMouseLeave={hideTooltip}
+                    whileHover={draggedApp ? undefined : hoverMotion}
+                    whileTap={{ scale: 0.92 }}
                     onContextMenu={(e) => {
                       e.preventDefault();
                       e.stopPropagation();
@@ -777,7 +794,7 @@ export default function WinTaskbar() {
                       });
                     }}
                     aria-label={label}
-                    className={`relative ${btnSize} rounded-xl flex items-center justify-center transition-all shrink-0 hover:-translate-y-0.5 active:scale-95 cursor-pointer select-none ${
+                    className={`relative ${btnSize} rounded-xl flex items-center justify-center transition-colors shrink-0 cursor-pointer select-none ${
                       selectedTaskbarApp === app
                         ? "border border-dotted border-white/80 ring-2 ring-sky-400/50 bg-white/20 shadow-sm scale-105"
                         : isActive
@@ -827,7 +844,7 @@ export default function WinTaskbar() {
                         </motion.span>
                       );
                     })()}
-                  </button>
+                  </motion.button>
                 </motion.div>
               );
             })}

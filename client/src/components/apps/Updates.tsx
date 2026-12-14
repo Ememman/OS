@@ -21,6 +21,7 @@ import {
   GIconChevronRight,
 } from "../icons/GravityIcons";
 import { API_URL } from "../../lib/config";
+import { sessionFetch } from "../../lib/session";
 import { getSocket } from "../../lib/socket";
 import { useOS } from "../../store/useOS";
 import { soundFx } from "../../lib/soundFx";
@@ -605,7 +606,7 @@ export default function Updates() {
     });
 
     try {
-      await fetch(`${API_URL}/api/updates/${id}/react`, {
+      await sessionFetch(`${API_URL}/api/updates/${id}/react`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ type, action: alreadyReacted ? "remove" : "add" }),

@@ -1,6 +1,7 @@
 import { useEffect, useState, useMemo, useRef } from "react";
 import { API_URL } from "../../lib/config";
 import { getSocket } from "../../lib/socket";
+import { sessionFetch, useSession } from "../../lib/session";
 import { useOS } from "../../store/useOS";
 import { soundFx } from "../../lib/soundFx";
 import { GuestbookListSkeleton } from "../common/Skeletons";
@@ -35,6 +36,7 @@ import {
 
 export interface GuestbookEntry {
   id: string;
+  sessionId?: string;
   name: string;
   role: string;
   avatar: string;
@@ -93,6 +95,7 @@ function resizeImageToDataUrl(file: File, maxDim = 128): Promise<string> {
 
 export default function Guestbook() {
   const { systemSounds, notify, photoUrl } = useOS();
+  const { sessionId } = useSession();
   const nameInputRef = useRef<HTMLInputElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -331,7 +334,7 @@ export default function Guestbook() {
     };
 
     try {
-      const res = await fetch(`${API_URL}/api/guestbook`, {
+      const res = await sessionFetch(`${API_URL}/api/guestbook`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
@@ -395,7 +398,7 @@ export default function Guestbook() {
       );
 
       try {
-        await fetch(`${API_URL}/api/guestbook/${id}/react`, {
+        await sessionFetch(`${API_URL}/api/guestbook/${id}/react`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ action: "unlike" }),
@@ -421,7 +424,7 @@ export default function Guestbook() {
     );
 
     try {
-      await fetch(`${API_URL}/api/guestbook/${id}/react`, {
+      await sessionFetch(`${API_URL}/api/guestbook/${id}/react`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ action: "like" }),
@@ -435,12 +438,23 @@ export default function Guestbook() {
     e.stopPropagation();
     if (systemSounds) soundFx.playClose();
 
-    setEntries((prev) => prev.filter((item) => item.id !== id));
-    notify("Signature Deleted", `Removed entry by ${authorName}.`, "delete");
+    if (id.startsWith("local-")) {
+      setEntries((prev) => prev.filter((item) => item.id !== id));
+      notify("Signature Deleted", `Removed entry by ${authorName}.`, "delete");
+      return;
+    }
 
     try {
-      await fetch(`${API_URL}/api/guestbook/${id}`, { method: "DELETE" });
-    } catch {}
+      const res = await sessionFetch(`${API_URL}/api/guestbook/${id}`, { method: "DELETE" });
+      if (res.ok) {
+        setEntries((prev) => prev.filter((item) => item.id !== id));
+        notify("Signature Deleted", `Removed entry by ${authorName}.`, "delete");
+      } else {
+        notify("Not Allowed", "You can only delete your own guestbook entries.", "warning");
+      }
+    } catch {
+      notify("Delete Failed", "Could not reach server to delete signature.", "warning");
+    }
   };
 
   const handleCopy = (item: GuestbookEntry, e: React.MouseEvent) => {
@@ -1056,13 +1070,15 @@ export default function Guestbook() {
                           })}
                         </span>
 
-                        <button
-                          onClick={(e) => handleDelete(item.id, item.name, e)}
-                          title="Delete entry"
-                          className="p-1 rounded-lg text-white/25 hover:text-rose-400 hover:bg-rose-500/10 transition cursor-pointer"
-                        >
-                          <GIconTrash size={12} />
-                        </button>
+                        {(item.id.startsWith("local-") || (sessionId && item.sessionId === sessionId)) && (
+                          <button
+                            onClick={(e) => handleDelete(item.id, item.name, e)}
+                            title="Delete your entry"
+                            className="p-1 rounded-lg text-white/25 hover:text-rose-400 hover:bg-rose-500/10 transition cursor-pointer"
+                          >
+                            <GIconTrash size={12} />
+                          </button>
+                        )}
                       </div>
                     </div>
 
