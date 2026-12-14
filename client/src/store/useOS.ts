@@ -150,6 +150,10 @@ interface OSState {
   toggleDynamicIsland: () => void;
   dynamicIslandExpanded: boolean;
   setDynamicIslandExpanded: (expanded: boolean) => void;
+  ownerModeUnlocked: boolean;
+  setOwnerModeUnlocked: (unlocked: boolean) => void;
+  settingsCategory: string;
+  setSettingsCategory: (category: string) => void;
   nightShift: boolean;
   toggleNightShift: () => void;
   controlCenterOpen: boolean;
@@ -684,6 +688,10 @@ export const useOS = create<OSState>((set, get) => ({
   },
   dynamicIslandExpanded: false,
   setDynamicIslandExpanded: (expanded: boolean) => set({ dynamicIslandExpanded: expanded }),
+  ownerModeUnlocked: false,
+  setOwnerModeUnlocked: (unlocked: boolean) => set({ ownerModeUnlocked: unlocked }),
+  settingsCategory: "all",
+  setSettingsCategory: (category: string) => set({ settingsCategory: category }),
 
   nightShift: false,
   toggleNightShift: () => {},

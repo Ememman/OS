@@ -9,6 +9,8 @@ const ANIMALS = ["Falcon", "Otter", "Lynx", "Comet", "Heron", "Fox", "Whale", "S
 const nano = customAlphabet("0123456789", 3);
 const randomName = () =>
   `${ADJECTIVES[Math.floor(Math.random() * ADJECTIVES.length)]}${ANIMALS[Math.floor(Math.random() * ANIMALS.length)]}${nano()}`;
+const ADMIN_DEFAULT_NAME = "ADMIN_001";
+const RANDOM_GUEST_RE = new RegExp(`^(${ADJECTIVES.join("|")})(${ANIMALS.join("|")})\\d{3}$`);
 
 const SESSION_TTL = 60 * 60 * 1000;
 const MAX_SOCKETS_PER_IP = 10;
@@ -109,11 +111,14 @@ export function registerChatSocket({ io, store, sessionMgr, adminAuth }) {
       rawIncomingName && (isOwner || !isReservedDisplayName(rawIncomingName)) ? rawIncomingName : "";
 
     let guestName = incomingName;
-    if (!guestName && isOwner) {
-      guestName = "James (Owner)";
+    if (isOwner) {
+      guestName = !incomingName || RANDOM_GUEST_RE.test(incomingName) ? ADMIN_DEFAULT_NAME : incomingName;
     }
     if (!guestName && state.knownSessions.has(sessionId)) {
-      guestName = state.knownSessions.get(sessionId).name;
+      const known = state.knownSessions.get(sessionId).name;
+      if (known && (isOwner || !isReservedDisplayName(known))) {
+        guestName = known;
+      }
     }
     if (!guestName) {
       guestName = randomName();
@@ -158,12 +163,19 @@ export function registerChatSocket({ io, store, sessionMgr, adminAuth }) {
       pruneExpiredSessions();
 
       const sId = socket.data.sessionId;
+      const ownerFlag = Boolean(socket.data.isOwner);
       const rawName = typeof payload === "object" && payload?.name ? sanitizePlain(payload.name, 20) : "";
-      const cName = rawName && !isReservedDisplayName(rawName) ? rawName : "";
+      const cName = rawName && (ownerFlag || !isReservedDisplayName(rawName)) ? rawName : "";
 
       let resolvedName = cName || socket.data.name;
+      if (ownerFlag && (!resolvedName || RANDOM_GUEST_RE.test(resolvedName))) {
+        resolvedName = ADMIN_DEFAULT_NAME;
+      }
       if (!resolvedName && state.knownSessions.has(sId)) {
-        resolvedName = state.knownSessions.get(sId).name;
+        const known = state.knownSessions.get(sId).name;
+        if (known && (ownerFlag || !isReservedDisplayName(known))) {
+          resolvedName = known;
+        }
       }
       if (!resolvedName) resolvedName = randomName();
 
@@ -174,6 +186,7 @@ export function registerChatSocket({ io, store, sessionMgr, adminAuth }) {
         id: socket.id,
         sessionId: sId,
         name: resolvedName,
+        isOwner: ownerFlag,
         joinedAt: socket.data.joinedAt || Date.now(),
         lastActive: Date.now(),
       });
@@ -182,6 +195,8 @@ export function registerChatSocket({ io, store, sessionMgr, adminAuth }) {
         sessionId: sId,
         token: socket.data.sessionToken,
         name: resolvedName,
+        isOwner: ownerFlag,
+        channels: Array.from(ALLOWED_CHAT_CHANNELS),
         history: state.chatHistory.map(toPublicChatMessage),
         pinned: state.pinnedChatMessages.map(toPublicChatMessage),
         online: getRealOnlineCount(),

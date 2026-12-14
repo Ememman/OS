@@ -34,6 +34,7 @@ import { API_URL } from "../../lib/config";
 import { encodeWorkspaceShareCode, parseAndValidateWorkspaceImport } from "../../lib/workspaceShare";
 import { triggerGuidedTour } from "../GuidedTour";
 import OwnerConsoleSection from "./OwnerConsoleSection";
+import { isOwnerAuthenticated, subscribeOwnerAuth } from "../../lib/ownerAuth";
 import { useIsMobile } from "../../lib/useMediaQuery";
 import { useDesktopStore } from "../../store/useDesktopStore";
 import LiveShowWallpaper from "../LiveShowWallpaper";
@@ -182,6 +183,10 @@ export default function Settings() {
     dynamicIslandEnabled,
     toggleDynamicIsland,
     setSleeping,
+    ownerModeUnlocked,
+    setOwnerModeUnlocked,
+    settingsCategory,
+    setSettingsCategory,
   } = useOS();
 
   const isMobile = useIsMobile();
@@ -194,12 +199,24 @@ export default function Settings() {
   const [geoStatus, setGeoStatus] = useState("");
   const [imageErrors, setImageErrors] = useState<Record<string, boolean>>({});
   const [customHex, setCustomHex] = useState("");
-  const [activeCategory, setActiveCategory] = useState("all");
+  const activeCategory = settingsCategory;
+  const setActiveCategory = setSettingsCategory;
   const [memoryFallbackMode, setMemoryFallbackMode] = useState(false);
-  const [ownerModeUnlocked, setOwnerModeUnlocked] = useState(false);
+  const [ownerAuthed, setOwnerAuthed] = useState(() => isOwnerAuthenticated());
   const [versionTapCount, setVersionTapCount] = useState(0);
   const [shareCodeInput, setShareCodeInput] = useState("");
   const [generatedShareCode, setGeneratedShareCode] = useState("");
+
+  useEffect(() => {
+    if (isOwnerAuthenticated() && !ownerModeUnlocked) {
+      setOwnerModeUnlocked(true);
+    }
+    return subscribeOwnerAuth(() => {
+      const authed = isOwnerAuthenticated();
+      setOwnerAuthed(authed);
+      if (authed) setOwnerModeUnlocked(true);
+    });
+  }, [ownerModeUnlocked, setOwnerModeUnlocked]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -211,7 +228,7 @@ export default function Settings() {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, []);
+  }, [setOwnerModeUnlocked, setActiveCategory]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -371,7 +388,7 @@ export default function Settings() {
                   </button>
                 );
               })}
-              {ownerModeUnlocked && (
+              {(ownerModeUnlocked || ownerAuthed) && (
                 <button
                   type="button"
                   onClick={() => {
@@ -379,14 +396,21 @@ export default function Settings() {
                     setActiveCategory("owner");
                     if (isNarrow) setMobileSidebar(false);
                   }}
-                  className={`w-full flex items-center gap-2 text-left text-xs px-2.5 py-2 rounded-xl transition cursor-pointer ${
+                  className={`w-full flex items-center justify-between gap-2 text-left text-xs px-2.5 py-2 rounded-xl transition cursor-pointer ${
                     activeCategory === "owner"
                       ? "bg-amber-500/20 text-amber-300 font-semibold border border-amber-400/35"
                       : "hover:bg-white/8 text-amber-300/75 hover:text-amber-200"
                   }`}
                 >
-                  <GIconLock size={14} className="text-amber-400 shrink-0" />
-                  <span className="truncate">Owner Console</span>
+                  <span className="flex items-center gap-2 min-w-0">
+                    <GIconLock size={14} className="text-amber-400 shrink-0" />
+                    <span className="truncate">Owner Console</span>
+                  </span>
+                  {ownerAuthed && (
+                    <span className="px-1.5 py-0.5 rounded bg-emerald-500/20 border border-emerald-400/35 text-[9px] font-mono font-bold text-emerald-300 shrink-0">
+                      LIVE
+                    </span>
+                  )}
                 </button>
               )}
             </div>
@@ -2023,7 +2047,7 @@ export default function Settings() {
         </section>
       )}
 
-      {ownerModeUnlocked && (activeCategory === "owner" || activeCategory === "all") && (
+      {(ownerModeUnlocked || ownerAuthed) && (activeCategory === "owner" || activeCategory === "all") && (
         <section className="space-y-3">
           <GroupHeader icon={GIconLock} label="Owner Console" />
           <OwnerConsoleSection />

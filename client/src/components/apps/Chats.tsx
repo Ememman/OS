@@ -25,6 +25,13 @@ import {
 import { getSocket, getCachedChatInit } from "../../lib/socket";
 import { getChatSession, touchChatActivity, saveChatName, getLastReadChatTs, setLastReadChatTs } from "../../lib/chatSession";
 import { getStoredSession, saveStoredSession, sessionFetch, useSession } from "../../lib/session";
+import {
+  ADMIN_DISPLAY_NAME,
+  getOwnerUsername,
+  isOwnerAuthenticated,
+  ownerFetch,
+  subscribeOwnerAuth,
+} from "../../lib/ownerAuth";
 import { useOS } from "../../store/useOS";
 import { useOutsideClick } from "../../lib/useOutsideClick";
 import { useIsMobile } from "../../lib/useMediaQuery";
@@ -434,7 +441,10 @@ export default function Chats() {
   const cached = getCachedChatInit();
   const [connected, setConnected] = useState(() => getSocket().connected);
   const [connecting, setConnecting] = useState(() => !getSocket().connected);
-  const [name, setName] = useState(() => chatProfile.name || cached?.name || "");
+  const [isOwner, setIsOwner] = useState(() => isOwnerAuthenticated());
+  const [name, setName] = useState(() =>
+    isOwnerAuthenticated() ? getOwnerUsername() : chatProfile.name || cached?.name || ""
+  );
   const [editingName, setEditingName] = useState(false);
   const [draftName, setDraftName] = useState("");
   const [messages, setMessages] = useState<any[]>(() => scrubChatMessages(cached?.history || []));
@@ -653,6 +663,19 @@ export default function Chats() {
   useOutsideClick(usersModalRef, () => setShowUsersModal(false));
 
   useEffect(() => {
+    return subscribeOwnerAuth(() => {
+      const authed = isOwnerAuthenticated();
+      setIsOwner(authed);
+      if (authed) {
+        setName(getOwnerUsername());
+      } else {
+        const cur = getChatSession();
+        if (cur.name) setName(cur.name);
+      }
+    });
+  }, []);
+
+  useEffect(() => {
     const socket = getSocket();
 
     const onConnect = () => {
@@ -660,23 +683,30 @@ export default function Chats() {
       setConnected(true);
       setConnecting(false);
       const cur = getChatSession();
-      socket.emit("chat:join", { name: cur.name });
+      const joinName = isOwnerAuthenticated() ? getOwnerUsername() : cur.name;
+      socket.emit("chat:join", { name: joinName });
     };
     const onDisconnect = () => {
       setConnected(false);
       setConnecting(false);
     };
     const onConnecting = () => setConnecting(true);
-    const onInit = ({ sessionId: srvSessionId, token: srvToken, name: serverName, history, pinned, users, online: onlineCount }: any) => {
+    const onInit = ({ sessionId: srvSessionId, token: srvToken, name: serverName, isOwner: srvIsOwner, history, pinned, users, online: onlineCount }: any) => {
       touchChatActivity();
       setConnected(true);
       setConnecting(false);
       if (srvSessionId && srvToken) {
         saveStoredSession({ sessionId: String(srvSessionId), token: String(srvToken) });
       }
+      if (typeof srvIsOwner === "boolean") {
+        setIsOwner(srvIsOwner || isOwnerAuthenticated());
+      }
       const activeSessionId = String(srvSessionId || getStoredSession()?.sessionId || sessionIdRef.current || "");
       const cur = getChatSession();
-      const chosenName = serverName || cur.name || "Guest";
+      const chosenName =
+        srvIsOwner || isOwnerAuthenticated()
+          ? serverName || ADMIN_DISPLAY_NAME
+          : serverName || cur.name || "Guest";
       setName(chosenName);
       saveChatName(chosenName);
 
@@ -1073,11 +1103,14 @@ export default function Chats() {
 
   const togglePinMessage = async (id: string) => {
     try {
-      const res = await fetch(`${API_URL}/api/chat/${id}/pin`, { method: "POST" });
+      const fetcher = isOwnerAuthenticated() ? ownerFetch : sessionFetch;
+      const res = await fetcher(`${API_URL}/api/chat/${id}/pin`, { method: "POST" });
       if (res.ok) {
         const data = await res.json();
         setPinnedList(data.pinned || []);
         notify("Chat Pin", data.isPinned ? "Message pinned to top" : "Message unpinned", "info");
+      } else if (res.status === 401) {
+        notify("Admin Only", "Sign in to Owner Console in Settings to pin messages.", "info", 2600);
       }
     } catch {}
   };
@@ -1103,11 +1136,12 @@ export default function Chats() {
       setActiveReactionMenu(null);
       setReplyTarget((curr) => (curr?.id === id ? null : curr));
       socket.emit("chat:delete", { id });
-      sessionFetch(`${API_URL}/api/chat/${id}`, {
+      const fetcher = isOwnerAuthenticated() ? ownerFetch : sessionFetch;
+      fetcher(`${API_URL}/api/chat/${id}`, {
         method: "DELETE",
       }).catch(() => {});
       if (chatSound) soundFx.playPop();
-      notify("Message Removed", "You removed a message.", "info", 2000);
+      notify("Message Removed", isOwnerAuthenticated() ? "Admin removed a message." : "You removed a message.", "info", 2000);
     },
     [chatSound, notify]
   );
@@ -1340,6 +1374,11 @@ export default function Chats() {
                             <span className="truncate text-white/90 font-medium" title={u.name}>
                               {formatUsername(u.name)}
                             </span>
+                            {u.isOwner && (
+                              <span className="px-1.5 py-0.2 rounded bg-amber-500/20 text-amber-300 border border-amber-400/35 text-[9px] font-mono font-bold uppercase tracking-wider shrink-0">
+                                Admin
+                              </span>
+                            )}
                             {isMe ? (
                               <span className="text-[10px] text-accent font-semibold ml-auto shrink-0 bg-accent/15 border border-accent/25 px-2 py-0.5 rounded-full">
                                 Active · you
@@ -1619,11 +1658,11 @@ export default function Chats() {
                     }`}
                   >
                     <span className="font-semibold text-[var(--chat-text)]/90" title={m.name}>
-                      {isSelf ? "You" : formatUsername(m.name)}
+                      {isSelf ? (isOwner ? formatUsername(m.name || ADMIN_DISPLAY_NAME) : "You") : formatUsername(m.name)}
                     </span>
                     {m.isOwner && (
                       <span className="px-1.5 py-0.2 rounded bg-amber-500/20 text-amber-300 border border-amber-400/35 text-[9px] font-mono font-bold uppercase tracking-wider">
-                        Owner
+                        Admin
                       </span>
                     )}
                     <time
@@ -1737,21 +1776,23 @@ export default function Chats() {
                           >
                             <GIconRotateLeft size={13} />
                           </button>
-                          <button
-                            type="button"
-                            onClick={() => togglePinMessage(m.id)}
-                            className="p-1 rounded-full text-white/65 hover:text-amber-400 hover:bg-white/10 transition cursor-pointer"
-                            title={isPinned ? "Unpin message" : "Pin message"}
-                            aria-label="Pin"
-                          >
-                            <GIconPin size={12} className={isPinned ? "text-amber-400" : ""} />
-                          </button>
-                          {isSelf && (
+                          {isOwner && (
+                            <button
+                              type="button"
+                              onClick={() => togglePinMessage(m.id)}
+                              className="p-1 rounded-full text-white/65 hover:text-amber-400 hover:bg-white/10 transition cursor-pointer"
+                              title={isPinned ? "Unpin message" : "Pin message"}
+                              aria-label="Pin"
+                            >
+                              <GIconPin size={12} className={isPinned ? "text-amber-400" : ""} />
+                            </button>
+                          )}
+                          {(isSelf || isOwner) && (
                             <button
                               type="button"
                               onClick={() => removeMessage(m.id)}
                               className="p-1 rounded-full text-white/55 hover:text-rose-400 hover:bg-rose-500/15 transition cursor-pointer"
-                              title="Unsend / Remove message"
+                              title={isSelf ? "Unsend / Remove message" : "Admin: Remove message"}
                               aria-label="Remove message"
                             >
                               <GIconTrash size={12} />
@@ -2082,6 +2123,11 @@ export default function Chats() {
                 ? `${formatUsername(name || "guest").slice(0, 8)}...`
                 : formatUsername(name || "guest")}
             </span>
+            {isOwner && (
+              <span className="px-1.5 py-0.2 rounded bg-amber-500/20 text-amber-300 border border-amber-400/35 text-[9px] font-mono font-bold uppercase tracking-wider shrink-0">
+                Admin
+              </span>
+            )}
           </button>
         )}
         {!editingName && (

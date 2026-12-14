@@ -242,7 +242,14 @@ export function createApp(options = {}) {
     })
   );
   app.use(createTerminalRouter({ io, store, sessionMgr, adminAuth, rateLimitMgr, port }));
-  app.use(createAdminRouter({ store, adminAuth, limiters }));
+  app.use(
+    createAdminRouter({
+      store,
+      adminAuth,
+      limiters,
+      syncGithubUpdates: updatesBundle.syncGithubUpdates,
+    })
+  );
   app.use(createAssistantRouter({ sessionMgr, rateLimitMgr, assistantProvider: options.assistantProvider }));
 
   registerChatSocket({ io, store, sessionMgr, adminAuth });
