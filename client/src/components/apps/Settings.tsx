@@ -32,7 +32,6 @@ import { useDesktopStore } from "../../store/useDesktopStore";
 import LiveShowWallpaper from "../LiveShowWallpaper";
 import { DARK_NATURE_SCENES } from "../../data/darkNatureScenes";
 
-// Preview images for the wallpaper selector — resolved with getAssetUrl for subpath compatibility
 const PREVIEW_IMAGES: Record<string, string> = {
   liveshow: DARK_NATURE_SCENES[0].url,
   bg1: getAssetUrl("wallpapers/BG_1.jpg"),
@@ -40,7 +39,6 @@ const PREVIEW_IMAGES: Record<string, string> = {
   bg3: getAssetUrl("wallpapers/BG_3.jpg"),
 };
 
-// Fallback gradients if images don't load
 const PREVIEW_FALLBACK: Record<string, string> = {
   liveshow: "radial-gradient(ellipse at 50% 90%, #0d2818 0%, #071a10 40%, #030d07 70%, #010402 100%)",
   bg1: "linear-gradient(135deg, #1a1a2e, #16213e)",
@@ -278,7 +276,6 @@ export default function Settings() {
       ref={containerRef}
       className="relative flex h-full w-full bg-[#0a0a0f] text-white select-none overflow-hidden"
     >
-      {/* Mobile / Narrow Sidebar Overlay Backdrop */}
       {isNarrow && mobileSidebar && (
         <div
           onClick={() => setMobileSidebar(false)}
@@ -286,7 +283,6 @@ export default function Settings() {
         />
       )}
 
-      {/* Left Sidebar (Files-style category sidebar) */}
       <div
         className={`${
           isNarrow
@@ -339,13 +335,11 @@ export default function Settings() {
             </div>
           </div>
 
-          {/* Quick Controls Section in Sidebar */}
           <div>
             <div className="text-[10px] uppercase tracking-wider text-white/40 mb-2 px-1 font-semibold">
               Quick Modes
             </div>
             <div className="space-y-1">
-              {/* Theme Quick Switcher */}
               <button
                 type="button"
                 onClick={() => {
@@ -370,7 +364,6 @@ export default function Settings() {
                 </span>
               </button>
 
-              {/* OS Style Quick Switcher */}
               <button
                 type="button"
                 onClick={() => {
@@ -392,7 +385,6 @@ export default function Settings() {
           </div>
         </div>
 
-        {/* Sidebar Footer Info */}
         <div className="pt-2 border-t border-white/5 space-y-1">
           <div className="flex items-center justify-between px-1 text-[10px] text-white/40 font-mono">
             <span>Portfolio OS</span>
@@ -408,9 +400,7 @@ export default function Settings() {
         </div>
       </div>
 
-      {/* Main Content Area */}
       <div className="flex-1 flex flex-col h-full min-w-0 overflow-hidden bg-[#0a0a0f]">
-        {/* Top Header Bar */}
         <div className="p-2.5 sm:p-4 border-b border-white/10 bg-[#0a0a0f]/95 backdrop-blur-md shrink-0 flex items-center justify-between gap-2 z-10 shadow-sm">
           <div className="flex items-center gap-2 min-w-0 flex-1">
             {isNarrow && (
@@ -438,7 +428,6 @@ export default function Settings() {
             </div>
           </div>
 
-          {/* Search Filter */}
           <div className="relative shrink-0 max-w-[140px] xs:max-w-[180px] sm:max-w-xs">
             <GIconSearch size={12} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-white/40 pointer-events-none" />
             <input
@@ -461,7 +450,6 @@ export default function Settings() {
           </div>
         </div>
 
-        {/* Horizontal Category Quick-Chips for Mobile & Narrow Containers */}
         {isNarrow && (
           <div className="flex items-center gap-1.5 px-3 py-2 border-b border-white/10 bg-[#0c101c]/90 overflow-x-auto no-scrollbar shrink-0 shadow-inner">
             {SETTINGS_CATEGORIES.map((cat) => {
@@ -489,10 +477,8 @@ export default function Settings() {
           </div>
         )}
 
-        {/* Scrollable Content Pane */}
         <div className="flex-1 overflow-y-auto overflow-x-hidden p-3.5 sm:p-5 md:p-6 space-y-4 sm:space-y-5">
 
-      {/* ============ APPEARANCE ============ */}
       {matchesFilter("appearance", ["appearance", "desktop style", "macos", "windows"]) && (
         <section className="space-y-2">
           <GroupHeader
@@ -525,7 +511,6 @@ export default function Settings() {
         </section>
       )}
 
-      {/* ============ THEME MODE: DARK & NIGHT ============ */}
       {matchesFilter("appearance", ["theme mode", "dark", "night", "oled", "slate"]) && (
         <section className="space-y-2">
           <GroupHeader
@@ -542,7 +527,6 @@ export default function Settings() {
           </p>
 
           <div className="grid grid-cols-2 gap-2.5 sm:gap-3.5">
-            {/* Dark Mode Card */}
             <button
               type="button"
               onClick={() => {
@@ -556,7 +540,6 @@ export default function Settings() {
                   : "border-white/10 bg-white/5 hover:border-white/20 hover:bg-white/[0.08]"
               }`}
             >
-              {/* Visual Mini-Preview */}
               <div className="h-14 sm:h-16 rounded-xl bg-[#0f172a] border border-white/15 p-2 mb-2.5 flex flex-col justify-between shadow-inner relative overflow-hidden">
                 <div className="flex items-center justify-between">
                   <div className="flex gap-1">
@@ -589,7 +572,6 @@ export default function Settings() {
               <p className="text-[10px] text-white/45 mt-0.5 line-clamp-1">Deep Slate Glass · Day & Night</p>
             </button>
 
-            {/* Night Mode Card */}
             <button
               type="button"
               onClick={() => {
@@ -603,7 +585,6 @@ export default function Settings() {
                   : "border-white/10 bg-white/5 hover:border-white/20 hover:bg-white/[0.08]"
               }`}
             >
-              {/* Visual Mini-Preview */}
               <div className="h-14 sm:h-16 rounded-xl bg-[#020408] border border-white/10 p-2 mb-2.5 flex flex-col justify-between shadow-inner relative overflow-hidden">
                 <div className="flex items-center justify-between">
                   <div className="flex gap-1">
@@ -639,7 +620,6 @@ export default function Settings() {
         </section>
       )}
 
-      {/* ============ SYSTEM ACCENT PALETTE ============ */}
       {matchesFilter("appearance", ["system accent palette", "accent", "color", "palette", "hex", "wcag"]) && (
         <section className="space-y-3">
           <GroupHeader
@@ -661,7 +641,6 @@ export default function Settings() {
             Set your system accent color. Adaptive UI harmonizes any hue for WCAG readability across all apps.
           </p>
 
-        {/* Preset Swatches Grid */}
         <div className="grid grid-cols-[repeat(auto-fill,minmax(58px,1fr))] sm:grid-cols-9 gap-2">
           {accents.map((a) => {
             const isSelected = accent === a.value;
@@ -703,7 +682,6 @@ export default function Settings() {
           })}
         </div>
 
-        {/* Custom Hex / Color Picker & Live Adaptive Readability Preview */}
         <div className="p-3.5 sm:p-4 rounded-2xl border border-white/10 bg-white/5 space-y-3">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
             <div className="min-w-0">
@@ -712,7 +690,6 @@ export default function Settings() {
             </div>
 
             <div className="flex items-center gap-2 shrink-0">
-              {/* Native Color Dropper Button */}
               <label
                 className="relative flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border border-white/15 bg-white/10 hover:bg-white/15 cursor-pointer text-xs transition active:scale-95 shrink-0 overflow-hidden"
                 title="Open system color picker"
@@ -733,7 +710,6 @@ export default function Settings() {
                 <span className="text-[11px] font-medium text-white/80 pointer-events-none">Picker</span>
               </label>
 
-              {/* Hex Input */}
               <div className="relative">
                 <input
                   type="text"
@@ -753,10 +729,8 @@ export default function Settings() {
             </div>
           </div>
 
-          {/* Interactive Live Component Proof: Shows how buttons and badges adapt */}
           <div className="pt-2 border-t border-white/10 flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
-              {/* Live Primary Button Preview */}
               <button
                 type="button"
                 className="px-3.5 py-1.5 rounded-xl bg-accent text-xs font-bold shadow-md shadow-accent/25 transition active:scale-95 flex items-center gap-1.5 cursor-pointer"
@@ -765,13 +739,11 @@ export default function Settings() {
                 <span>Primary Action</span>
               </button>
 
-              {/* Live Subtle Badge Preview */}
               <span className="px-2.5 py-1 rounded-xl bg-accent-subtle border border-accent-subtle text-accent text-xs font-semibold">
                 Badge Tag
               </span>
             </div>
 
-            {/* WCAG Accessibility Metrics */}
             <div className="flex items-center gap-2 text-[10px] text-white/50 font-mono">
               <span className="px-2 py-0.5 rounded-md bg-emerald-500/15 border border-emerald-500/25 text-emerald-300 font-semibold">
                 WCAG {harmonizedPalette?.wcagContrast || "7.2:1"}
@@ -785,7 +757,6 @@ export default function Settings() {
       </section>
       )}
 
-      {/* Dock position - only applicable and visible on desktop/tablet views */}
       {!isMobile && osMode === "mac" && matchesFilter("appearance", ["dock position", "dock", "bottom", "left", "right"]) && (
         <section className="hidden sm:block space-y-2">
           <GroupHeader
@@ -826,7 +797,6 @@ export default function Settings() {
         </section>
       )}
 
-      {/* Windows Taskbar Configuration - visible in Windows mode */}
       {osMode === "win" && matchesFilter("appearance", ["taskbar", "taskbar settings", "alignment", "widgets", "badges"]) && (
         <section className="space-y-3">
           <GroupHeader
@@ -864,7 +834,6 @@ export default function Settings() {
         </section>
       )}
 
-      {/* Dock & Desktop Applications Dragging & Positions */}
       {matchesFilter("appearance", ["dock", "desktop", "positions", "dragging", "reset dock"]) && (
         <section className="space-y-3">
           <GroupHeader icon={GIconLayoutHeader} label="Dock & Desktop App Positions" />
@@ -873,7 +842,6 @@ export default function Settings() {
           </p>
 
           <div className="p-3 sm:p-4 rounded-2xl border border-white/10 bg-white/5 space-y-3.5">
-            {/* Reset Dock Apps Order Button */}
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
               <div className="min-w-0">
                 <div className="text-xs font-semibold text-white">Redo Dragging Positions (Dock)</div>
@@ -894,7 +862,6 @@ export default function Settings() {
               </button>
             </div>
 
-            {/* Reset Desktop Icons Layout */}
             <div className="pt-3 border-t border-white/5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
               <div className="min-w-0">
                 <div className="text-xs font-medium text-white/90">Reset Desktop Icons Layout</div>
@@ -915,7 +882,6 @@ export default function Settings() {
               </button>
             </div>
 
-            {/* Toggle: Persist custom dock order across sessions */}
             <div className="pt-3 border-t border-white/5">
               <ToggleRow
                 label="Remember custom dock order across browser sessions"
@@ -930,7 +896,6 @@ export default function Settings() {
         </section>
       )}
 
-      {/* Window Controls Indicators (macOS Only — hidden in Windows Settings) */}
       {osMode === "mac" && matchesFilter("appearance", ["window", "indicators", "traffic lights", "buttons", "glyphs"]) && (
         <section className="space-y-2">
           <GroupHeader
@@ -959,14 +924,10 @@ export default function Settings() {
             }}
             className="group relative rounded-2xl border border-white/10 hover:border-white/20 bg-white/5 hover:bg-white/[0.07] p-3.5 sm:p-4.5 transition-all cursor-pointer focus-stroke select-none overflow-hidden"
           >
-            {/* Subtle gradient glow */}
             <div className="absolute inset-0 bg-gradient-to-r from-accent/5 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none" />
 
-            {/* Live Interactive Window Bar Preview */}
             <div className="relative mb-3.5 px-3 py-2 sm:px-3.5 sm:py-2.5 rounded-xl bg-black/40 border border-white/10 flex items-center justify-between gap-3 shadow-inner">
-              {/* macOS Traffic Lights Live Preview */}
               <div className="flex items-center gap-2 shrink-0">
-                {/* Close Red */}
                 <div className="w-3.5 h-3.5 rounded-full bg-[#ff5f56] border border-[#e0443e]/80 flex items-center justify-center shadow-xs">
                   <svg
                     width="7"
@@ -982,7 +943,6 @@ export default function Settings() {
                     <line x1="8" y1="2" x2="2" y2="8" />
                   </svg>
                 </div>
-                {/* Minimize Yellow */}
                 <div className="w-3.5 h-3.5 rounded-full bg-[#ffbd2e] border border-[#dea123]/80 flex items-center justify-center shadow-xs">
                   <svg
                     width="7"
@@ -997,7 +957,6 @@ export default function Settings() {
                     <line x1="1.5" y1="5" x2="8.5" y2="5" />
                   </svg>
                 </div>
-                {/* Maximize Green */}
                 <div className="w-3.5 h-3.5 rounded-full bg-[#27c93f] border border-[#1aab29]/80 flex items-center justify-center shadow-xs">
                   <svg
                     width="7"
@@ -1011,12 +970,10 @@ export default function Settings() {
                 </div>
               </div>
 
-              {/* Window Header Title */}
               <div className="flex items-center gap-1.5 text-[11px] font-mono text-white/60 truncate">
                 <span className="truncate">Window Header — Live Preview</span>
               </div>
 
-              {/* Badge */}
               <span
                 className={`text-[10px] px-2 py-0.5 rounded-full font-medium border transition-colors shrink-0 ${
                   windowIndicators
@@ -1028,7 +985,6 @@ export default function Settings() {
               </span>
             </div>
 
-            {/* Information and Toggle Button */}
             <div className="flex items-center justify-between gap-3">
               <div className="space-y-0.5">
                 <div className="flex items-center gap-2">
@@ -1069,7 +1025,6 @@ export default function Settings() {
         </section>
       )}
 
-      {/* ============ WALLPAPER ============ */}
       {matchesFilter("wallpaper", ["wallpaper", "background", "desktop background", "image", "upload"]) && (
         <section className="space-y-3">
           <GroupHeader
@@ -1129,7 +1084,6 @@ export default function Settings() {
             })}
           </div>
 
-          {/* Dedicated Live Wallpaper Scene Switcher & Auto-Cycle Controls (when Live Show is chosen) */}
           {wallpaper === "liveshow" && (
             <div className="p-3.5 sm:p-4 rounded-2xl border border-emerald-500/30 bg-emerald-950/20 backdrop-blur-md space-y-3 shadow-lg">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
@@ -1175,7 +1129,6 @@ export default function Settings() {
                 </div>
               </div>
 
-              {/* Scene Selector Grid: click any scene to immediately change the wallpaper */}
               <div className="space-y-1.5">
                 <span className="text-[10px] uppercase font-mono tracking-wider text-white/40">
                   Switch Wallpaper Scene
@@ -1207,7 +1160,6 @@ export default function Settings() {
                 </div>
               </div>
 
-              {/* Auto-cycle toggle */}
               <div className="pt-2 border-t border-white/5 flex items-center justify-between">
                 <div>
                   <span className="text-xs text-white/90 font-medium">Automatic Scene Rotation</span>
@@ -1233,7 +1185,6 @@ export default function Settings() {
             </div>
           )}
 
-          {/* Custom Wallpaper Upload & URL Input */}
           <div className="p-3 sm:p-4 rounded-2xl border border-white/10 bg-white/5 space-y-3">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
               <div className="min-w-0">
@@ -1304,7 +1255,6 @@ export default function Settings() {
         </section>
       )}
 
-      {/* ============ LIVE SHOW WALLPAPER (DARK NATURE) ============ */}
       {matchesFilter("wallpaper", ["liveshow", "live show", "screensaver", "dark nature", "inactivity"]) && (
         <section className="space-y-3">
           <GroupHeader
@@ -1327,12 +1277,10 @@ export default function Settings() {
           </p>
 
           <div className="p-3.5 sm:p-4.5 rounded-2xl border border-white/10 bg-white/5 space-y-3.5">
-            {/* Live Interactive Mini-Preview inside Settings */}
             <div className="relative aspect-video rounded-xl overflow-hidden border border-white/15 shadow-inner">
               <LiveShowWallpaper isMini={true} />
             </div>
 
-            {/* Inactivity Live Show Toggle */}
             <div className="flex items-center justify-between pt-1">
               <div className="space-y-0.5 min-w-0 pr-3">
                 <span className="text-xs sm:text-sm font-semibold text-white/95">
@@ -1362,7 +1310,6 @@ export default function Settings() {
               </button>
             </div>
 
-            {/* Inactivity Duration Selector */}
             <div className="pt-2.5 border-t border-white/5 space-y-2">
               <div className="flex items-center justify-between text-xs text-white/80">
                 <span className="text-[11px] font-medium text-white/70">Inactivity Timeout:</span>
@@ -1405,7 +1352,6 @@ export default function Settings() {
               </div>
             </div>
 
-            {/* Lock Screen Live Show Toggle */}
             <div className="flex items-center justify-between pt-2.5 border-t border-white/5">
               <div className="space-y-0.5 min-w-0 pr-3">
                 <span className="text-xs sm:text-sm font-semibold text-white/95">
@@ -1435,7 +1381,6 @@ export default function Settings() {
               </button>
             </div>
 
-            {/* Live Show Atmospheric Particle Style & Toggle */}
             <div className="pt-2.5 border-t border-white/5 space-y-2">
               <div className="flex items-center justify-between text-xs text-white/80">
                 <div className="flex items-center gap-1.5">
@@ -1476,7 +1421,6 @@ export default function Settings() {
               </div>
             </div>
 
-            {/* Actions: Lock Screen, Set as Desktop, Play Fullscreen */}
             <div className="pt-3 border-t border-white/5 space-y-2">
               <div className="grid grid-cols-1 min-[420px]:grid-cols-3 gap-2">
                 <button
@@ -1532,7 +1476,6 @@ export default function Settings() {
         </section>
       )}
 
-      {/* ============ GLASS INTENSITY ============ */}
       {matchesFilter("wallpaper", ["glass", "intensity", "transparency", "alpha", "blur"]) && (
         <section className="space-y-2">
           <GroupHeader
@@ -1563,12 +1506,10 @@ export default function Settings() {
         </section>
       )}
 
-      {/* ============ NEXT-GEN SYSTEM & GRAVITY UI ============ */}
       {matchesFilter("features", ["terminal", "spotlight", "notes", "calculator", "shell", "gravity ui", "features", "dynamic island", "island", "notch"]) && (
         <section className="space-y-3">
           <GroupHeader icon={GIconCpu} label="Next-Gen Features & Gravity UI" />
           <div className="p-3.5 rounded-xl border border-white/10 bg-white/5 space-y-3">
-            {/* Dynamic Island Toggle */}
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2.5 min-w-0">
                 <div className="w-8 h-8 rounded-lg bg-indigo-500/20 border border-indigo-500/30 flex items-center justify-center text-indigo-400 shrink-0">
@@ -1680,7 +1621,6 @@ export default function Settings() {
         </section>
       )}
 
-      {/* ============ WIDGETS ============ */}
       {matchesFilter("widgets", ["widgets", "weather", "photo", "location", "city"]) && (
         <section className="space-y-3">
           <GroupHeader icon={GIconLayoutHeader} label="Widgets" />
@@ -1717,7 +1657,6 @@ export default function Settings() {
         </section>
       )}
 
-      {/* ============ SOUND & MOTION ============ */}
       {matchesFilter("sound", ["sound", "motion", "particles", "reduce motion", "chimes", "fx", "audio"]) && (
         <section className="space-y-3">
           <GroupHeader icon={GIconVolume} label="Sound & Motion" />
@@ -1738,7 +1677,6 @@ export default function Settings() {
             <ToggleRow label="Compact dock / taskbar icons" checked={compact} onToggle={toggleCompact} />
           </div>
 
-          {/* Sound FX Lab */}
           <div className="space-y-2 pt-1">
             <h3 className="text-[10px] sm:text-xs uppercase tracking-wide text-white/40 font-medium">Sound Effects Lab</h3>
             <p className="text-[10px] sm:text-[11px] text-white/40 leading-relaxed">
@@ -1774,7 +1712,6 @@ export default function Settings() {
         </section>
       )}
 
-      {/* ============ BACKUP & STORAGE ============ */}
       {matchesFilter("backup", ["storage", "backup", "export", "restore", "json", "import"]) && (
         <section className="space-y-3">
           <GroupHeader icon={GIconHardDrive} label="Storage & Backup" />
@@ -1850,7 +1787,6 @@ export default function Settings() {
         </section>
       )}
 
-      {/* ============ DANGER ZONE ============ */}
       {matchesFilter("backup", ["danger", "reset", "defaults", "clear"]) && (
         <section className="space-y-2">
           <GroupHeader icon={GIconTrash} label="Danger zone" />
@@ -1868,7 +1804,6 @@ export default function Settings() {
         </section>
       )}
 
-      {/* Preview */}
       {matchesFilter("wallpaper", ["preview", "wallpaper", "desktop"]) && (
         <section className="space-y-2">
           <div className="flex items-center justify-between">
@@ -1904,7 +1839,6 @@ export default function Settings() {
       )}
         </div>
 
-        {/* Bottom Status Footer (matching Files app status bar) */}
         <div className="px-3.5 py-1.5 border-t border-white/5 bg-black/30 text-[10px] text-white/40 flex items-center justify-between shrink-0 font-mono overflow-hidden">
           <div className="flex items-center gap-2 min-w-0 truncate">
             <span className="truncate">Adaptive Contrast: <span className="text-emerald-400">WCAG {harmonizedPalette?.wcagContrast || "7.2:1"}</span></span>

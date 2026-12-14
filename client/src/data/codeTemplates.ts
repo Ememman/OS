@@ -22,7 +22,6 @@ export const LANGUAGE_OPTIONS: { id: SupportedLanguage; label: string; badge: st
 ];
 
 export const TEMPLATES: CodeTemplate[] = [
-  // 1. WEB PLAYGROUND (HTML / CSS / JS)
   {
     id: "web-glass-card",
     language: "web",
@@ -238,7 +237,6 @@ animate();
 console.log("Canvas animation initialized: 45 interactive particles running at 60 FPS.");`
   },
 
-  // 2. JAVASCRIPT (ESNEXT)
   {
     id: "js-pipeline",
     language: "javascript",
@@ -326,7 +324,6 @@ lru.put("auth:token_4", { user: "David", role: "guest" });
 console.log("Cache after eviction:", lru.dump().map(([k, v]) => \`\${k} -> \${v.user}\`));`
   },
 
-  // 3. TYPESCRIPT
   {
     id: "ts-repo",
     language: "typescript",
@@ -385,7 +382,6 @@ const admins = userRepo.filter(u => u.role === "admin");
 console.log("Admin Users:", admins);`
   },
 
-  // 4. PYTHON
   {
     id: "py-fib",
     language: "python",
@@ -439,7 +435,6 @@ for word, count in sorted_words[:5]:
     print(f"  - '{word}': {count} occurrences")`
   },
 
-  // 5. SQL PLAYGROUND
   {
     id: "sql-analytics",
     language: "sql",
@@ -456,7 +451,6 @@ INSERT INTO customers VALUES (5, 'Elena Rostov', 'Boston', 1890);
 SELECT name, city, spent FROM customers WHERE spent >= 1000 ORDER BY spent DESC;`
   },
 
-  // 6. MARKDOWN
   {
     id: "md-guide",
     language: "markdown",

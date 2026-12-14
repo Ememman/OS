@@ -76,7 +76,6 @@ export default function Window({ win, children }) {
     };
   }, []);
 
-  // Snap layout menu state
   const [showSnapMenu, setShowSnapMenu] = useState(false);
   const snapTimeout = useRef<any>(null);
 
@@ -95,7 +94,6 @@ export default function Window({ win, children }) {
     setShowSnapMenu(false);
   };
 
-  // entrance/exit animation phases: "entering" -> "open" -> "closing" | "minimizing"
   const [phase, setPhase] = useState("entering");
   const wasMinimized = useRef(win.minimized);
 
@@ -104,10 +102,6 @@ export default function Window({ win, children }) {
     return () => cancelAnimationFrame(id);
   }, []);
 
-  // When a window is restored from the dock/taskbar (minimized -> false),
-  // it stays mounted the whole time — so we must reset the animation phase
-  // back to "open" ourselves, otherwise it stays stuck invisible/shrunk
-  // from whatever the minimize animation left it at.
   useEffect(() => {
     if (wasMinimized.current && !win.minimized) {
       setPhase("entering");
@@ -124,7 +118,6 @@ export default function Window({ win, children }) {
   }, [minimizingWindowId, win.id]);
 
   const dockTarget = () => {
-    // If the dock or taskbar icon for this app is present in DOM, animate directly towards it!
     const targetEl = document.querySelector(`[data-dock-app="${win.app}"]`);
     if (targetEl) {
       const rect = targetEl.getBoundingClientRect();
@@ -140,7 +133,7 @@ export default function Window({ win, children }) {
 
   const runExit = useCallback(
     (kind, after) => {
-      setPhase(kind); // "closing" or "minimizing"
+      setPhase(kind);
       setTimeout(after, 220);
     },
     []
@@ -358,7 +351,6 @@ export default function Window({ win, children }) {
         zIndex: win.z,
       };
 
-  // compute transform/opacity for each phase
   let transform = "scale(1) translate(0,0)";
   let opacity = 1;
   const cx = win.x + win.w / 2;
@@ -404,7 +396,6 @@ export default function Window({ win, children }) {
           Snap Layouts
         </div>
         <div className="grid grid-cols-2 gap-2">
-          {/* Left / Right Split */}
           <div className="flex flex-col gap-1">
             <div className="h-14 rounded-md border border-white/10 p-1 flex gap-1 bg-white/5">
               <button
@@ -427,7 +418,6 @@ export default function Window({ win, children }) {
             <span className="text-[9px] text-center text-white/50 font-mono">50 / 50 Split</span>
           </div>
 
-          {/* Top / Center presets */}
           <div className="flex flex-col gap-1">
             <div className="h-14 rounded-md border border-white/10 p-1 flex flex-col gap-1 bg-white/5">
               <button
@@ -510,7 +500,6 @@ export default function Window({ win, children }) {
         onDoubleClick={() => !isMobile && toggleMaximize(win.id)}
         style={{ touchAction: "none" }}
       >
-        {/* Window Title & Icon */}
         {isWin ? (
           <div className="flex items-center gap-2 pl-0.5 pointer-events-none z-10 min-w-0">
             {AppIcon && (
@@ -526,14 +515,12 @@ export default function Window({ win, children }) {
             </span>
           </div>
         ) : isMobile ? (
-          /* macOS Mobile: traffic lights on left, title on right-side */
           <div className="absolute right-3.5 top-1/2 -translate-y-1/2 flex items-center pointer-events-none z-10">
             <span className="text-xs text-white/85 font-medium tracking-wide truncate max-w-[calc(100vw-110px)]">
               {displayTitle}
             </span>
           </div>
         ) : (
-          /* macOS Desktop: centered */
           <div className="absolute inset-x-0 mx-auto flex items-center justify-center pointer-events-none px-16 sm:px-24">
             <span className="text-xs text-white/80 font-medium tracking-wide truncate max-w-full">
               {displayTitle}
@@ -545,9 +532,7 @@ export default function Window({ win, children }) {
           <>
             <div className="flex-1" />
 
-            {/* Windows 11 Titlebar Controls */}
             <div className="flex items-center h-full shrink-0 z-10 -mr-3">
-              {/* Minimize */}
               <button
                 onClick={requestMinimize}
                 className="w-11 sm:w-12 h-full flex items-center justify-center text-white/70 hover:text-white hover:bg-white/10 active:bg-white/20 transition-colors cursor-pointer"
@@ -559,7 +544,6 @@ export default function Window({ win, children }) {
                 </svg>
               </button>
 
-              {/* Maximize / Restore */}
               {!isMobile && (
                 <button
                   onClick={() => toggleMaximize(win.id)}
@@ -582,7 +566,6 @@ export default function Window({ win, children }) {
                 </button>
               )}
 
-              {/* Close */}
               <button
                 onClick={requestClose}
                 className="w-11 sm:w-12 h-full flex items-center justify-center text-white/70 hover:text-white hover:bg-[#e81123] active:bg-[#c4101e] transition-colors cursor-pointer rounded-tr-xl"
@@ -598,9 +581,7 @@ export default function Window({ win, children }) {
           </>
         ) : (
           <>
-            {/* macOS Window Controls (Traffic Lights) */}
             <div className="group/controls flex items-center gap-1.5 sm:gap-2 z-10">
-              {/* Close (Red) */}
               <button
                 onClick={requestClose}
                 className="w-7 h-7 sm:w-3 sm:h-3 rounded-full flex items-center justify-center transition-all cursor-pointer"
@@ -626,7 +607,6 @@ export default function Window({ win, children }) {
                 </div>
               </button>
 
-              {/* Minimize (Yellow) */}
               <button
                 onClick={requestMinimize}
                 className="w-7 h-7 sm:w-3 sm:h-3 rounded-full flex items-center justify-center transition-all cursor-pointer"
@@ -651,7 +631,6 @@ export default function Window({ win, children }) {
                 </div>
               </button>
 
-              {/* Maximize / Fullscreen (Green) */}
               {!isMobile && (
                 <button
                   onClick={() => toggleMaximize(win.id)}
@@ -681,10 +660,8 @@ export default function Window({ win, children }) {
       </div>
       {renderSnapFlyout()}
       <div className={`flex-1 min-h-0 overflow-hidden pb-[env(safe-area-inset-bottom,0px)] allow-select ${isInteracting ? "pointer-events-none select-none" : ""}`}>{children}</div>
-      {/* 8-Direction Universal Window Resizing Frame */}
       {!win.maximized && !isMobile && (
         <>
-          {/* Edge Handles */}
           <div
             onPointerDown={createResizeHandler("n")}
             className="absolute -top-1.5 inset-x-3 h-3 cursor-n-resize z-30 touch-none"
@@ -706,7 +683,6 @@ export default function Window({ win, children }) {
             title="Resize Width"
           />
 
-          {/* Corner Handles */}
           <div
             onPointerDown={createResizeHandler("nw")}
             className="absolute -top-1.5 -left-1.5 w-4 h-4 cursor-nw-resize z-35 touch-none"
@@ -728,7 +704,6 @@ export default function Window({ win, children }) {
             title="Resize"
           />
 
-          {/* Tactile Bottom-Right Visual Grip Indicator */}
           <div
             onPointerDown={createResizeHandler("se")}
             className="absolute bottom-1 right-1 w-4 h-4 cursor-se-resize flex items-center justify-center opacity-40 hover:opacity-100 transition-opacity z-30 select-none pointer-events-none"

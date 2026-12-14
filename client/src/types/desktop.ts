@@ -20,31 +20,31 @@ import {
 } from "../components/icons/GravityIcons";
 
 export interface DesktopAppItem {
-  id: string; // e.g. "app-resume"
+  id: string;
   type: "app";
-  app: string; // registered app id e.g. "resume"
-  label: string; // display name e.g. "Resume"
-  color: string; // accent tint e.g. "#4B5A73"
-  x?: number; // custom desktop X position in px
-  y?: number; // custom desktop Y position in px
-  lastSafeX?: number; // last position outside the widget area
-  lastSafeY?: number; // last position outside the widget area
-  widgetZoneX?: number; // position within widget area when widgets were hidden
-  widgetZoneY?: number; // position within widget area when widgets were hidden
+  app: string;
+  label: string;
+  color: string;
+  x?: number;
+  y?: number;
+  lastSafeX?: number;
+  lastSafeY?: number;
+  widgetZoneX?: number;
+  widgetZoneY?: number;
 }
 
 export interface DesktopFolderItem {
-  id: string; // e.g. "folder-1794464109846"
+  id: string;
   type: "folder";
-  name: string; // e.g. "Featured"
-  badge?: number; // optional badge count
-  apps: DesktopAppItem[]; // nested apps
-  x?: number; // custom desktop X position in px
-  y?: number; // custom desktop Y position in px
-  lastSafeX?: number; // last position outside the widget area
-  lastSafeY?: number; // last position outside the widget area
-  widgetZoneX?: number; // position within widget area when widgets were hidden
-  widgetZoneY?: number; // position within widget area when widgets were hidden
+  name: string;
+  badge?: number;
+  apps: DesktopAppItem[];
+  x?: number;
+  y?: number;
+  lastSafeX?: number;
+  lastSafeY?: number;
+  widgetZoneX?: number;
+  widgetZoneY?: number;
 }
 
 export type DesktopItem = DesktopAppItem | DesktopFolderItem;

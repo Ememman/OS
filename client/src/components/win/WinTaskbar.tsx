@@ -62,10 +62,6 @@ const TASKBAR_ITEMS_MAP = Object.fromEntries(TASKBAR_ITEMS.map((item) => [item.a
 
 const POP_ANIM = { animation: "menuOpen 150ms cubic-bezier(.16,1,.3,1) both" };
 
-/**
- * Handles outside dismiss while ignoring clicks on the flyout's own trigger button
- * to allow smooth toggling (clicking the taskbar button again closes it cleanly without bouncing back open).
- */
 function useFlyoutDismiss(
   ref: RefObject<HTMLDivElement | null>,
   onClose: () => void,
@@ -387,7 +383,6 @@ function TrayFlyout({ onClose }: { onClose: () => void }) {
   );
 }
 
-
 function DateFlyout({ onClose }: { onClose: () => void }) {
   const ref = useRef<HTMLDivElement>(null);
   useFlyoutDismiss(ref, onClose, "[data-date-trigger]");
@@ -443,7 +438,6 @@ export default function WinTaskbar() {
   const lastTaskbarClickRef = useRef<{ app: string; time: number }>({ app: "", time: 0 });
   const touchDragRef = useRef<{ app: string; timeout: any; isDragging: boolean } | null>(null);
 
-  // Dismiss taskbar selection on outside click or Escape, Enter/Space to open
   useEffect(() => {
     const handleOutsideDown = (e: MouseEvent | TouchEvent) => {
       const target = e.target as HTMLElement | null;
@@ -481,14 +475,12 @@ export default function WinTaskbar() {
 
     const appWin = windows.find((w) => w.app === app);
     if (appWin) {
-      // Application is already open: 1 click opens/focuses it, clicking it back again minimizes it
       toggleApp(app);
       lastTaskbarClickRef.current = { app: "", time: 0 };
       setSelectedTaskbarApp(null);
       return;
     }
 
-    // Application is closed: 1 click highlights/selects, double click opens
     const now = Date.now();
     if (lastTaskbarClickRef.current.app === app && now - lastTaskbarClickRef.current.time < 380) {
       toggleApp(app);
@@ -606,7 +598,6 @@ export default function WinTaskbar() {
     .map((id) => TASKBAR_ITEMS_MAP[id])
     .filter(Boolean);
 
-  // Stable dock/taskbar application order (active apps display a live active dot indicator)
   const taskbarApps = orderedItems;
 
   const btnSize = isMobile ? "w-9 h-9" : "w-10 h-10";
@@ -614,7 +605,6 @@ export default function WinTaskbar() {
 
   return (
     <>
-      {/* Auto-hide Sensor: hovering near the bottom reveals taskbar when auto-hidden or dock hidden */}
       {(winTaskbarConfig.autoHide || !showDock) && (
         <div
           onMouseEnter={() => setIsTaskbarHovered(true)}
@@ -639,7 +629,6 @@ export default function WinTaskbar() {
             : "translate-y-0 opacity-100 pointer-events-auto"
         }`}
       >
-        {/* 1. Left Section: Widgets button */}
         {winTaskbarConfig.showWidgets && (
           <div className={`hidden md:flex items-center min-w-0 ${winTaskbarConfig.alignment === "left" ? "mr-1 shrink-0" : "flex-1 basis-0"}`}>
             <button
@@ -656,7 +645,6 @@ export default function WinTaskbar() {
           <div className="hidden md:flex items-center flex-1 min-w-0 basis-0" />
         )}
 
-        {/* 2. Center/Navigation Section: Start + Search + TaskView + App Icons */}
         <div
           className={`flex items-center gap-1 sm:gap-1.5 min-w-0 md:max-w-[calc(100vw-360px)] ${
             winTaskbarConfig.alignment === "left"
@@ -664,7 +652,6 @@ export default function WinTaskbar() {
               : "flex-1 md:flex-initial justify-center"
           }`}
         >
-          {/* Core Windows navigation controls */}
           <div className="flex items-center gap-0.5 sm:gap-1 shrink-0">
             <button
               data-start-trigger="true"
@@ -722,10 +709,8 @@ export default function WinTaskbar() {
             )}
           </div>
 
-          {/* Separator between system navigation and app icons */}
           <div className="w-px h-5 bg-white/15 shrink-0 mx-0.5 sm:mx-1" />
 
-          {/* Scrollable app icons track - strictly bounded by flex-1 min-w-0 */}
           <div className="flex items-center gap-1 sm:gap-1.5 overflow-x-auto no-scrollbar touch-pan-x flex-1 min-w-0 py-0.5 px-0.5">
             {taskbarApps.map(({ app, label, icon: Icon, color }) => {
               const existing = windows.find((w) => w.app === app);
@@ -849,7 +834,6 @@ export default function WinTaskbar() {
           </div>
         </div>
 
-        {/* 3. Right Section: System Tray & Clock & Show Desktop */}
         <div className="flex items-center justify-end shrink-0 gap-1 sm:gap-1.5 pl-1.5 sm:pl-2 ml-1 border-l border-white/15 md:flex-1 md:basis-0 relative">
           <div className="hidden sm:block">
             <button
@@ -864,7 +848,6 @@ export default function WinTaskbar() {
             </button>
           </div>
 
-          {/* Windows Ink Workspace */}
           {winTaskbarConfig.showInkWorkspace && (
             <button
               onClick={() => {
@@ -878,7 +861,6 @@ export default function WinTaskbar() {
             </button>
           )}
 
-          {/* Touch Keyboard */}
           {winTaskbarConfig.showTouchKeyboard && (
             <button
               onClick={() => {
@@ -925,7 +907,6 @@ export default function WinTaskbar() {
             <div className="text-[9px] text-white/45 leading-none mt-0.5 hidden sm:block">{date}</div>
           </button>
 
-          {/* 4. Far Right: Show Desktop Peek Bar */}
           {winTaskbarConfig.showDesktop && (
             <button
               onClick={() => {
@@ -942,7 +923,6 @@ export default function WinTaskbar() {
           {panel === "date" && <DateFlyout onClose={() => setPanel(null)} />}
         </div>
 
-        {/* Desktop Backdrop Blur Overlay — active whenever any taskbar flyout is open */}
         {panel && (
           <div
             className="fixed inset-0 bottom-12 z-[950] bg-black/50 backdrop-blur-md transition-opacity duration-200 cursor-pointer"

@@ -8,7 +8,6 @@ dotenv.config({ path: path.join(__dirname, ".env") });
 
 export let isDbConnected = false;
 
-// 1. Chat Message Schema
 const ChatMessageSchema = new mongoose.Schema(
   {
     id: { type: String, required: true, unique: true, index: true },
@@ -30,7 +29,6 @@ const ChatMessageSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
-// 2. Arcade Game Leaderboard Schema
 const GameScoreSchema = new mongoose.Schema(
   {
     id: { type: String, required: true, unique: true, index: true },
@@ -46,10 +44,8 @@ const GameScoreSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
-// Compound index to quickly find a player's best score for a specific game
 GameScoreSchema.index({ game: 1, player: 1 });
 
-// 3. Guestbook Entry Schema
 const GuestbookSchema = new mongoose.Schema(
   {
     id: { type: String, required: true, unique: true, index: true },
@@ -64,7 +60,6 @@ const GuestbookSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
-// 4. Contact / Hire Inquiry Schema
 const ContactInquirySchema = new mongoose.Schema(
   {
     id: { type: String, required: true, unique: true },
@@ -82,7 +77,6 @@ export const GameScoreModel = mongoose.model("GameScore", GameScoreSchema);
 export const GuestbookModel = mongoose.model("Guestbook", GuestbookSchema);
 export const ContactInquiryModel = mongoose.model("ContactInquiry", ContactInquirySchema);
 
-// Monitor connection state dynamically
 const connectedListeners = [];
 export function onDatabaseConnected(fn) {
   if (typeof fn === "function") connectedListeners.push(fn);
@@ -111,10 +105,6 @@ mongoose.connection.on("error", (err) => {
 
 let retryTimer = null;
 
-/**
- * Connect to MongoDB Atlas with automatic retry and graceful fallback.
- * Requires MONGODB_URI environment variable (never hardcode database credentials).
- */
 export async function connectDB() {
   const uri = (process.env.MONGODB_URI || "").trim();
 
@@ -130,7 +120,6 @@ export async function connectDB() {
   }
 
   try {
-    // Configure mongoose connection
     mongoose.set("strictQuery", false);
     await mongoose.connect(uri, {
       dbName: "portfolio_os",
@@ -146,7 +135,6 @@ export async function connectDB() {
     console.log("[MongoDB] Falling back to in-memory storage. Will retry connection in 15 seconds...");
     isDbConnected = false;
 
-    // Retry connection automatically every 15 seconds until connected
     retryTimer = setTimeout(() => {
       connectDB().catch(() => {});
     }, 15000);

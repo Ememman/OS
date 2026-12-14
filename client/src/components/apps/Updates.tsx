@@ -132,7 +132,6 @@ function classifyGithubPR(
   const branchLower = branch.toLowerCase().trim();
   const labelsLower = labelNames.map((l) => l.toLowerCase().trim());
 
-  // Extract ONLY checked "- [x]" lines from PR template so unchecked "- [ ] Bug fix" never causes false positives
   const checkedTypes: string[] = [];
   const checkedRegex = /^[-*+]\s+\[[xX]\]\s+(.+)$/gm;
   let m: RegExpExecArray | null;
@@ -199,7 +198,7 @@ function classifyGithubPR(
 const GITHUB_OWNER = "Ememman";
 const GITHUB_REPO = "OS";
 const GH_CACHE_KEY = "os_updates_gh_cache_v3";
-const GH_CACHE_TTL_MS = 10 * 60 * 1000; // 10 minutes
+const GH_CACHE_TTL_MS = 10 * 60 * 1000;
 
 function getGithubAvatarUrl(author?: string, explicitUrl?: string): string {
   if (explicitUrl && /^https?:\/\//i.test(explicitUrl)) return explicitUrl;
@@ -330,7 +329,6 @@ export default function Updates() {
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [isSyncingAll, setIsSyncingAll] = useState(false);
 
-  // Filters & Pagination
   const [activeCategory, setActiveCategory] = useState<string>("all");
   const [activePriority, setActivePriority] = useState<string>("all");
   const [activeStatus, setActiveStatus] = useState<string>("all");
@@ -341,7 +339,6 @@ export default function Updates() {
   const [pageSearchInput, setPageSearchInput] = useState<string>("");
   const feedScrollRef = useRef<HTMLDivElement | null>(null);
 
-  // Local user reacted states (real-time toggle feedback)
   const [userReactions, setUserReactions] = useState<Record<string, Record<string, boolean>>>(() => {
     try {
       return JSON.parse(localStorage.getItem("os_updates_user_reactions") || "{}");
@@ -352,7 +349,6 @@ export default function Updates() {
 
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
-  // Accurate GitHub repository PR metrics (synced with GitHub API and backend)
   const [stats, setStats] = useState<{
     total: number;
     merged: number;
@@ -363,7 +359,6 @@ export default function Updates() {
     open: 0,
   });
 
-  // Fetch ALL pull requests (#1 to latest) from backend + paginated GitHub API
   const fetchUpdates = async (forceRefresh = false) => {
     if (forceRefresh) setIsRefreshing(true);
     else if (updates.length <= FALLBACK_UPDATES.length) setLoading(true);
@@ -371,7 +366,6 @@ export default function Updates() {
     try {
       const mergedMap = new Map<string, UpdateItem>();
 
-      // Start from cached full PR list if fresh and not force-refreshing
       let hasFreshCache = false;
       if (!forceRefresh) {
         try {
@@ -396,7 +390,6 @@ export default function Updates() {
         );
       }
 
-      // 1. Fetch backend updates, reactions, stats, and latest GitHub page 1 in parallel
       const [uRes, rRes, statsRes, ghPage1Res] = await Promise.all([
         fetch(`${API_URL}/api/updates`).catch(() => null),
         fetch(`${API_URL}/api/updates/reactions`).catch(() => null),
@@ -412,7 +405,6 @@ export default function Updates() {
       let resolvedMerged = 280;
       let resolvedOpen = 0;
 
-      // Server stats
       if (statsRes && statsRes.ok) {
         const bStats = await statsRes.json().catch(() => null);
         if (bStats) {
@@ -429,13 +421,11 @@ export default function Updates() {
         if (hOpen) resolvedOpen = parseInt(hOpen, 10);
       }
 
-      // Merge backend updates (which now backfill all pages on the server!)
       let serverCount = 0;
       if (uRes && uRes.ok) {
         const serverList = await uRes.json();
         if (Array.isArray(serverList) && serverList.length > 0) {
           serverCount = serverList.length;
-          // Clear fallback-only items once real server/GitHub PRs arrive
           if (serverList.length > 20) mergedMap.clear();
           serverList.forEach((u: any) => {
             if (u.prNumber) {
@@ -459,7 +449,6 @@ export default function Updates() {
         }
       }
 
-      // Handle real-time reactions payload immediately
       if (rRes && rRes.ok) {
         const rData = await rRes.json();
         if (rData.detailed) {
@@ -473,7 +462,6 @@ export default function Updates() {
         }
       }
 
-      // Merge GitHub page 1 (newest 100 PRs)
       let needMoreGithubPages = false;
       if (ghPage1Res && ghPage1Res.ok) {
         const page1Pulls = await ghPage1Res.json();
@@ -486,7 +474,6 @@ export default function Updates() {
 
           const highestPr = page1Pulls.reduce((max: number, pr: any) => Math.max(max, pr.number || 0), 0);
           resolvedTotal = Math.max(resolvedTotal, highestPr);
-          // Check if we still need older pages (all the way down to PR #1)
           const hasEarlyPRs = mergedMap.has("pr-1") || mergedMap.size >= Math.max(highestPr - 5, 100);
           needMoreGithubPages = page1Pulls.length === 100 && (!hasEarlyPRs || forceRefresh) && serverCount < highestPr - 15;
         }
@@ -512,11 +499,9 @@ export default function Updates() {
         } catch {}
       };
 
-      // Publish page 1 / server items immediately so UI is responsive right away
       publishSnapshot(!needMoreGithubPages);
       setLoading(false);
 
-      // 2. Backfill remaining GitHub PR pages (page 2..N down to PR #1) in background
       if (needMoreGithubPages) {
         setIsSyncingAll(true);
         let reachedEnd = false;
@@ -550,7 +535,6 @@ export default function Updates() {
         setIsSyncingAll(false);
       }
     } catch {
-      // Graceful offline fallback
     } finally {
       setLoading(false);
       setIsRefreshing(false);
@@ -562,7 +546,6 @@ export default function Updates() {
     fetchUpdates();
   }, []);
 
-  // Real-time WebSocket synchronization for reactions, pins, and updates
   useEffect(() => {
     const socket = getSocket();
 
@@ -590,11 +573,9 @@ export default function Updates() {
     };
   }, []);
 
-  // Multi-emoji reaction handler (100% real-time, zero hardcoding)
   const react = async (id: string, type: "heart" | "fire" | "rocket" | "party") => {
     if (systemSounds) soundFx.playClick();
 
-    // Toggle user reaction state locally
     const alreadyReacted = Boolean(userReactions[id]?.[type]);
     const updatedUserReacts = {
       ...userReactions,
@@ -608,7 +589,6 @@ export default function Updates() {
       localStorage.setItem("os_updates_user_reactions", JSON.stringify(updatedUserReacts));
     } catch {}
 
-    // Optimistic UI update
     const delta = alreadyReacted ? -1 : 1;
     setReactions((prev) => {
       const cur = prev[id] || { heart: 0, fire: 0, rocket: 0, party: 0, total: 0 };
@@ -631,11 +611,9 @@ export default function Updates() {
         body: JSON.stringify({ type, action: alreadyReacted ? "remove" : "add" }),
       });
     } catch {
-      // Fail gracefully
     }
   };
 
-  // Toggle pinned update
   const togglePin = async (id: string) => {
     if (systemSounds) soundFx.playClick();
     setUpdates((prev) =>
@@ -646,7 +624,6 @@ export default function Updates() {
     } catch {}
   };
 
-  // Copy PR changelog text to clipboard
   const copyUpdate = (item: UpdateItem) => {
     if (systemSounds) soundFx.playClick();
     const text = `[Portfolio OS PR #${item.prNumber} - ${item.title}]\nCategory: ${item.category.toUpperCase()} | Priority: ${item.priority.toUpperCase()} | Status: ${item.status.toUpperCase()}\n${item.date} by @${item.author}\n\n${item.body}\n\nLink: ${item.url}`;
@@ -656,26 +633,21 @@ export default function Updates() {
     setTimeout(() => setCopiedId(null), 1800);
   };
 
-  // Filter and sort updates
   const filteredUpdates = useMemo(() => {
     let result = [...updates];
 
-    // Category Filter
     if (activeCategory !== "all") {
       result = result.filter((u) => u.category === activeCategory);
     }
 
-    // Priority Filter
     if (activePriority !== "all") {
       result = result.filter((u) => u.priority === activePriority);
     }
 
-    // Status Filter
     if (activeStatus !== "all") {
       result = result.filter((u) => u.status === activeStatus);
     }
 
-    // Search Query (supports #123, labels, title, body, author, branch)
     if (searchQuery.trim()) {
       const rawQ = searchQuery.toLowerCase().trim();
       const numQ = rawQ.replace(/^#/, "");
@@ -690,13 +662,11 @@ export default function Updates() {
       );
     }
 
-    // Sorting
     if (sortBy === "popular") {
       result.sort((a, b) => (reactions[b.id]?.total || 0) - (reactions[a.id]?.total || 0));
     } else if (sortBy === "oldest") {
       result.sort((a, b) => (a.prNumber || 0) - (b.prNumber || 0));
     } else {
-      // Default: pinned float to top, then newest PR # first
       result.sort((a, b) => {
         if (a.pinned && !b.pinned) return -1;
         if (!a.pinned && b.pinned) return 1;
@@ -707,7 +677,6 @@ export default function Updates() {
     return result;
   }, [updates, activeCategory, activePriority, activeStatus, searchQuery, sortBy, reactions]);
 
-  // Reset to page 1 when filters/search/sort/perPage change
   useEffect(() => {
     setCurrentPage(1);
   }, [activeCategory, activePriority, activeStatus, searchQuery, sortBy, perPage]);
@@ -736,7 +705,6 @@ export default function Updates() {
     feedScrollRef.current?.scrollTo({ top: 0, behavior: "smooth" });
   };
 
-  // Pagination Search: jump to a page number (e.g. "12") OR a specific PR (e.g. "#1" or "#150")
   const handlePageSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     const raw = pageSearchInput.trim();
@@ -769,7 +737,6 @@ export default function Updates() {
     }
   };
 
-  // Summary Metrics: Accurate count representing all repository PRs (never capped to page size)
   const highestPRNumber = useMemo(() => {
     return updates.reduce((max, u) => Math.max(max, u.prNumber || 0), 0);
   }, [updates]);
@@ -792,7 +759,6 @@ export default function Updates() {
 
   return (
     <div className="flex flex-col h-full bg-[#0a0a0f] text-white select-none overflow-hidden">
-      {/* Top Header & Metrics Banner */}
       <div className="relative z-30 p-3.5 sm:p-5 border-b border-white/10 bg-[#0c0d14]/95 backdrop-blur-md space-y-3 shrink-0 shadow-sm">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-center gap-3">
@@ -846,7 +812,6 @@ export default function Updates() {
             </div>
           </div>
 
-          {/* Metrics & Refresh */}
           <div className="flex items-center gap-2 overflow-x-auto no-scrollbar py-0.5">
             <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-white/5 border border-white/10 text-[11px] text-white/70">
               <span className="font-semibold text-white">{totalPRs}</span>
@@ -876,9 +841,7 @@ export default function Updates() {
           </div>
         </div>
 
-        {/* Search & Multi-Filter Control Bar */}
         <div className="flex flex-col gap-2.5 pt-1">
-          {/* Row 1: Search + Quick Category Pills */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
             <div className="focus-stroke flex items-center gap-2 bg-white/5 border border-white/10 rounded-xl px-3 py-1.5 w-full sm:w-72 transition-all focus-within:border-[#0091ff] focus-within:ring-2 focus-within:ring-[#0091ff]/40 focus-within:shadow-[0_0_14px_rgba(0,145,255,0.28)]">
               <GIconSearch size={14} className="text-white/40 shrink-0" />
@@ -899,7 +862,6 @@ export default function Updates() {
               )}
             </div>
 
-            {/* Category Pills (Feature, Fix, Bug) */}
             <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5">
               <button
                 onClick={() => {
@@ -939,10 +901,8 @@ export default function Updates() {
             </div>
           </div>
 
-          {/* Row 2: Secondary Filters (Priority, Status, Sort) */}
           <div className="relative z-30 flex flex-wrap items-center justify-between gap-2 text-xs pt-0.5 border-t border-white/5">
             <div className="flex flex-wrap items-center gap-2.5">
-              {/* Priority Filter */}
               <div className="flex items-center gap-1.5">
                 <span className="text-[11px] text-white/40">Priority:</span>
                 <CustomDropdown
@@ -959,7 +919,6 @@ export default function Updates() {
                 />
               </div>
 
-              {/* Status Filter */}
               <div className="flex items-center gap-1.5">
                 <span className="text-[11px] text-white/40">Status:</span>
                 <CustomDropdown
@@ -976,7 +935,6 @@ export default function Updates() {
               </div>
             </div>
 
-            {/* Sort Order */}
             <div className="flex items-center gap-1.5 ml-auto">
               <span className="text-[11px] text-white/40">Sort:</span>
               <CustomDropdown
@@ -995,7 +953,6 @@ export default function Updates() {
         </div>
       </div>
 
-      {/* PR Updates Feed List */}
       <div ref={feedScrollRef} className="flex-1 overflow-y-auto thin-scroll p-3.5 sm:p-5 space-y-3.5">
         {loading ? (
           <TimelineSkeleton count={4} />
@@ -1037,10 +994,8 @@ export default function Updates() {
                   item.pinned ? "border-accent/40 bg-accent/[0.03] shadow-md shadow-accent/5" : "border-white/10"
                 }`}
               >
-                {/* Top Badge Strip: PR Number, Status, Category, Priority, Actions */}
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex flex-wrap items-center gap-1.5">
-                    {/* PR Number Tag */}
                     <a
                       href={item.url}
                       target="_blank"
@@ -1052,14 +1007,12 @@ export default function Updates() {
                       <span>#{item.prNumber}</span>
                     </a>
 
-                    {/* PR Status Badge */}
                     <span
                       className={`px-2 py-0.5 rounded-lg text-[10px] font-semibold border ${statusMeta.badgeClass}`}
                     >
                       {statusMeta.label}
                     </span>
 
-                    {/* Category Badge (Feature, Fix, Bug) */}
                     <span
                       className={`px-2 py-0.5 rounded-lg text-[10px] font-semibold border flex items-center gap-1 ${catMeta.bg} ${catMeta.color} ${catMeta.border}`}
                     >
@@ -1067,14 +1020,12 @@ export default function Updates() {
                       <span>{catMeta.label}</span>
                     </span>
 
-                    {/* Priority Badge (Critical, High, Medium, Low) */}
                     <span
                       className={`px-2 py-0.5 rounded-lg text-[10px] font-semibold border flex items-center gap-1 ${priorityMeta.badgeClass}`}
                     >
                       <span>{priorityMeta.label} Priority</span>
                     </span>
 
-                    {/* Native GitHub Labels (e.g., enhancement, documentation) */}
                     {item.labels && item.labels.length > 0 && item.labels.map((lbl) => (
                       <span
                         key={lbl}
@@ -1085,7 +1036,6 @@ export default function Updates() {
                     ))}
                   </div>
 
-                  {/* Header Actions: Pin & External PR Link */}
                   <div className="flex items-center gap-1.5 ml-auto">
                     <button
                       onClick={() => togglePin(item.id)}
@@ -1111,7 +1061,6 @@ export default function Updates() {
                   </div>
                 </div>
 
-                {/* PR Title & Changelog Description */}
                 <div className="space-y-2">
                   <h3 className="font-display text-sm sm:text-base font-bold text-white group-hover:text-accent transition-colors leading-snug">
                     {item.title}
@@ -1119,7 +1068,6 @@ export default function Updates() {
                   <GitHubMarkdown content={item.body} />
                 </div>
 
-                {/* Author & Branch Metadata */}
                 <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-white/50 pt-1.5 border-t border-white/5">
                   <div className="flex items-center gap-2">
                     <a
@@ -1151,7 +1099,6 @@ export default function Updates() {
                   </span>
                 </div>
 
-                {/* Real-time Reaction Bar & Copy Button */}
                 <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-white/5">
                   <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5">
                     {REACTION_BUTTONS.map(({ type, Icon, label, color }) => {
@@ -1212,10 +1159,8 @@ export default function Updates() {
         )}
       </div>
 
-      {/* Enhanced Pagination & Pagination Search Footer */}
       {filteredUpdates.length > 0 && (
         <div className="shrink-0 border-t border-white/10 bg-[#0c0d14]/95 backdrop-blur-md px-3.5 sm:px-5 py-2.5 flex flex-wrap items-center justify-between gap-2.5 text-xs">
-          {/* Left: Range counter & Page size */}
           <div className="flex items-center gap-2.5 text-[11px] text-white/55">
             <span className="font-mono">
               Showing <span className="text-white font-semibold">{rangeStart}–{rangeEnd}</span> of{" "}
@@ -1243,7 +1188,6 @@ export default function Updates() {
             </div>
           </div>
 
-          {/* Center: Numbered Page Controls */}
           <div className="flex items-center gap-1">
             <button
               type="button"
@@ -1307,7 +1251,6 @@ export default function Updates() {
             </button>
           </div>
 
-          {/* Right: Pagination Search (Jump to Page # or #PR) */}
           <form onSubmit={handlePageSearchSubmit} className="flex items-center gap-1.5">
             <div className="flex items-center gap-1.5 bg-white/5 border border-white/10 rounded-lg px-2 py-1 focus-within:border-accent/60 focus-within:ring-1 focus-within:ring-accent/30 transition">
               <GIconSearch size={11} className="text-white/40 shrink-0" />

@@ -56,7 +56,6 @@ export default function ArcadeLeaderboard({ onClose }: { onClose?: () => void })
         } catch {}
       }
     } catch {
-      // offline fallback
       try {
         const cached = localStorage.getItem("os_arcade_leaderboard_cache");
         if (cached) {
@@ -73,7 +72,6 @@ export default function ArcadeLeaderboard({ onClose }: { onClose?: () => void })
     fetchScores();
   }, [fetchScores]);
 
-  // Real-time socket updates for new score submissions
   useEffect(() => {
     const handleNewScore = (newScore: LeaderboardEntry) => {
       setEntries((prev) => {
@@ -133,7 +131,6 @@ export default function ArcadeLeaderboard({ onClose }: { onClose?: () => void })
 
   return (
     <div className="h-full flex flex-col bg-[#12151f]/95 text-white">
-      {/* Header */}
       <div className="px-4 py-3 border-b border-white/10 flex items-center justify-between">
         <div className="flex items-center gap-2">
           <div className="w-8 h-8 rounded-lg bg-amber-500/20 border border-amber-500/40 flex items-center justify-center text-amber-400">
@@ -168,7 +165,6 @@ export default function ArcadeLeaderboard({ onClose }: { onClose?: () => void })
         </div>
       </div>
 
-      {/* Filter Tabs */}
       <div className="px-4 py-2 bg-white/[0.02] border-b border-white/5 flex items-center gap-1.5 overflow-x-auto thin-scroll">
         {GAME_FILTERS.map((f) => (
           <button
@@ -185,7 +181,6 @@ export default function ArcadeLeaderboard({ onClose }: { onClose?: () => void })
         ))}
       </div>
 
-      {/* Score Table */}
       <div className="flex-1 overflow-y-auto thin-scroll p-4">
         {loading && entries.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-16 text-white/40 text-xs">
@@ -250,7 +245,6 @@ export default function ArcadeLeaderboard({ onClose }: { onClose?: () => void })
         )}
       </div>
 
-      {/* Footer Info */}
       <div className="px-4 py-2 border-t border-white/5 bg-black/20 flex items-center justify-between text-[11px] text-white/40">
         <span>Total Records: {entries.length}</span>
         <span>Synced with Portfolio OS Cloud API</span>

@@ -1,10 +1,3 @@
-/**
- * Executive Curriculum Vitae / Resume PDF Generator & Document Model
- * 
- * Generates an executive standard vector PDF (PDF-1.4) matching the exact
- * format of James Emmanuel E. Mendoza's curriculum vitae with zero external dependencies.
- */
-
 export const RESUME_META = {
   fullName: "JAMES EMMANUEL E. MENDOZA",
   location: "Tondo, Manila",
@@ -76,15 +69,10 @@ export function buildResumePdfBytes(): Uint8Array {
     return objects.length;
   }
 
-  // 1: Catalog
   addObj("<< /Type /Catalog /Pages 2 0 R >>");
-  // 2: Pages
   addObj("<< /Type /Pages /Kids [3 0 R] /Count 1 >>");
-  // 3: Page (Letter: 612 x 792 pt)
   addObj("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 6 0 R /Resources << /Font << /F1 4 0 R /F2 5 0 R >> >> >>");
-  // 4: Font F1 (Times-Roman)
   addObj("<< /Type /Font /Subtype /Type1 /BaseFont /Times-Roman >>");
-  // 5: Font F2 (Times-Bold)
   addObj("<< /Type /Font /Subtype /Type1 /BaseFont /Times-Bold >>");
 
   let stream = "";
@@ -102,7 +90,6 @@ export function buildResumePdfBytes(): Uint8Array {
   const pageWidth = 612;
   let y = 46;
 
-  // Header: Centered
   drawText("F2", 16.5, 175, y, RESUME_META.fullName);
   y += 15;
   drawText("F1", 9.5, 138, y, `${RESUME_META.location} | ${RESUME_META.phone} | ${RESUME_META.email}`);
@@ -143,27 +130,22 @@ export function buildResumePdfBytes(): Uint8Array {
     y += 2.5;
   };
 
-  // 1. Professional Experience
   addSection("Professional Experience");
 
-  // Dowinn Group
   drawText("F2", 9.5, margin, y, `${RESUME_EXPERIENCES[0].company} | ${RESUME_EXPERIENCES[0].role}`);
   drawText("F2", 9.5, 438, y, RESUME_EXPERIENCES[0].period);
   y += 11;
   RESUME_EXPERIENCES[0].bullets.forEach(addBullet);
 
   y += 4;
-  // Straive
   drawText("F2", 9.5, margin, y, `${RESUME_EXPERIENCES[1].company} | ${RESUME_EXPERIENCES[1].role}`);
   drawText("F2", 9.5, 415, y, RESUME_EXPERIENCES[1].period);
   y += 11;
   RESUME_EXPERIENCES[1].bullets.forEach(addBullet);
 
-  // 2. Technical and Professional Skills
   addSection("Technical and Professional Skills");
   RESUME_SKILLS.forEach(addBullet);
 
-  // 3. Achievements and Certifications
   addSection("Achievements and Certifications");
   const datePositions = [476, 486, 504];
   RESUME_ACHIEVEMENTS.forEach((c, idx) => {
@@ -172,7 +154,6 @@ export function buildResumePdfBytes(): Uint8Array {
     y += 12;
   });
 
-  // 4. Educational Attainment
   addSection("Educational Attainment");
   drawText(
     "F2",
@@ -182,7 +163,6 @@ export function buildResumePdfBytes(): Uint8Array {
     `${RESUME_EDUCATION.degree} | ${RESUME_EDUCATION.school} (${RESUME_EDUCATION.years}) – ${RESUME_EDUCATION.honor}`
   );
 
-  // Stream object (object 6)
   const streamEncoder = new TextEncoder();
   const streamBytes = streamEncoder.encode(stream);
   const streamObj = `<< /Length ${streamBytes.length} >>\nstream\n${stream}endstream`;

@@ -178,14 +178,12 @@ export default function DynamicIsland() {
   const [activeTab, setActiveTab] = useState<"media" | "chats" | "updates" | "focus" | "hub">("media");
   const [recentNotification, setRecentNotification] = useState<typeof notification | null>(null);
 
-  // Incoming live chat pop banner state
   const [recentChatMessage, setRecentChatMessage] = useState<{ sender: string; text: string } | null>(null);
   const [chatMessages, setChatMessages] = useState<ChatSnippet[]>([]);
   const [quickChatInput, setQuickChatInput] = useState("");
   const [onlineCount, setOnlineCount] = useState(2);
   const chatPopTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  // User's own active reactions (msgId -> reaction canonical key)
   const [userReactions, setUserReactions] = useState<Record<string, string>>(() => {
     try {
       return JSON.parse(localStorage.getItem("os_chat_user_reactions") || "{}");
@@ -194,7 +192,6 @@ export default function DynamicIsland() {
     }
   });
 
-  // Sync userReactions with storage events across tabs/windows
   useEffect(() => {
     const onStorage = (e: StorageEvent) => {
       if (e.key === "os_chat_user_reactions" && e.newValue) {
@@ -207,30 +204,25 @@ export default function DynamicIsland() {
     return () => window.removeEventListener("storage", onStorage);
   }, []);
 
-  // Queue peek in Media Tab
   const showQueuePeekState = useState(false);
   const [showQueuePeek, setShowQueuePeek] = showQueuePeekState;
 
-  // Updates state
   const [updateFilter, setUpdateFilter] = useState<"all" | "feature" | "fix">("all");
   const [prSearchQuery, setPrSearchQuery] = useState("");
   const [isCheckingUpdates, setIsCheckingUpdates] = useState(false);
 
-  // Focus & Timer state
   const [focusMode, setFocusMode] = useState<"timer" | "stopwatch">("timer");
   const [timerSeconds, setTimerSeconds] = useState<number | null>(null);
   const [timerRunning, setTimerRunning] = useState(false);
-  const [timerInitial, setTimerInitial] = useState(1500); // 25 mins default
+  const [timerInitial, setTimerInitial] = useState(1500);
   const [stopwatchSeconds, setStopwatchSeconds] = useState(0);
   const [stopwatchRunning, setStopwatchRunning] = useState(false);
 
-  // Ambient sound generator state
   const [activeAmbient, setActiveAmbient] = useState<AmbientType>(null);
   const ambientAudioCtxRef = useRef<AudioContext | null>(null);
   const ambientSourceRef = useRef<AudioBufferSourceNode | null>(null);
   const ambientGainRef = useRef<GainNode | null>(null);
 
-  // Quick Scratchpad memo in Hub tab
   const [quickMemo, setQuickMemo] = useState(() => {
     try {
       return localStorage.getItem("os_quick_memo") || "";
@@ -242,7 +234,6 @@ export default function DynamicIsland() {
   const containerRef = useRef<HTMLDivElement>(null);
   const hoverTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  // Socket listener for real-time chat messages, reactions, removal & presence in the Dynamic Island
   useEffect(() => {
     let socket: any = null;
     try {
@@ -257,7 +248,6 @@ export default function DynamicIsland() {
 
       const curSession = getChatSession();
 
-      // Sync userReactions from history
       setUserReactions((prev) => {
         const merged = { ...prev };
         for (const h of history) {
@@ -297,7 +287,6 @@ export default function DynamicIsland() {
       setChatMessages(formatted);
     };
 
-    // If cache already has data, load it immediately
     const cached = getCachedChatInit();
     if (cached) {
       syncHistory(cached.history, cached.online);
@@ -335,7 +324,6 @@ export default function DynamicIsland() {
       };
 
       setChatMessages((prev) => {
-        // If an optimistic temp message exists, replace it
         const tempIdx = prev.findIndex(
           (m) =>
             (msg.tempId && m.id === msg.tempId) ||
@@ -347,7 +335,6 @@ export default function DynamicIsland() {
           return copy;
         }
 
-        // If message already exists by id, replace it
         const existingIdx = prev.findIndex((m) => m.id === snippet.id);
         if (existingIdx !== -1) {
           const copy = [...prev];
@@ -355,11 +342,9 @@ export default function DynamicIsland() {
           return copy;
         }
 
-        // Otherwise append and keep latest 8
         return [...prev.slice(-7), snippet];
       });
 
-      // Pop the Island with the incoming message if not from current user and not removed
       if (!isFromMe && !isRemoved) {
         setRecentChatMessage({ sender: snippet.name, text: snippet.text });
         if (chatPopTimerRef.current) clearTimeout(chatPopTimerRef.current);
@@ -451,7 +436,6 @@ export default function DynamicIsland() {
     };
   }, []);
 
-  // Catch system notifications and flash the Island, strictly clearing within 5 seconds
   useEffect(() => {
     if (!notification) {
       setRecentNotification(null);
@@ -460,7 +444,6 @@ export default function DynamicIsland() {
 
     setRecentNotification(notification);
 
-    // Guaranteed to auto-dismiss within 5 seconds (5000ms max)
     const duration = Math.min(5000, Math.max(1500, notification.durationMs || 4000));
 
     const timer = setTimeout(() => {
@@ -473,7 +456,6 @@ export default function DynamicIsland() {
     return () => clearTimeout(timer);
   }, [notification, dismissNotification]);
 
-  // Countdown timer logic
   useEffect(() => {
     if (!timerRunning || timerSeconds === null) return;
     if (timerSeconds <= 0) {
@@ -489,7 +471,6 @@ export default function DynamicIsland() {
     return () => clearInterval(interval);
   }, [timerRunning, timerSeconds, notify]);
 
-  // Stopwatch timer logic
   useEffect(() => {
     if (!stopwatchRunning) return;
     const interval = setInterval(() => {
@@ -498,7 +479,6 @@ export default function DynamicIsland() {
     return () => clearInterval(interval);
   }, [stopwatchRunning]);
 
-  // Web Audio ambient sound synthesizer
   const stopAmbient = useCallback(() => {
     try {
       if (ambientSourceRef.current) {
@@ -528,7 +508,6 @@ export default function DynamicIsland() {
       const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
       const data = buffer.getChannelData(0);
 
-      // Generate pink/brownian noise for realistic rain / waves
       let lastOut = 0.0;
       for (let i = 0; i < bufferSize; i++) {
         const white = Math.random() * 2 - 1;
@@ -542,7 +521,6 @@ export default function DynamicIsland() {
           lastOut = (lastOut + 0.03 * white) / 1.03;
           data[i] = lastOut * 2.5;
         } else {
-          // White noise
           data[i] = white * 0.15;
         }
       }
@@ -571,14 +549,12 @@ export default function DynamicIsland() {
     }
   }, [stopAmbient]);
 
-  // Clean up ambient audio on unmount
   useEffect(() => {
     return () => {
       stopAmbient();
     };
   }, [stopAmbient]);
 
-  // Click outside listener to collapse pinned island
   useEffect(() => {
     if (!isPinned) return;
     const handleOutsideClick = (e: MouseEvent | TouchEvent) => {
@@ -607,11 +583,9 @@ export default function DynamicIsland() {
     setDynamicIslandExpanded(isExpanded);
   }, [isExpanded, setDynamicIslandExpanded]);
 
-  // Active top window title
   const activeWin = windows.filter((w) => !w.minimized).sort((a, b) => b.z - a.z)[0];
   const activeAppTitle = activeWin ? activeWin.title : "Portfolio OS";
 
-  // Format seconds to mm:ss
   const formatTime = (secs: number) => {
     const m = Math.floor(secs / 60);
     const s = Math.floor(secs % 60);
@@ -649,7 +623,6 @@ export default function DynamicIsland() {
     setRecentNotification(null);
   };
 
-  // Send quick reply directly from Dynamic Island
   const handleSendQuickChat = (e: React.FormEvent) => {
     e.preventDefault();
     if (!quickChatInput.trim()) return;
@@ -702,7 +675,6 @@ export default function DynamicIsland() {
     }
   };
 
-  // Quick emoji react to chat message
   const handleQuickReact = (msgId: string, rawKey: string) => {
     if (systemSounds) soundFx.playPop();
     const canonicalKey = UNICODE_TO_KEY[rawKey] || rawKey;
@@ -712,7 +684,6 @@ export default function DynamicIsland() {
 
     if (currentReaction) {
       if (currentReaction === canonicalKey) {
-        // Toggle off existing reaction
         setUserReactions((prev) => {
           const next = { ...prev };
           delete next[msgId];
@@ -745,7 +716,6 @@ export default function DynamicIsland() {
         );
         return;
       } else {
-        // Switching reaction: remove old, then add new
         const oldKey = currentReaction;
         const oldUnicode = KEY_TO_UNICODE[oldKey] || oldKey;
         try {
@@ -790,7 +760,6 @@ export default function DynamicIsland() {
       }
     }
 
-    // New reaction
     setUserReactions((prev) => {
       const next = { ...prev, [msgId]: canonicalKey };
       try {
@@ -844,15 +813,8 @@ export default function DynamicIsland() {
   const isMac = osMode === "mac";
   const hasActiveWindow = windows.some((w) => !w.minimized);
 
-  // Responsive positioning:
-  // - macOS & Mobile: centered seamlessly inside the top MenuBar / status cutout at top-0.5 sm:top-1
-  // - Windows: floating at top-2 sm:top-2.5
   const topPosition = isMac ? "top-0.5 sm:top-1" : "top-2 sm:top-2.5";
 
-  // Optical centering:
-  // - When expanded or on desktop or when an active window covers MenuBar: center horizontally (left-1/2)
-  // - On mobile desktop view with MenuBar visible: shift slightly left into the empty gap between the
-  //   left </> logo and the right button cluster (left-[calc(50%-64px)]) so it never covers right buttons.
   const horizontalPosition = isExpanded
     ? "left-1/2 -translate-x-1/2"
     : isMobile && !hasActiveWindow && isMac
@@ -887,7 +849,6 @@ export default function DynamicIsland() {
       >
         <AnimatePresence mode="wait">
           {!isExpanded ? (
-            /* ================= COMPACT PILL STATE (Clean Minimal Hardware Pill) ================= */
             <motion.div
               key="compact"
               initial={{ opacity: 0, scale: 0.95 }}
@@ -896,7 +857,6 @@ export default function DynamicIsland() {
               transition={{ duration: 0.15 }}
               className="flex items-center justify-between w-full h-full gap-2 sm:gap-2.5"
             >
-              {/* 1. Live Notification Banner */}
               {recentNotification ? (
                 <div
                   onClick={handleDismissNotification}
@@ -920,7 +880,6 @@ export default function DynamicIsland() {
                   >
                     <GIconClose size={9} />
                   </button>
-                  {/* Subtle 5-second countdown progress bar */}
                   <div className="absolute -bottom-1 left-0 right-0 h-[1.5px] bg-white/10 rounded-full overflow-hidden pointer-events-none">
                     <div
                       className="h-full bg-emerald-400 opacity-80"
@@ -931,7 +890,6 @@ export default function DynamicIsland() {
                   </div>
                 </div>
               ) : recentChatMessage ? (
-                /* 2. Incoming Live Chat Pop (Pops for 4s on message arrival) */
                 <div
                   onClick={(e) => {
                     e.stopPropagation();
@@ -951,7 +909,6 @@ export default function DynamicIsland() {
                   </span>
                 </div>
               ) : timerRunning && timerSeconds !== null ? (
-                /* 3. Timer Running State */
                 <div className="flex items-center gap-1.5">
                   <span className="w-2 h-2 rounded-full bg-amber-400 animate-pulse shrink-0" />
                   <span className="text-[11px] font-mono font-semibold text-amber-300">
@@ -959,7 +916,6 @@ export default function DynamicIsland() {
                   </span>
                 </div>
               ) : stopwatchRunning ? (
-                /* Stopwatch Running */
                 <div className="flex items-center gap-1.5">
                   <span className="w-2 h-2 rounded-full bg-cyan-400 animate-pulse shrink-0" />
                   <span className="text-[11px] font-mono font-semibold text-cyan-300">
@@ -967,7 +923,6 @@ export default function DynamicIsland() {
                   </span>
                 </div>
               ) : track && playing ? (
-                /* 4. Music Playing State (iPhone Style: No overflowing text on mobile!) */
                 <>
                   <div className="flex items-center gap-1.5 min-w-0">
                     <div className="w-4 h-4 rounded-full overflow-hidden border border-white/20 shrink-0 animate-[spin_6s_linear_infinite]">
@@ -982,7 +937,6 @@ export default function DynamicIsland() {
                   </div>
                 </>
               ) : track ? (
-                /* 5. Music Paused State */
                 <>
                   <div className="flex items-center gap-1.5 min-w-0">
                     <div className="w-3.5 h-3.5 rounded-md overflow-hidden border border-white/15 shrink-0 opacity-80">
@@ -995,7 +949,6 @@ export default function DynamicIsland() {
                   <GIconMusic size={11} className="text-white/40 shrink-0" />
                 </>
               ) : unreadChatCount > 0 ? (
-                /* 6. Unread Chat Badge */
                 <div className="flex items-center gap-1.5">
                   <GIconChats size={11} className="text-sky-400 shrink-0" />
                   <span className="text-[10px] font-semibold text-sky-300">
@@ -1003,7 +956,6 @@ export default function DynamicIsland() {
                   </span>
                 </div>
               ) : (
-                /* 7. Default Idle State (Minimal hardware cutout capsule, NO green dot) */
                 <div className="flex items-center gap-1.5 min-w-0">
                   {isMac ? (
                     <GIconCode size={11} className="text-accent shrink-0" />
@@ -1017,7 +969,6 @@ export default function DynamicIsland() {
               )}
             </motion.div>
           ) : (
-            /* ================= EXPANDED CARD STATE (Organized Multi-Hub) ================= */
             <motion.div
               key="expanded"
               initial={{ opacity: 0, y: -6 }}
@@ -1026,11 +977,8 @@ export default function DynamicIsland() {
               transition={{ duration: 0.2 }}
               className="space-y-3 cursor-default"
             >
-              {/* Organized Top Navigation Bar with Segmented Control */}
               <div className="flex items-center justify-between gap-2 pb-1.5 border-b border-white/10">
-                {/* Unified Segmented Tab Bar */}
                 <div className="flex items-center gap-1 bg-white/[0.06] p-1 rounded-2xl border border-white/10 flex-1 overflow-x-auto no-scrollbar shadow-inner">
-                  {/* Media Tab */}
                   <button
                     type="button"
                     onClick={() => {
@@ -1047,7 +995,6 @@ export default function DynamicIsland() {
                     <span>Media</span>
                   </button>
 
-                  {/* Chats Tab */}
                   <button
                     type="button"
                     onClick={() => {
@@ -1069,7 +1016,6 @@ export default function DynamicIsland() {
                     )}
                   </button>
 
-                  {/* Updates Tab */}
                   <button
                     type="button"
                     onClick={() => {
@@ -1086,7 +1032,6 @@ export default function DynamicIsland() {
                     <span>Updates</span>
                   </button>
 
-                  {/* Focus Tab */}
                   <button
                     type="button"
                     onClick={() => {
@@ -1103,7 +1048,6 @@ export default function DynamicIsland() {
                     <span>Focus</span>
                   </button>
 
-                  {/* Hub Tab */}
                   <button
                     type="button"
                     onClick={() => {
@@ -1121,7 +1065,6 @@ export default function DynamicIsland() {
                   </button>
                 </div>
 
-                {/* Symmetrical Frosted Close Button */}
                 <button
                   type="button"
                   onClick={() => {
@@ -1136,7 +1079,6 @@ export default function DynamicIsland() {
                 </button>
               </div>
 
-              {/* ================= TAB 1: MEDIA PLAYER & QUEUE PEEK ================= */}
               {activeTab === "media" && (
                 <div className="space-y-3">
                   {track ? (
@@ -1170,7 +1112,6 @@ export default function DynamicIsland() {
                         </div>
                       </div>
 
-                      {/* Scrubber Progress Bar */}
                       <div className="space-y-1">
                         <div
                           className="h-1.5 bg-white/15 rounded-full overflow-hidden cursor-pointer relative"
@@ -1191,7 +1132,6 @@ export default function DynamicIsland() {
                         </div>
                       </div>
 
-                      {/* Playback Controls & Volume */}
                       <div className="flex items-center justify-between pt-0.5">
                         <div className="flex items-center gap-1.5">
                           <button
@@ -1229,7 +1169,6 @@ export default function DynamicIsland() {
                           </button>
                         </div>
 
-                        {/* Interactive Volume Slider */}
                         <div className="flex items-center gap-2 bg-white/5 px-2.5 py-1.5 rounded-xl border border-white/10">
                           <GIconVolume size={13} className="text-white/50 shrink-0" />
                           <input
@@ -1244,7 +1183,6 @@ export default function DynamicIsland() {
                         </div>
                       </div>
 
-                      {/* Next Up Queue Peek */}
                       {showQueuePeek && (
                         <div className="pt-2 border-t border-white/10 space-y-1 max-h-36 overflow-y-auto thin-scroll">
                           <div className="text-[10px] font-semibold uppercase tracking-wider text-white/40 px-1">
@@ -1291,12 +1229,9 @@ export default function DynamicIsland() {
                 </div>
               )}
 
-              {/* ================= TAB 2: CHATS & ORGANIZED IPHONE COMPOSER ================= */}
               {activeTab === "chats" && (
                 <div className="space-y-2.5">
-                  {/* Clean Sub-header (NO GREEN DOT) */}
                   <div className="flex items-center justify-between pb-1 border-b border-white/5">
-                    {/* Organized visitor count badge */}
                     <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/5 border border-white/10 text-xs">
                       <GIconPersons size={12} className="text-white/60" />
                       <span className="font-semibold text-white/90">
@@ -1332,7 +1267,6 @@ export default function DynamicIsland() {
                     </div>
                   </div>
 
-                  {/* Recent Messages Stream with reactions */}
                   <div className="space-y-2 max-h-[200px] overflow-y-auto thin-scroll pr-1">
                     {chatMessages.length > 0 ? (
                       chatMessages.map((msg) => {
@@ -1379,7 +1313,6 @@ export default function DynamicIsland() {
                                 {msg.text}
                               </p>
 
-                              {/* Live Reactions Summary Badges */}
                               {reactionEntries.length > 0 && (
                                 <div className="flex flex-wrap items-center gap-1 mt-1.5">
                                   {reactionEntries.map(([key, count]) => {
@@ -1405,7 +1338,6 @@ export default function DynamicIsland() {
                                 </div>
                               )}
 
-                              {/* Quick Emoji Reaction Action Bar */}
                               {!msg.removed && (
                                 <div className="flex items-center gap-1 mt-1.5 pt-1 border-t border-white/5 opacity-60 group-hover:opacity-100 transition-opacity">
                                   <span className="text-[9px] text-white/35 font-medium mr-0.5">React:</span>
@@ -1446,7 +1378,6 @@ export default function DynamicIsland() {
                     )}
                   </div>
 
-                  {/* Organized Unified iMessage Capsule Composer */}
                   <form onSubmit={handleSendQuickChat} className="pt-1">
                     <div className="rounded-full bg-white/[0.08] hover:bg-white/[0.12] focus-within:bg-white/[0.12] border border-white/15 focus-within:border-accent p-1 pl-3.5 flex items-center gap-2 transition-all shadow-inner">
                       <input
@@ -1469,7 +1400,6 @@ export default function DynamicIsland() {
                 </div>
               )}
 
-              {/* ================= TAB 3: UPDATES & REAL PR FEED ================= */}
               {activeTab === "updates" && (
                 <div className="space-y-2.5">
                   <div className="flex items-center justify-between pb-1 border-b border-white/5">
@@ -1507,7 +1437,6 @@ export default function DynamicIsland() {
                     </div>
                   </div>
 
-                  {/* Search Bar + Filter Pills */}
                   <div className="space-y-1.5">
                     <div className="flex items-center gap-1.5 bg-white/5 border border-white/10 rounded-xl px-2.5 py-1 text-xs">
                       <GIconSearch size={11} className="text-white/40 shrink-0" />
@@ -1541,7 +1470,6 @@ export default function DynamicIsland() {
                     </div>
                   </div>
 
-                  {/* PR Changelog Cards */}
                   <div className="space-y-1.5 max-h-[160px] overflow-y-auto thin-scroll pr-1">
                     {filteredUpdates.map((u) => (
                       <div
@@ -1581,10 +1509,8 @@ export default function DynamicIsland() {
                 </div>
               )}
 
-              {/* ================= TAB 4: FOCUS / STOPWATCH & AMBIENT SOUNDS ================= */}
               {activeTab === "focus" && (
                 <div className="space-y-3">
-                  {/* Focus Sub-mode Switcher */}
                   <div className="flex items-center justify-center gap-1 bg-white/5 p-0.5 rounded-xl border border-white/10 max-w-[200px] mx-auto">
                     <button
                       type="button"
@@ -1608,7 +1534,6 @@ export default function DynamicIsland() {
 
                   {focusMode === "timer" ? (
                     <>
-                      {/* Big Digital Countdown */}
                       <div className="flex flex-col items-center justify-center py-1 space-y-1">
                         <div className="text-3xl sm:text-4xl font-mono font-bold tracking-tight text-white drop-shadow-md">
                           {timerSeconds !== null ? formatTime(timerSeconds) : formatTime(timerInitial)}
@@ -1618,7 +1543,6 @@ export default function DynamicIsland() {
                         </div>
                       </div>
 
-                      {/* Presets Grid */}
                       <div className="grid grid-cols-4 gap-1.5">
                         {[
                           { label: "5m", sec: 300, sub: "Quick" },
@@ -1647,7 +1571,6 @@ export default function DynamicIsland() {
                         ))}
                       </div>
 
-                      {/* Controls */}
                       <div className="flex items-center justify-center gap-2 pt-0.5">
                         <button
                           type="button"
@@ -1678,7 +1601,6 @@ export default function DynamicIsland() {
                     </>
                   ) : (
                     <>
-                      {/* Stopwatch Display */}
                       <div className="flex flex-col items-center justify-center py-2 space-y-1">
                         <div className="text-3xl sm:text-4xl font-mono font-bold tracking-tight text-cyan-300 drop-shadow-md">
                           {formatTime(stopwatchSeconds)}
@@ -1715,7 +1637,6 @@ export default function DynamicIsland() {
                     </>
                   )}
 
-                  {/* Ambient Focus Sounds Selector */}
                   <div className="pt-2 border-t border-white/10 space-y-1.5">
                     <div className="flex items-center justify-between text-[10px] text-white/50 px-1 font-semibold uppercase tracking-wider">
                       <span>Ambient Focus Atmosphere</span>
@@ -1759,10 +1680,8 @@ export default function DynamicIsland() {
                 </div>
               )}
 
-              {/* ================= TAB 5: VITALS, SHORTCUTS & QUICK MEMO ================= */}
               {activeTab === "hub" && (
                 <div className="space-y-3">
-                  {/* System Vitals Bar */}
                   <div className="p-2.5 rounded-2xl bg-white/5 border border-white/10 space-y-2">
                     <div className="flex items-center justify-between text-[10px] font-semibold uppercase tracking-wider text-white/50">
                       <span>System Vitals</span>
@@ -1785,7 +1704,6 @@ export default function DynamicIsland() {
                     </div>
                   </div>
 
-                  {/* System Controls Bar */}
                   <div className="grid grid-cols-4 gap-1.5">
                     <button
                       type="button"
@@ -1844,7 +1762,6 @@ export default function DynamicIsland() {
                     </button>
                   </div>
 
-                  {/* Quick Scratchpad Note */}
                   <div className="space-y-1">
                     <div className="flex items-center justify-between text-[10px] font-semibold uppercase tracking-wider text-white/40 px-0.5">
                       <span>Quick Scratchpad</span>
@@ -1864,7 +1781,6 @@ export default function DynamicIsland() {
                     />
                   </div>
 
-                  {/* Quick App Launchers Grid */}
                   <div>
                     <div className="text-[10px] font-semibold uppercase tracking-wider text-white/40 mb-1 px-0.5">
                       Launch Applications

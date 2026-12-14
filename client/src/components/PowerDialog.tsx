@@ -49,7 +49,6 @@ export default function PowerDialog({ onClose }: PowerDialogProps) {
           transition={{ type: "spring", stiffness: 420, damping: 28 }}
           className="relative bg-[#0d111d] sm:bg-[#0d111d]/98 backdrop-blur-2xl rounded-2xl max-w-sm w-full p-4 sm:p-5 border border-white/20 shadow-[0_24px_80px_rgba(0,0,0,0.85)] text-white space-y-3.5 my-auto origin-center"
         >
-          {/* Header */}
           <div className="flex items-center justify-between border-b border-white/10 pb-3">
             <div className="flex items-center gap-2.5">
               <div className="w-8 h-8 rounded-xl bg-rose-500/20 border border-rose-500/30 flex items-center justify-center text-rose-400">
@@ -71,9 +70,7 @@ export default function PowerDialog({ onClose }: PowerDialogProps) {
             </motion.button>
           </div>
 
-          {/* Options List */}
           <div className="space-y-2">
-            {/* Switch OS Style */}
             <motion.button
               whileHover={{ scale: 1.015, x: 2 }}
               whileTap={{ scale: 0.985 }}
@@ -94,7 +91,6 @@ export default function PowerDialog({ onClose }: PowerDialogProps) {
               </div>
             </motion.button>
 
-            {/* Restart System */}
             <motion.button
               whileHover={{ scale: 1.015, x: 2 }}
               whileTap={{ scale: 0.985 }}
@@ -115,7 +111,6 @@ export default function PowerDialog({ onClose }: PowerDialogProps) {
               </div>
             </motion.button>
 
-            {/* Sleep / Lock Screen */}
             <motion.button
               whileHover={{ scale: 1.015, x: 2 }}
               whileTap={{ scale: 0.985 }}
@@ -136,7 +131,6 @@ export default function PowerDialog({ onClose }: PowerDialogProps) {
               </div>
             </motion.button>
 
-            {/* Shut Down */}
             <motion.button
               whileHover={{ scale: 1.015, x: 2 }}
               whileTap={{ scale: 0.985 }}
@@ -174,7 +168,6 @@ export default function PowerDialog({ onClose }: PowerDialogProps) {
             </motion.button>
           </div>
 
-          {/* Cancel Button */}
           <motion.button
             whileHover={{ scale: 1.01 }}
             whileTap={{ scale: 0.98 }}

@@ -54,7 +54,6 @@ export function getSocket(): Socket {
             state.setUnreadChatCount(0);
           }
         } else {
-          // On brand-new device / first visit, initialize lastReadTs to newest message
           const latestTs = history[history.length - 1]?.ts || Date.now();
           setLastReadChatTs(latestTs);
         }

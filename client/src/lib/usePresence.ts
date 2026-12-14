@@ -2,11 +2,6 @@ import { useEffect, useState } from "react";
 import { getSocket } from "./socket";
 import { API_URL } from "./config";
 
-/**
- * Subscribes to the same Socket.IO connection used by the Chats app to track
- * how many people currently have this portfolio open — genuinely real-time,
- * synced across every connected visitor, not a local fake counter.
- */
 export function usePresence() {
   const [online, setOnline] = useState(null);
   const [connected, setConnected] = useState(false);

@@ -1,6 +1,3 @@
-// A lightweight virtual filesystem powering the Files app.
-// Folders contain children; files either show inline text or deep-link to another app.
-
 export type FileNode =
   | { name: string; type: "folder"; children: FileNode[]; isDefault?: boolean; readOnly?: boolean }
   | { name: string; type: "app-link"; app: string; isDefault?: boolean; readOnly?: boolean }

@@ -46,7 +46,6 @@ export default function DesktopFolderModal() {
   const titleInputRef = useRef<HTMLInputElement>(null);
   const modalCardRef = useRef<HTMLDivElement>(null);
 
-  // Drag-out state
   const [dragState, setDragState] = useState<ModalDragState | null>(null);
   const dragStateRef = useRef<ModalDragState | null>(null);
   const activeAppRef = useRef<DesktopAppItem | null>(null);
@@ -99,7 +98,6 @@ export default function DesktopFolderModal() {
       e.preventDefault();
     }
 
-    // Determine whether cursor is outside the modal boundary
     let isOutside = true;
     if (modalCardRef.current) {
       const rect = modalCardRef.current.getBoundingClientRect();
@@ -144,7 +142,6 @@ export default function DesktopFolderModal() {
         didDragRef.current = false;
       }, 80);
 
-      // Successfully dragged OUT of the folder modal onto the desktop!
       if (wasDragging && draggedApp && curDrag?.isOutsideModal && folder) {
         const dropX = Math.max(16, Math.min(window.innerWidth - 88, e.clientX - 36));
         const dropY = Math.max(44, Math.min(window.innerHeight - 88, e.clientY - 36));
@@ -200,7 +197,6 @@ export default function DesktopFolderModal() {
   return (
     <AnimatePresence>
       <div className="fixed inset-0 z-[1200] bg-black/70 backdrop-blur-xl flex items-center justify-center p-4">
-        {/* Backdrop closes folder when clicked */}
         <div
           className={`absolute inset-0 transition-colors ${
             dragState?.isDragging && dragState.isOutsideModal
@@ -212,7 +208,6 @@ export default function DesktopFolderModal() {
           }}
         />
 
-        {/* Drag-out hint overlay banner */}
         {dragState?.isDragging && (
           <div className="fixed top-6 left-1/2 -translate-x-1/2 px-4 py-2 rounded-full bg-[#0b101c]/90 border border-white/20 text-white font-semibold text-xs shadow-2xl backdrop-blur-2xl z-[1250] pointer-events-none flex items-center gap-2">
             <span
@@ -238,7 +233,6 @@ export default function DesktopFolderModal() {
           transition={{ type: "spring", stiffness: 420, damping: 28 }}
           className="relative w-full max-w-sm sm:max-w-md bg-[#0a0f1d]/95 border border-white/20 rounded-3xl p-5 sm:p-7 shadow-2xl backdrop-blur-2xl z-10 flex flex-col select-none"
         >
-          {/* Header with Editable Folder Name */}
           <div className="flex items-center justify-between pb-3.5 mb-4 border-b border-white/10">
             <div className="flex items-center gap-2 flex-1 min-w-0 pr-2">
               <div className="w-8 h-8 rounded-xl bg-white/10 border border-white/15 flex items-center justify-center text-white/80 shrink-0">
@@ -283,7 +277,6 @@ export default function DesktopFolderModal() {
               )}
             </div>
 
-            {/* Close Button */}
             <button
               onClick={closeFolder}
               className="w-8 h-8 rounded-xl bg-white/10 hover:bg-white/20 active:scale-95 text-white/70 hover:text-white flex items-center justify-center transition cursor-pointer shrink-0"
@@ -293,7 +286,6 @@ export default function DesktopFolderModal() {
             </button>
           </div>
 
-          {/* Grid of Apps in Folder with Drag-out capability */}
           <div className="grid grid-cols-3 sm:grid-cols-4 gap-3 sm:gap-4 py-3 max-h-[50vh] overflow-y-auto thin-scroll justify-items-center">
             {folder.apps.map((a) => {
               const reg = APP_REGISTRY[a.app];
@@ -359,7 +351,6 @@ export default function DesktopFolderModal() {
                     })()}
                   </motion.button>
 
-                  {/* Extract / Move out button */}
                   <button
                     onClick={(e) => {
                       e.stopPropagation();
@@ -379,7 +370,6 @@ export default function DesktopFolderModal() {
             })}
           </div>
 
-          {/* Bottom Actions Bar */}
           <div className="pt-4 mt-2 border-t border-white/10 flex items-center justify-between gap-2 text-xs">
             <button
               onClick={() => ungroupFolder(folder.id)}
@@ -391,7 +381,6 @@ export default function DesktopFolderModal() {
             </button>
 
             <div className="flex items-center gap-2">
-              {/* Add App Menu */}
               {availableAppsToAdd.length > 0 && (
                 <div className="relative">
                   <button
@@ -441,7 +430,6 @@ export default function DesktopFolderModal() {
         </motion.div>
       </div>
 
-      {/* Floating Drag Clone: Follows cursor when user drags an app out of the group */}
       {dragState?.isDragging &&
         typeof document !== "undefined" &&
         createPortal(

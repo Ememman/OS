@@ -22,7 +22,6 @@ type Direction = "UP" | "DOWN" | "LEFT" | "RIGHT";
 
 const GRID_SIZE = 20;
 
-// Re-tuned, balanced game speeds so the snake is comfortable and responsive
 const SPEEDS = [
   { label: "Relaxed", ms: 165 },
   { label: "Classic", ms: 125 },
@@ -39,7 +38,6 @@ function getRandomPosition(snake: Point[]): Point {
   }
 }
 
-// Procedural Retro 8-bit Audio Engine
 function useSnakeAudio(enabled: boolean) {
   const ctxRef = useRef<AudioContext | null>(null);
 
@@ -114,7 +112,7 @@ export default function SnakeRetro({
   const [hasStarted, setHasStarted] = useState(false);
   const [confirmEndOpen, setConfirmEndOpen] = useState(false);
   const [score, setScore] = useState(0);
-  const [speedIdx, setSpeedIdx] = useState(1); // Default to Classic (125ms)
+  const [speedIdx, setSpeedIdx] = useState(1);
   const [soundOn, setSoundOn] = useState(() => localStorage.getItem("os_snake_sound") !== "off");
 
   const [bestScore, setBestScore] = useState<number>(() => {
@@ -248,7 +246,6 @@ export default function SnakeRetro({
     resetGame();
   }, [hasStarted, isGameOver, resetGame]);
 
-  // Keyboard controls
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (confirmEndOpen || externalPaused) return;
@@ -271,7 +268,6 @@ export default function SnakeRetro({
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [changeDirection, isGameOver, resetGame, hasStarted, confirmEndOpen, externalPaused]);
 
-  // Main game loop interval
   useEffect(() => {
     if (!hasStarted || isPaused || isGameOver || externalPaused) return;
 
@@ -290,7 +286,6 @@ export default function SnakeRetro({
           case "RIGHT": head.x += 1; break;
         }
 
-        // Wall collision check
         if (head.x < 0 || head.x >= GRID_SIZE || head.y < 0 || head.y >= GRID_SIZE) {
           sfx.crash();
           if (typeof navigator !== "undefined" && navigator.vibrate) {
@@ -300,7 +295,6 @@ export default function SnakeRetro({
           return prevSnake;
         }
 
-        // Self collision check
         if (prevSnake.some((segment) => segment.x === head.x && segment.y === head.y)) {
           sfx.crash();
           if (typeof navigator !== "undefined" && navigator.vibrate) {
@@ -312,7 +306,6 @@ export default function SnakeRetro({
 
         const newSnake = [head, ...prevSnake];
 
-        // Check food collision
         if (head.x === food.x && head.y === food.y) {
           sfx.eat();
           if (typeof navigator !== "undefined" && navigator.vibrate) {
@@ -330,7 +323,6 @@ export default function SnakeRetro({
 
           setFood(getRandomPosition(newSnake));
 
-          // 25% chance to spawn golden bonus apple
           if (Math.random() < 0.25 && !goldenFood) {
             setGoldenFood(getRandomPosition(newSnake));
           }
@@ -390,7 +382,6 @@ export default function SnakeRetro({
 
   return (
     <div className="flex flex-col items-center justify-start p-3 sm:p-4 pb-12 sm:pb-16 text-white select-none max-w-md mx-auto min-h-full overflow-y-auto thin-scroll space-y-2.5">
-      {/* Top Header & Stats */}
       <div className="w-full max-w-[min(88vw,340px,44vh)] flex items-center justify-between pb-2 mb-1 border-b border-white/10 shrink-0">
         <div className="flex items-center gap-2">
           <div className="px-2.5 py-1 rounded-xl bg-white/5 border border-white/10 text-xs">
@@ -404,7 +395,6 @@ export default function SnakeRetro({
         </div>
 
         <div className="flex items-center gap-1.5">
-          {/* Sound Toggle */}
           <button
             onClick={() => setSoundOn(!soundOn)}
             className="p-1 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-white/70 hover:text-white transition cursor-pointer"
@@ -413,7 +403,6 @@ export default function SnakeRetro({
             {soundOn ? <GIconVolume size={14} /> : <GIconVolumeMute size={14} className="text-white/40" />}
           </button>
 
-          {/* End / Restart Game */}
           <button
             onClick={requestEndGame}
             className="p-1 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-white/70 hover:text-white transition cursor-pointer"
@@ -422,7 +411,6 @@ export default function SnakeRetro({
             <GIconRotateRight size={14} />
           </button>
 
-          {/* Speed Level Selector */}
           <div className="flex items-center gap-0.5 bg-white/5 p-0.5 rounded-xl border border-white/10 text-[10px]">
             {SPEEDS.map((s, idx) => (
               <button
@@ -444,7 +432,6 @@ export default function SnakeRetro({
         </div>
       </div>
 
-      {/* Main Board Canvas Grid */}
       <div
         onTouchStart={handleTouchStart}
         onTouchEnd={handleTouchEnd}
@@ -456,7 +443,6 @@ export default function SnakeRetro({
         }}
       >
         <div className="relative w-full h-full">
-          {/* Normal Apple Food */}
           <div
             className="absolute p-[1px] flex items-center justify-center animate-pulse pointer-events-none"
             style={{
@@ -469,7 +455,6 @@ export default function SnakeRetro({
             <div className="w-4/5 h-4/5 rounded-full bg-rose-500 shadow-md shadow-rose-500/70 border border-rose-300" />
           </div>
 
-          {/* Golden Bonus Food */}
           {goldenFood && (
             <div
               className="absolute p-[1px] flex items-center justify-center animate-bounce pointer-events-none"
@@ -484,7 +469,6 @@ export default function SnakeRetro({
             </div>
           )}
 
-          {/* Snake Body Segments */}
           {snake.slice(1).map((s, idx) => (
             <div
               key={idx}
@@ -501,7 +485,6 @@ export default function SnakeRetro({
             </div>
           ))}
 
-          {/* Snake Head with Directional Eyes */}
           {snake[0] && (
             <div
               className="absolute p-[0.5px] z-10 pointer-events-none transform-gpu"
@@ -533,7 +516,6 @@ export default function SnakeRetro({
           )}
         </div>
 
-        {/* Start Overlay */}
         {!hasStarted && (
           <div className="absolute inset-0 bg-black/80 backdrop-blur-sm flex flex-col items-center justify-center p-4 text-center z-20">
             <h3 className="font-display text-2xl font-black text-white mb-1">Snake Retro</h3>
@@ -552,7 +534,6 @@ export default function SnakeRetro({
           </div>
         )}
 
-        {/* Game Over Overlay */}
         {isGameOver && (
           <div className="absolute inset-0 bg-black/85 backdrop-blur-md flex flex-col items-center justify-center p-4 text-center animate-in fade-in z-20">
             <h3 className="text-xl font-black text-rose-400 mb-1">Crash!</h3>
@@ -603,7 +584,6 @@ export default function SnakeRetro({
           </div>
         )}
 
-        {/* Pause Overlay */}
         {isPaused && !isGameOver && hasStarted && !confirmEndOpen && (
           <div className="absolute inset-0 bg-black/75 backdrop-blur-xs flex flex-col items-center justify-center p-4 z-20">
             <span className="text-sm font-bold tracking-widest uppercase text-white/90">Paused</span>
@@ -625,7 +605,6 @@ export default function SnakeRetro({
         )}
       </div>
 
-      {/* On-Screen D-Pad for Mobile & Touch Controls */}
       <div className="mt-1 flex flex-col items-center gap-1 shrink-0 pb-2">
         <button
           onClick={() => changeDirection("UP")}

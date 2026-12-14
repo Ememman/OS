@@ -27,7 +27,6 @@ export const PRESET_SEEDS: Record<string, string[]> = {
   thumbs: ["Calm", "Happy", "Chill", "Wink", "Cheer", "Zen"],
 };
 
-// Cache style instances
 const styleInstances: Record<string, Style<any>> = {
   lorelei: new Style(loreleiJson as any),
   bottts: new Style(botttsJson as any),
@@ -36,13 +35,8 @@ const styleInstances: Record<string, Style<any>> = {
   thumbs: new Style(thumbsJson as any),
 };
 
-// In-memory cache for generated data URIs
 const avatarCache = new Map<string, string>();
 
-/**
- * Generate an avatar SVG data URI using @dicebear/core and @dicebear/styles.
- * Falls back to the official DiceBear HTTP API if needed.
- */
 export function generateAvatarDataUri(style: string, seed: string): string {
   const cleanStyle = style.toLowerCase().trim() || "lorelei";
   const cleanSeed = (seed || "guest").trim();
@@ -62,7 +56,6 @@ export function generateAvatarDataUri(style: string, seed: string): string {
       avatarCache.set(cacheKey, dataUri);
       return dataUri;
     } catch {
-      // Fallback below
     }
   }
 
@@ -71,9 +64,6 @@ export function generateAvatarDataUri(style: string, seed: string): string {
   return fallbackUri;
 }
 
-/**
- * Resolves any avatar string (URL, data URI, or "style:seed" notation) into an image src.
- */
 export function resolveAvatarSrc(avatarStr?: string, fallbackSeed = "guest"): string {
   if (!avatarStr || !avatarStr.trim()) {
     return generateAvatarDataUri("lorelei", fallbackSeed);
@@ -81,18 +71,15 @@ export function resolveAvatarSrc(avatarStr?: string, fallbackSeed = "guest"): st
 
   const trimmed = avatarStr.trim();
 
-  // If it's already an HTTP URL or data URI, return as-is
   if (trimmed.startsWith("http://") || trimmed.startsWith("https://") || trimmed.startsWith("data:image/")) {
     return trimmed;
   }
 
-  // Format: "style:seed"
   if (trimmed.includes(":")) {
     const [style, ...seedParts] = trimmed.split(":");
     const seed = seedParts.join(":");
     return generateAvatarDataUri(style, seed || fallbackSeed);
   }
 
-  // If it's an emoji or plain word, default to lorelei style with that as seed
   return generateAvatarDataUri("lorelei", trimmed);
 }

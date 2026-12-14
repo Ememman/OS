@@ -502,7 +502,6 @@ export default function Resume() {
   const [copiedEmail, setCopiedEmail] = useState(false);
   const [copiedPhone, setCopiedPhone] = useState(false);
 
-  // Quick message form
   const [contactName, setContactName] = useState("");
   const [contactEmail, setContactEmail] = useState("");
   const [contactSubject, setContactSubject] = useState("Project Collaboration");
@@ -589,9 +588,7 @@ export default function Resume() {
   return (
     <>
       <div className="resume-screen-ui h-full overflow-y-auto thin-scroll bg-[#0a0d14] text-white select-none flex flex-col">
-      {/* Executive Header */}
       <div className="p-4 sm:p-5 border-b border-white/10 bg-gradient-to-b from-white/[0.04] to-transparent shrink-0 space-y-3">
-        {/* Top Bar: Name & Badges on Left, Action CTAs on Right */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="min-w-0">
             <h1 className="font-display text-xl sm:text-2xl font-bold tracking-tight text-white/95 whitespace-nowrap">
@@ -609,9 +606,7 @@ export default function Resume() {
             </div>
           </div>
 
-          {/* Action CTAs: Beautifully aligned grid on mobile, sleek flex row on desktop */}
           <div className="grid grid-cols-2 sm:flex sm:items-center gap-2 shrink-0 w-full sm:w-auto">
-            {/* GitHub Button */}
             <a
               href={GITHUB_URL}
               target="_blank"
@@ -624,7 +619,6 @@ export default function Resume() {
               <GIconExternalLink size={9} className="opacity-60 shrink-0" />
             </a>
 
-            {/* LinkedIn Button */}
             <a
               href={LINKEDIN_URL}
               target="_blank"
@@ -637,7 +631,6 @@ export default function Resume() {
               <GIconExternalLink size={9} className="opacity-60 shrink-0" />
             </a>
 
-            {/* Print Résumé Button */}
             <button
               onClick={handlePrint}
               className="h-9 px-3 text-xs font-semibold rounded-xl bg-white/8 hover:bg-white/12 border border-white/12 text-white/90 hover:text-white inline-flex items-center justify-center gap-1.5 whitespace-nowrap transition-all active:scale-95 cursor-pointer shadow-sm"
@@ -647,7 +640,6 @@ export default function Resume() {
               <span>Print Résumé</span>
             </button>
 
-            {/* Download PDF Button */}
             <button
               onClick={handleDownloadPdf}
               className="h-9 px-3.5 text-xs font-semibold rounded-xl bg-accent text-white inline-flex items-center justify-center gap-1.5 whitespace-nowrap shadow-sm shadow-accent/25 hover:brightness-110 active:scale-95 transition-all cursor-pointer"
@@ -659,20 +651,16 @@ export default function Resume() {
           </div>
         </div>
 
-        {/* Bio Paragraph: Full Width */}
         <p className="text-xs sm:text-sm text-white/75 font-medium leading-relaxed max-w-4xl">
           Technical Support Engineer at Dowinn Group &amp; Full-Stack Developer · Test Automation (Playwright, Appium, Cypress) &amp; Front-End Development (Next.js, React, TypeScript, TanStack Query, Tailwind CSS).
         </p>
 
-        {/* Quick Contact & Profile Pills: Full Width Horizontal Row */}
         <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 text-xs">
-          {/* Location */}
           <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white/5 border border-white/8 text-white/75 text-[11px] sm:text-xs">
             <GIconMapPin size={12} className="text-accent shrink-0" />
             <span>{LOCATION}</span>
           </span>
 
-          {/* Phone */}
           <button
             onClick={copyPhone}
             className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white/5 border border-white/8 hover:border-emerald-400/40 hover:bg-emerald-500/10 text-white/80 hover:text-white transition cursor-pointer group text-[11px] sm:text-xs"
@@ -687,7 +675,6 @@ export default function Resume() {
             )}
           </button>
 
-          {/* Email */}
           <button
             onClick={copyEmail}
             className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white/5 border border-white/8 hover:border-accent/40 hover:bg-white/10 text-white/80 hover:text-white transition cursor-pointer group text-[11px] sm:text-xs"
@@ -702,7 +689,6 @@ export default function Resume() {
             )}
           </button>
 
-          {/* LinkedIn */}
           <a
             href={LINKEDIN_URL}
             target="_blank"
@@ -715,7 +701,6 @@ export default function Resume() {
             <GIconExternalLink size={9} className="text-white/40 group-hover:text-white shrink-0" />
           </a>
 
-          {/* GitHub */}
           <a
             href={GITHUB_URL}
             target="_blank"
@@ -729,7 +714,6 @@ export default function Resume() {
           </a>
         </div>
 
-        {/* Highlight Stack Chips (Smooth Horizontal Scroll to conserve vertical height) */}
         <div className="flex items-center gap-1.5 pt-2 border-t border-white/5 overflow-x-auto thin-scroll flex-nowrap py-0.5">
           <span className="text-[10px] uppercase tracking-wider font-semibold text-white/40 mr-1 shrink-0 flex items-center gap-1">
             <GIconLayoutCells size={11} className="text-accent" />
@@ -750,7 +734,6 @@ export default function Resume() {
         </div>
       </div>
 
-      {/* Sticky Tab Navigation Bar */}
       <div className="sticky top-0 z-20 shrink-0 px-3 sm:px-6 py-2.5 bg-[#090c12]/95 backdrop-blur-md border-b border-white/10 flex items-center gap-1 overflow-x-auto thin-scroll shadow-md">
         {[
           { id: "experience", label: "Work Experience", Icon: GIconBriefcase },
@@ -785,7 +768,6 @@ export default function Resume() {
         })}
       </div>
 
-      {/* Main Content Pane */}
       <div className="flex-1 p-4 sm:p-6 pb-12 sm:pb-8 space-y-6">
         <AnimatePresence mode="wait">
           <motion.div
@@ -796,7 +778,6 @@ export default function Resume() {
             transition={{ duration: 0.16 }}
             className="space-y-6 max-w-5xl mx-auto"
           >
-            {/* WORK EXPERIENCE */}
             {tab === "experience" && (
               <div className="space-y-4 sm:space-y-5">
                 {EXPERIENCE.map((e, idx) => (
@@ -833,7 +814,6 @@ export default function Resume() {
                       </div>
                     </div>
 
-                    {/* Key Highlights Pill Badges */}
                     {e.highlights && (
                       <div className="flex flex-wrap gap-1.5">
                         {e.highlights.map((h, i) => (
@@ -872,10 +852,8 @@ export default function Resume() {
               </div>
             )}
 
-            {/* TECH STACK & SKILLS */}
             {tab === "skills" && (
               <div className="space-y-6">
-                {/* Professional Skills & Engineering Competencies (From Official CV) */}
                 <div className="p-4 sm:p-5 rounded-2xl bg-white/[0.03] border border-white/10 space-y-3.5">
                   <div className="flex items-center justify-between border-b border-white/5 pb-2.5">
                     <div className="flex items-center gap-2">
@@ -910,7 +888,6 @@ export default function Resume() {
                   </div>
                 </div>
 
-                {/* Tech Stack Interactive Grid */}
                 <div className="p-4 sm:p-5 rounded-2xl bg-white/[0.03] border border-white/10 space-y-4">
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2.5 border-b border-white/5">
                     <div className="flex items-center gap-2">
@@ -920,7 +897,6 @@ export default function Resume() {
                       </h2>
                     </div>
 
-                    {/* Category Filter Pills */}
                     <div className="flex items-center gap-1 overflow-x-auto thin-scroll">
                       {["All", "Frontend", "Backend", "Mobile", "Database", "Tooling"].map((cat) => (
                         <button
@@ -941,7 +917,6 @@ export default function Resume() {
                     </div>
                   </div>
 
-                  {/* Tech Grid */}
                   <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2.5 pt-1">
                     {filteredTechStack.map((tech) => (
                       <div
@@ -964,7 +939,6 @@ export default function Resume() {
                   </div>
                 </div>
 
-                {/* Skill Categories Progress Deep-Dive with High-Craft Segmented Meters */}
                 <div className="space-y-4">
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                     <div>
@@ -977,7 +951,6 @@ export default function Resume() {
                       </p>
                     </div>
 
-                    {/* Quick Metric Badges */}
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="inline-flex items-center gap-1.5 text-[10px] font-semibold px-2.5 py-1 rounded-lg bg-cyan-400/10 text-cyan-300 border border-cyan-400/25">
                         <span className="w-1.5 h-1.5 rounded-full bg-cyan-400 animate-pulse" />
@@ -998,7 +971,6 @@ export default function Resume() {
                           key={idx}
                           className="p-4 sm:p-5 rounded-2xl bg-white/[0.03] border border-white/10 hover:border-white/20 transition-all space-y-4 flex flex-col justify-between shadow-sm relative group/cat"
                         >
-                          {/* Domain Header */}
                           <div className="border-b border-white/5 pb-3">
                             <div className="flex items-center justify-between gap-2">
                               <div className="flex items-center gap-2.5 min-w-0">
@@ -1021,7 +993,6 @@ export default function Resume() {
                             </p>
                           </div>
 
-                          {/* Skill Items with Modern Segmented Indicators */}
                           <div className="space-y-3 pt-1">
                             {cat.skills.map((s) => {
                               const tierBadgeStyle =
@@ -1043,7 +1014,6 @@ export default function Resume() {
                                   key={s.name}
                                   className="p-3 rounded-xl bg-white/[0.015] border border-white/6 hover:border-accent/40 hover:bg-white/[0.035] transition-all space-y-2 group/skill"
                                 >
-                                  {/* Top Row: Name, Context Tag, Tier Badge, Percentage */}
                                   <div className="flex flex-wrap items-center justify-between gap-1.5 text-xs">
                                     <div className="flex items-center gap-2 min-w-0">
                                       <span className="font-semibold text-white/90 group-hover/skill:text-white transition-colors truncate">
@@ -1065,15 +1035,12 @@ export default function Resume() {
                                     </div>
                                   </div>
 
-                                  {/* Segmented Illuminated Progress Track */}
                                   <div className="space-y-1">
                                     <div className="relative w-full h-2 rounded-full bg-black/50 border border-white/10 p-[1px] overflow-hidden">
-                                      {/* Active Gradient Bar with Glow */}
                                       <div
                                         className="h-full rounded-full bg-gradient-to-r from-accent via-sky-400 to-emerald-400 transition-all duration-700 shadow-[0_0_12px_rgba(56,189,248,0.35)]"
                                         style={{ width: `${s.level}%` }}
                                       />
-                                      {/* Visual Segment Markers (20%, 40%, 60%, 80%) */}
                                       <div className="absolute inset-0 flex justify-between pointer-events-none px-[20%]">
                                         <div className="w-[1px] h-full bg-white/15" />
                                         <div className="w-[1px] h-full bg-white/15" />
@@ -1081,7 +1048,6 @@ export default function Resume() {
                                       </div>
                                     </div>
 
-                                    {/* Context Note / Real-World Application */}
                                     <div className="flex items-center justify-between text-[10px] text-white/50 font-medium px-0.5">
                                       <span className="truncate group-hover/skill:text-accent transition-colors">
                                         {s.experience}
@@ -1103,10 +1069,8 @@ export default function Resume() {
               </div>
             )}
 
-            {/* EDUCATION & CERTIFICATIONS */}
             {tab === "education" && (
               <div className="space-y-4 sm:space-y-5">
-                {/* Degree Card */}
                 <div className="p-4 sm:p-5 rounded-2xl bg-white/[0.03] border border-white/10 space-y-3 relative overflow-hidden">
                   <div className="flex flex-col sm:flex-row sm:items-baseline justify-between gap-2 border-b border-white/5 pb-3">
                     <div>
@@ -1157,7 +1121,6 @@ export default function Resume() {
                   </div>
                 </div>
 
-                {/* Certifications & Achievements */}
                 <div className="p-4 sm:p-5 rounded-2xl bg-white/[0.03] border border-white/10 space-y-3.5">
                   <div className="flex items-center justify-between border-b border-white/5 pb-2.5">
                     <h3 className="text-sm font-bold text-white flex items-center gap-2">
@@ -1168,7 +1131,6 @@ export default function Resume() {
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
-                    {/* Best in Research (SALON) */}
                     <div className="sm:col-span-2 p-3.5 sm:p-4 rounded-xl bg-gradient-to-r from-amber-500/10 via-amber-500/5 to-transparent border border-amber-400/30 flex items-start gap-3 relative shadow-[0_0_20px_rgba(245,158,11,0.08)]">
                       <div className="w-9 h-9 rounded-xl bg-amber-400/20 text-amber-300 border border-amber-400/30 flex items-center justify-center shrink-0">
                         <GIconTrophy size={18} />
@@ -1191,7 +1153,6 @@ export default function Resume() {
                       </div>
                     </div>
 
-                    {/* Web Development (SoloLearn) */}
                     <div className="p-3.5 rounded-xl bg-white/[0.02] border border-white/8 hover:border-white/15 transition-colors flex items-start gap-3">
                       <div className="w-8 h-8 rounded-lg bg-accent/20 text-accent flex items-center justify-center shrink-0 font-bold text-xs">
                         ✓
@@ -1208,7 +1169,6 @@ export default function Resume() {
                       </div>
                     </div>
 
-                    {/* HTML5 (SoloLearn) */}
                     <div className="p-3.5 rounded-xl bg-white/[0.02] border border-white/8 hover:border-white/15 transition-colors flex items-start gap-3">
                       <div className="w-8 h-8 rounded-lg bg-accent/20 text-accent flex items-center justify-center shrink-0 font-bold text-xs">
                         ✓
@@ -1229,12 +1189,9 @@ export default function Resume() {
               </div>
             )}
 
-            {/* HIRE / CONTACT ME */}
             {tab === "contact" && (
               <div className="max-w-2xl mx-auto space-y-5">
-                {/* Contact Quick Channel Cards: 4 equal cards */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  {/* Email Card */}
                   <button
                     onClick={copyEmail}
                     className="flex items-center gap-3 p-3.5 rounded-2xl bg-white/[0.03] border border-white/10 hover:border-accent/40 hover:bg-white/[0.06] transition-all text-left cursor-pointer group"
@@ -1251,7 +1208,6 @@ export default function Resume() {
                     </span>
                   </button>
 
-                  {/* Phone Card */}
                   <button
                     onClick={copyPhone}
                     className="flex items-center gap-3 p-3.5 rounded-2xl bg-white/[0.03] border border-white/10 hover:border-emerald-400/40 hover:bg-white/[0.06] transition-all text-left cursor-pointer group"
@@ -1268,7 +1224,6 @@ export default function Resume() {
                     </span>
                   </button>
 
-                  {/* LinkedIn Card */}
                   <a
                     href={LINKEDIN_URL}
                     target="_blank"
@@ -1285,7 +1240,6 @@ export default function Resume() {
                     <GIconExternalLink size={12} className="text-white/40 group-hover:text-white" />
                   </a>
 
-                  {/* GitHub Card */}
                   <a
                     href={GITHUB_URL}
                     target="_blank"
@@ -1303,7 +1257,6 @@ export default function Resume() {
                   </a>
                 </div>
 
-                {/* Inquiry Form */}
                 <div className="p-5 sm:p-6 rounded-2xl bg-white/[0.03] border border-white/10 space-y-4">
                   <div>
                     <h2 className="font-display text-base font-bold text-white">
@@ -1412,7 +1365,6 @@ export default function Resume() {
         </AnimatePresence>
       </div>
 
-      {/* Footer bar */}
       <div className="border-t border-white/10 px-4 py-3 bg-white/[0.02] flex items-center justify-between text-[11px] text-white/50 shrink-0 mb-16 sm:mb-4">
         <span>{FULL_NAME} · Official Curriculum Vitae</span>
         <div className="flex items-center gap-3">
@@ -1441,9 +1393,7 @@ export default function Resume() {
       </div>
     </div>
 
-    {/* Printable Sheet for Browser Print (matching uploaded screenshot format) */}
     <div className="resume-print-sheet hidden print:block bg-white text-black font-serif leading-snug">
-      {/* Header */}
       <div className="text-center mb-3">
         <h1 className="text-xl font-bold tracking-tight uppercase text-black mb-1">
           {FULL_NAME}
@@ -1456,14 +1406,12 @@ export default function Resume() {
         </p>
       </div>
 
-      {/* Professional Experience */}
       <div className="mb-3">
         <h2 className="text-xs font-bold uppercase tracking-wider text-black mb-0.5">
           Professional Experience
         </h2>
         <hr className="border-t border-black mb-2" />
 
-        {/* Dowinn Group (Current Experience) */}
         <div className="mb-2.5">
           <div className="flex justify-between items-baseline text-xs font-bold text-black mb-1">
             <span>Dowinn Group | Technical Support Engineer</span>
@@ -1477,7 +1425,6 @@ export default function Resume() {
           </ul>
         </div>
 
-        {/* Straive (OJT) */}
         <div className="mb-2.5">
           <div className="flex justify-between items-baseline text-xs font-bold text-black mb-1">
             <span>Straive | On the Job Training</span>
@@ -1493,7 +1440,6 @@ export default function Resume() {
         </div>
       </div>
 
-      {/* Technical and Professional Skills */}
       <div className="mb-3">
         <h2 className="text-xs font-bold uppercase tracking-wider text-black mb-0.5">
           Technical and Professional Skills
@@ -1508,7 +1454,6 @@ export default function Resume() {
         </ul>
       </div>
 
-      {/* Achievements and Certifications */}
       <div className="mb-3">
         <h2 className="text-xs font-bold uppercase tracking-wider text-black mb-0.5">
           Achievements and Certifications
@@ -1530,7 +1475,6 @@ export default function Resume() {
         </div>
       </div>
 
-      {/* Educational Attainment */}
       <div className="mb-2">
         <h2 className="text-xs font-bold uppercase tracking-wider text-black mb-0.5">
           Educational Attainment

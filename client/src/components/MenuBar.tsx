@@ -243,7 +243,6 @@ export default function MenuBar() {
   const [isBarHovered, setIsBarHovered] = useState(false);
   const isBarVisible = showHeaderButtons || isBarHovered || openMenu !== null;
 
-  // Preserve active editable focus, selection, and programmatic undo/redo history for Edit menu
   const lastActiveTargetRef = useRef<{
     el: HTMLElement | null;
     start: number;
@@ -406,7 +405,6 @@ export default function MenuBar() {
   useOutsideClose(wifiRef, () => setWifiOpen(false));
   useOutsideClose(dateRef, () => setDateOpen(false));
 
-  // Unified outside click and keyboard arrow / escape handler for top menu bar
   useEffect(() => {
     if (!openMenu) return;
 
@@ -461,7 +459,6 @@ export default function MenuBar() {
     }
   };
 
-  // Identify actively focused, non-minimized window
   const activeWindows = windows.filter((w) => !w.minimized);
   const focusedWindow = activeWindows.length
     ? activeWindows.reduce((a, b) => (a.z > b.z ? a : b))
@@ -499,7 +496,6 @@ export default function MenuBar() {
     }
   };
 
-  // Export system configuration & preferences as JSON
   const exportBackup = () => {
     try {
       const data = {
@@ -543,14 +539,12 @@ export default function MenuBar() {
             : "translate-y-0 opacity-100 pointer-events-auto"
         }`}
       >
-      {/* Left Menu Items (Apple, File, Edit, View, Window, Help) */}
       <div
         ref={menuNavRef}
         className={`flex items-center gap-1 sm:gap-1.5 min-w-0 transition-transform duration-300 ease-out ${
           isIslandWide ? "-translate-x-1.5 sm:translate-x-0" : "translate-x-0"
         }`}
       >
-        {/* Apple-style OS Logo using 3D PortfolioLogo */}
         <MenuDropdown
           label={
             <div className="flex items-center gap-1.5 py-0.5 font-bold tracking-tight text-white transition-opacity">
@@ -656,9 +650,7 @@ export default function MenuBar() {
           </MenuItem>
         </MenuDropdown>
 
-        {/* Desktop Menu Suite */}
         <div className="hidden sm:flex items-center gap-1">
-          {/* FILE MENU */}
           <MenuDropdown
             label="File"
             isOpen={openMenu === "file"}
@@ -737,7 +729,6 @@ export default function MenuBar() {
             </MenuItem>
           </MenuDropdown>
 
-          {/* EDIT MENU */}
           <MenuDropdown
             label="Edit"
             isOpen={openMenu === "edit"}
@@ -1000,7 +991,6 @@ export default function MenuBar() {
             </MenuItem>
           </MenuDropdown>
 
-          {/* VIEW MENU */}
           <MenuDropdown
             label="View"
             isOpen={openMenu === "view"}
@@ -1170,7 +1160,6 @@ export default function MenuBar() {
             </MenuItem>
           </MenuDropdown>
 
-          {/* WINDOW MENU */}
           <MenuDropdown
             label="Window"
             isOpen={openMenu === "window"}
@@ -1305,7 +1294,6 @@ export default function MenuBar() {
             )}
           </MenuDropdown>
 
-          {/* HELP MENU */}
           <MenuDropdown
             label="Help"
             isOpen={openMenu === "help"}
@@ -1402,7 +1390,6 @@ export default function MenuBar() {
           isIslandWide ? "translate-x-1 sm:translate-x-0" : "translate-x-0"
         }`}
       >
-        {/* Mission Control Button */}
         <button
           onClick={toggleMissionControl}
           title="Mission Control (F3)"
@@ -1417,7 +1404,6 @@ export default function MenuBar() {
           <GIconLayoutCells size={15} />
         </button>
 
-        {/* Spotlight Trigger */}
         <button
           onClick={openSpotlight}
           title="Spotlight Search (⌘K)"
@@ -1429,7 +1415,6 @@ export default function MenuBar() {
           <span className="hidden md:inline text-[11px] text-white/40 border border-white/15 rounded px-1.5 py-0.2">⌘K</span>
         </button>
 
-        {/* Online Visitors Badge -> Opens Chats */}
         <button
           onClick={() => openApp("chats")}
           title="Live Visitors — Click to open Chat"
@@ -1440,7 +1425,6 @@ export default function MenuBar() {
           <LiveBadge compact />
         </button>
 
-        {/* macOS Control Center Trigger */}
         <button
           onClick={toggleControlCenter}
           data-control-center-trigger="true"
@@ -1454,7 +1438,6 @@ export default function MenuBar() {
           <GIconSliders size={15} />
         </button>
 
-        {/* Wi-Fi Status Trigger & Flyout */}
         <div ref={wifiRef} className="relative hidden xs:block">
           <button
             onClick={() => setWifiOpen(!wifiOpen)}
@@ -1514,7 +1497,6 @@ export default function MenuBar() {
           )}
         </div>
 
-        {/* Power Options Trigger (Working Power Button!) */}
         <button
           onClick={openPowerDialog}
           title="Power: Shut Down, Restart, or Switch OS Style"
@@ -1523,7 +1505,6 @@ export default function MenuBar() {
           <GIconPower size={16} />
         </button>
 
-        {/* Date & Time with Calendar Flyout */}
         <div ref={dateRef} className="relative">
           <button
             onClick={() => setDateOpen(!dateOpen)}
@@ -1558,10 +1539,8 @@ export default function MenuBar() {
               style={{
                 animation: "sheetSlideUp 220ms cubic-bezier(0.16, 1, 0.3, 1) both",
               }}>
-              {/* Drag Handle */}
               <div className="w-12 h-1 bg-white/25 rounded-full mx-auto mt-3 mb-1 shrink-0" />
 
-              {/* Header */}
               <div className="flex items-center justify-between px-4 py-2 border-b border-white/10 shrink-0">
                 <div className="flex items-center gap-2">
                   <div className="w-7 h-7 rounded-lg bg-accent/15 border border-accent/30 flex items-center justify-center p-1">
@@ -1580,9 +1559,7 @@ export default function MenuBar() {
                 </button>
               </div>
 
-              {/* Scrollable Body */}
               <div className="overflow-y-auto thin-scroll p-4 space-y-4 flex-1">
-                {/* Apps Grid */}
                 <div>
                   <div className="text-[11px] font-semibold uppercase tracking-wider text-white/40 mb-2.5 px-0.5">
                     Applications
@@ -1623,7 +1600,6 @@ export default function MenuBar() {
                   </div>
                 </div>
 
-                {/* System Controls */}
                 <div>
                   <div className="text-[11px] font-semibold uppercase tracking-wider text-white/40 mb-2 px-0.5">
                     System Tools
@@ -1668,7 +1644,6 @@ export default function MenuBar() {
                   </div>
                 </div>
 
-                {/* Session & Power */}
                 <div>
                   <div className="text-[11px] font-semibold uppercase tracking-wider text-white/40 mb-2 px-0.5">
                     Session & Power

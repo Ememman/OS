@@ -93,7 +93,6 @@ export default function Music() {
     localStorage.setItem(MIX_STORAGE_KEY, JSON.stringify(myMix));
   }, [myMix]);
 
-  // If no queue is active, initialize with the default playlist so user can hit play immediately
   useEffect(() => {
     if (queue.length === 0 && playlists[0]?.tracks?.length > 0) {
       usePlayer.setState({
@@ -104,7 +103,6 @@ export default function Music() {
     }
   }, [queue.length]);
 
-  // Audio canvas visualizer with live frequency data & smooth idle simulation
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -179,7 +177,6 @@ export default function Music() {
     setPlaylistId(id);
   };
 
-  // Robust Search Engine: Tries backend API -> Direct Apple Music iTunes API -> Curated Offline Fallbacks
   const runSearch = async (q?: string) => {
     const term = (q ?? query).trim();
     if (!term) return;
@@ -216,7 +213,6 @@ export default function Music() {
     try {
       let tracks: any[] = [];
 
-      // 1. Attempt backend proxy endpoint
       try {
         const res = await fetch(`${API_URL}/api/music/search?q=${encodeURIComponent(term)}`);
         if (res.ok) {
@@ -226,10 +222,8 @@ export default function Music() {
           }
         }
       } catch {
-        // Backend not running, silently proceed to direct browser search
       }
 
-      // 2. Direct browser fetch to iTunes API (supported globally with CORS headers)
       if (!tracks.length) {
         try {
           const directRes = await fetch(
@@ -252,11 +246,9 @@ export default function Music() {
               }));
           }
         } catch {
-          // Network issues
         }
       }
 
-      // 3. Fallback to local playlist matches if still empty
       if (!tracks.length) {
         const allLocal = playlists.flatMap((p) => p.tracks);
         const matches = allLocal.filter(
@@ -313,7 +305,6 @@ export default function Music() {
 
   return (
     <div className="flex flex-col h-full bg-[#0a0a0f] text-white select-none relative overflow-hidden">
-      {/* Top Visualizer Bar (Responsive height) */}
       <div
         className={`px-3 py-1.5 sm:py-2 border-b border-white/10 flex items-center gap-2 transition-colors shrink-0 ${
           playing ? "bg-accent/10" : "bg-black/20"
@@ -326,7 +317,6 @@ export default function Music() {
         <canvas ref={canvasRef} width={600} height={32} className="w-full h-5 sm:h-7" />
       </div>
 
-      {/* Mobile Navigation Bar (Sticky top) */}
       <div className="sm:hidden flex items-center gap-1.5 px-3 py-1.5 border-b border-white/10 bg-[#0a0a0f]/95 backdrop-blur-md sticky top-0 z-20 overflow-x-auto no-scrollbar shrink-0">
         <button
           onClick={() => setMode("search")}
@@ -369,7 +359,6 @@ export default function Music() {
       </div>
 
       <div className="flex flex-1 min-h-0 relative">
-        {/* Desktop Sidebar */}
         <div className="hidden sm:block sm:w-44 border-r border-white/10 p-3 space-y-1 shrink-0 overflow-y-auto thin-scroll bg-black/25">
           <button
             onClick={() => setMode("search")}
@@ -420,10 +409,8 @@ export default function Music() {
           )}
         </div>
 
-        {/* Content Pane */}
         {mode === "search" ? (
           <div className="flex-1 flex flex-col min-h-0 bg-black/10 overflow-hidden">
-            {/* Search Input Bar (Sticky on scroll) */}
             <div className="p-2.5 sm:p-3 border-b border-white/10 shrink-0 sticky top-0 z-10 bg-[#0a0a0f]/95 backdrop-blur-md">
               <div className="flex gap-1 mb-2 bg-white/5 rounded-lg p-0.5 w-fit">
                 <button
@@ -471,7 +458,6 @@ export default function Music() {
                 )}
               </form>
 
-              {/* Quick Suggestions (Horizontal scroll on mobile) */}
               <div className="flex items-center gap-1.5 mt-2 overflow-x-auto no-scrollbar py-0.5">
                 {QUICK_SEARCHES.map((q) => (
                   <button
@@ -485,7 +471,6 @@ export default function Music() {
               </div>
             </div>
 
-            {/* Results with safe bottom padding */}
             {searchSource === "youtube" ? (
               <div className="flex-1 overflow-auto thin-scroll p-3 flex flex-col min-h-0 pb-6">
                 {!ytQuery && (
@@ -678,11 +663,8 @@ export default function Music() {
         )}
       </div>
 
-      {/* Bottom Transport Controls (Strictly non-overlapping & sticky) */}
       <div className="border-t border-white/10 p-2 sm:p-2.5 bg-[#0a0a0f]/95 backdrop-blur-xl shrink-0 sticky bottom-0 z-20 flex flex-col gap-1.5 shadow-2xl">
-        {/* Row 1: Track Info & Playback Buttons */}
         <div className="flex items-center justify-between gap-2 min-w-0">
-          {/* Left: Track Info */}
           <div className="flex items-center gap-2 min-w-0 flex-1">
             <div
               className={`relative w-9 h-9 sm:w-10 sm:h-10 shrink-0 rounded-lg overflow-hidden shadow-md ${
@@ -707,7 +689,6 @@ export default function Music() {
             </div>
           </div>
 
-          {/* Right: Transport Controls */}
           <div className="flex items-center gap-1 shrink-0">
             <button
               onClick={prev}
@@ -737,7 +718,6 @@ export default function Music() {
           </div>
         </div>
 
-        {/* Row 2: Scrubber & Progress Bar */}
         <div className="flex items-center gap-2 text-[10px] text-white/50 w-full">
           <span className="font-mono text-[9px] shrink-0">{fmt(progress)}</span>
           <input
@@ -750,7 +730,6 @@ export default function Music() {
           />
           <span className="font-mono text-[9px] shrink-0">{fmt(duration || track?.duration || 0)}</span>
 
-          {/* Volume Slider (Desktop only) */}
           <div className="hidden sm:flex items-center gap-1.5 shrink-0 ml-1">
             <button
               onClick={() => setVolume(volume > 0 ? 0 : 0.7)}

@@ -73,9 +73,7 @@ function OsCard({ option, isSelected, onSelect }: OsCardProps) {
           : "bg-white/[0.04] border-white/10 hover:border-white/20 hover:bg-white/[0.07]"
       }`}
     >
-      {/* Visual Image Preview Frame */}
       <div className="relative h-32 sm:h-44 md:h-52 w-full rounded-xl sm:rounded-2xl overflow-hidden bg-[#0c1220]/90 border border-white/10 flex items-center justify-center p-3 sm:p-4 group-hover:border-white/20 transition-all">
-        {/* Soft Ambient Radial Colored Glow */}
         <div
           className={`absolute inset-0 transition-opacity duration-300 pointer-events-none ${
             isSelected ? "opacity-40" : "opacity-15 group-hover:opacity-25"
@@ -83,7 +81,6 @@ function OsCard({ option, isSelected, onSelect }: OsCardProps) {
           style={{ background: `radial-gradient(circle at center, ${color}, transparent 70%)` }}
         />
 
-        {/* The OS Preview Image */}
         <img
           src={img}
           alt={name}
@@ -94,7 +91,6 @@ function OsCard({ option, isSelected, onSelect }: OsCardProps) {
           }`}
         />
 
-        {/* Radio Selection Indicator in Top Right */}
         <div className="absolute top-2.5 right-2.5 z-20 flex items-center gap-1.5">
           {isSelected && (
             <span className="text-[10px] uppercase font-bold tracking-wider text-accent bg-accent/20 border border-accent/40 px-2 py-0.5 rounded-full hidden xs:inline">
@@ -112,7 +108,6 @@ function OsCard({ option, isSelected, onSelect }: OsCardProps) {
           </div>
         </div>
 
-        {/* Top-left Badge */}
         <div className="absolute top-2.5 left-2.5 z-20">
           <span className="text-[10px] font-mono font-medium text-white/70 bg-black/50 border border-white/15 px-2 py-0.5 rounded-full">
             {badge}
@@ -120,7 +115,6 @@ function OsCard({ option, isSelected, onSelect }: OsCardProps) {
         </div>
       </div>
 
-      {/* Info & Features */}
       <div className="mt-3 sm:mt-4 space-y-2">
         <div>
           <h3 className="text-sm sm:text-base md:text-lg font-bold text-white tracking-tight leading-tight">
@@ -131,7 +125,6 @@ function OsCard({ option, isSelected, onSelect }: OsCardProps) {
           </p>
         </div>
 
-        {/* Feature bullets (visible on tablet/desktop) */}
         <ul className="space-y-1 pt-1.5 border-t border-white/10 hidden sm:block">
           {features.map((f, i) => (
             <li key={i} className="text-[11px] text-white/50 flex items-center gap-1.5">
@@ -169,7 +162,6 @@ export default function OsPicker() {
         transition={{ duration: 0.25 }}
         className="fixed inset-0 z-1500 flex items-center justify-center p-3 sm:p-5 select-none"
       >
-        {/* Subtle Dark Wallpaper Dim */}
         <div className="absolute inset-0">
           <Wallpaper />
           <div className="absolute inset-0 bg-gradient-to-br from-black/85 via-black/65 to-black/85 backdrop-blur-md" />
@@ -178,14 +170,12 @@ export default function OsPicker() {
           <div className="absolute inset-0 bg-black/75 backdrop-blur-md" />
         </div>
 
-        {/* Spacious, Organized Glass Card */}
         <motion.div
           initial={{ opacity: 0, scale: 0.95, y: 10 }}
           animate={{ opacity: 1, scale: entering ? 1.02 : 1, y: 0 }}
           transition={{ type: "spring", stiffness: 420, damping: 28 }}
           className="relative z-10 w-full max-w-sm sm:max-w-2xl md:max-w-3xl lg:max-w-4xl max-h-[92dvh] overflow-y-auto thin-scroll rounded-3xl border border-white/15 bg-[#090d16]/95 backdrop-blur-2xl p-4 sm:p-7 md:p-8 shadow-[0_24px_80px_rgba(0,0,0,0.75)] text-center flex flex-col justify-between"
         >
-          {/* Header */}
           <div className="space-y-1.5 mb-4 sm:mb-6">
             <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-accent/15 border border-accent/30 text-accent text-[11px] font-semibold tracking-wider uppercase mb-1">
               <PortfolioLogo variant="glyph" className="w-4 h-4 shrink-0" />
@@ -199,7 +189,6 @@ export default function OsPicker() {
             </p>
           </div>
 
-          {/* OS Options Cards Grid: 1-col on small mobile, 2-cols on tablet/desktop */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 sm:gap-5 max-w-none mx-auto w-full">
             {OPTIONS.map((option) => (
               <OsCard
@@ -211,7 +200,6 @@ export default function OsPicker() {
             ))}
           </div>
 
-          {/* Bottom Actions */}
           <div className="mt-5 sm:mt-7 space-y-3">
             <motion.button
               whileHover={{ scale: 1.02, y: -1 }}

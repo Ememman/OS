@@ -139,7 +139,6 @@ function ToastCard({
         </button>
       </div>
 
-      {/* Countdown progress bar */}
       <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-white/5 overflow-hidden">
         <div
           className={`h-full ${cfg.progressColor} opacity-80`}

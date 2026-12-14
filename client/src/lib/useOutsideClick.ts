@@ -1,9 +1,5 @@
 import { useEffect } from "react";
 
-/**
- * Closes a popover/dropdown when the user clicks outside it or presses Escape.
- * Shared across menu dropdowns, taskbar flyouts, and the mobile action sheet.
- */
 export function useOutsideClick(ref, onOutside) {
   useEffect(() => {
     const handler = (e) => {
