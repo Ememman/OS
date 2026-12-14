@@ -149,7 +149,7 @@ export default function Wallpaper() {
       {themeMode === "night" && (
         <div className="absolute inset-0 bg-black/35 pointer-events-none transition-opacity duration-500" />
       )}
-      <StarfieldCanvas />
+      {wallpaper !== "liveshow" && <StarfieldCanvas />}
     </div>
   );
 }

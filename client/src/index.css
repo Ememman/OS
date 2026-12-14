@@ -368,10 +368,12 @@ body {
 .chat-surface button { touch-action: manipulation; }
 .chat-message-in { animation: riseIn 180ms ease-out both; }
 
-.accent { color: rgb(var(--accent)); }
-.text-accent { color: rgb(var(--accent)); }
-.border-accent { border-color: rgb(var(--accent)); }
-.ring-accent { --tw-ring-color: rgb(var(--accent)); }
+@layer utilities {
+  .accent { color: rgb(var(--accent)); }
+  .text-accent { color: rgb(var(--accent)); }
+  .border-accent { border-color: rgb(var(--accent)); }
+  .ring-accent { --tw-ring-color: rgb(var(--accent)); }
+}
 .text-accent-contrast { color: var(--accent-contrast, #ffffff) !important; }
 
 .bg-accent,

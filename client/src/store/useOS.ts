@@ -150,6 +150,10 @@ interface OSState {
   toggleDynamicIsland: () => void;
   dynamicIslandExpanded: boolean;
   setDynamicIslandExpanded: (expanded: boolean) => void;
+  ownerModeUnlocked: boolean;
+  setOwnerModeUnlocked: (unlocked: boolean) => void;
+  settingsCategory: string;
+  setSettingsCategory: (category: string) => void;
   nightShift: boolean;
   toggleNightShift: () => void;
   controlCenterOpen: boolean;
@@ -604,7 +608,9 @@ export const useOS = create<OSState>((set, get) => ({
     : "fireflies",
   setLiveShowParticleMode: (mode: LiveShowParticleMode) => {
     localStorage.setItem("os_liveshow_particle_mode", mode);
-    set({ liveShowParticleMode: mode });
+    const enabled = mode !== "off";
+    localStorage.setItem("os_particles", enabled ? "on" : "off");
+    set({ liveShowParticleMode: mode, particlesEnabled: enabled });
   },
   cycleLiveShowParticleMode: () => {
     const modes: LiveShowParticleMode[] = ["fireflies", "stars", "embers", "off"];
@@ -651,10 +657,17 @@ export const useOS = create<OSState>((set, get) => ({
     set({ lockScreenLiveShow: enabled });
   },
 
-  particlesEnabled: localStorage.getItem("os_particles") !== "off",
+  particlesEnabled:
+    localStorage.getItem("os_particles") !== "off" &&
+    localStorage.getItem("os_liveshow_particle_mode") !== "off",
   toggleParticles: () => {
     const next = !get().particlesEnabled;
     localStorage.setItem("os_particles", next ? "on" : "off");
+    if (next && get().liveShowParticleMode === "off") {
+      localStorage.setItem("os_liveshow_particle_mode", "fireflies");
+      set({ particlesEnabled: true, liveShowParticleMode: "fireflies" });
+      return;
+    }
     set({ particlesEnabled: next });
   },
   widgetsVisible: localStorage.getItem("os_widgets") !== "off",
@@ -675,6 +688,10 @@ export const useOS = create<OSState>((set, get) => ({
   },
   dynamicIslandExpanded: false,
   setDynamicIslandExpanded: (expanded: boolean) => set({ dynamicIslandExpanded: expanded }),
+  ownerModeUnlocked: false,
+  setOwnerModeUnlocked: (unlocked: boolean) => set({ ownerModeUnlocked: unlocked }),
+  settingsCategory: "all",
+  setSettingsCategory: (category: string) => set({ settingsCategory: category }),
 
   nightShift: false,
   toggleNightShift: () => {},

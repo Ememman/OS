@@ -65,6 +65,12 @@ const Contact = lazyWithRetry(() => import("./components/apps/Contact"), "contac
 import MissionControl from "./components/MissionControl";
 import GuidedTour from "./components/GuidedTour";
 import ShortcutCheatSheet from "./components/ShortcutCheatSheet";
+import NotFoundPage from "./components/NotFoundPage";
+
+function isKnownPortfolioRoute(pathname: string): boolean {
+  const normalized = String(pathname || "/").replace(/\/+$/, "") || "/";
+  return normalized === "/" || normalized === "/index.html";
+}
 
 const APP_COMPONENTS: Record<string, any> = {
   library: Library,
@@ -125,6 +131,15 @@ export default function App() {
   const macDockRight = !isWin && !isMobile && dockPosition === "right";
   const [contextMenu, setContextMenu] = useState<{ x: number; y: number } | null>(null);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const [currentPath, setCurrentPath] = useState<string>(() =>
+    typeof window !== "undefined" ? window.location.pathname : "/"
+  );
+
+  useEffect(() => {
+    const onPopState = () => setCurrentPath(window.location.pathname);
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
+  }, []);
 
   useEffect(() => {
     const onOpenShortcuts = () => setShortcutsOpen((prev) => !prev);
@@ -344,6 +359,18 @@ export default function App() {
     startLiveShow,
     stopLiveShow,
   ]);
+
+  if (!isKnownPortfolioRoute(currentPath)) {
+    return (
+      <NotFoundPage
+        pathname={currentPath}
+        onGoHome={() => {
+          window.history.pushState({}, "", "/");
+          setCurrentPath("/");
+        }}
+      />
+    );
+  }
 
   if (isPoweredOff) return <PowerOffScreen />;
   if (!booted) return <BootScreen />;
