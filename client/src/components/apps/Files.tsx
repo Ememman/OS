@@ -26,7 +26,10 @@ import {
   GIconCheck,
   GIconShield,
   GIconGlobe,
+  GIconTag,
+  GIconSliders,
 } from "../icons/GravityIcons";
+import CustomDropdown, { type DropdownOption } from "../ui/CustomDropdown";
 import { fileTree, type FolderNode, type FileItem } from "../../data/files";
 import { useOS } from "../../store/useOS";
 import { soundFx } from "../../lib/soundFx";
@@ -45,6 +48,15 @@ interface CloudFile {
   updatedAt: number;
   readOnly?: boolean;
 }
+
+type FileSortMode = "name" | "name-desc" | "type" | "size";
+
+const FILE_SORT_OPTIONS: DropdownOption<FileSortMode>[] = [
+  { value: "name", label: "Name (A–Z)", icon: GIconList, badge: "ASC" },
+  { value: "name-desc", label: "Name (Z–A)", icon: GIconList, badge: "DESC" },
+  { value: "type", label: "File Type", icon: GIconTag },
+  { value: "size", label: "Size", icon: GIconSliders, badge: "MAX" },
+];
 
 const FAVORITES = [
   { label: "All Files", path: [] },
@@ -185,7 +197,7 @@ export default function Files() {
 
   const [view, setView] = useState<"grid" | "list">("grid");
   const [filterType, setFilterType] = useState<"all" | "system" | "custom" | "docs">("all");
-  const [sortBy, setSortBy] = useState<"name" | "type" | "size">("name");
+  const [sortBy, setSortBy] = useState<FileSortMode>("name");
 
   const [openText, setOpenText] = useState<{
     id?: string;
@@ -431,6 +443,9 @@ export default function Files() {
 
       if (sortBy === "name") {
         return a.name.localeCompare(b.name);
+      }
+      if (sortBy === "name-desc") {
+        return b.name.localeCompare(a.name);
       }
       if (sortBy === "type") {
         return (a.type || "").localeCompare(b.type || "");
@@ -995,17 +1010,16 @@ export default function Files() {
               )}
             </div>
 
-            {containerWidth >= 540 && (
-              <select
+            {containerWidth >= 460 && (
+              <CustomDropdown<FileSortMode>
                 value={sortBy}
-                onChange={(e) => setSortBy(e.target.value as any)}
-                className="h-8 bg-white/5 border border-white/10 text-xs text-white/80 rounded-xl px-2.5 outline-none cursor-pointer hover:bg-white/10 transition"
-                title="Sort items"
-              >
-                <option value="name" className="bg-[#121622] text-white">Name (A-Z)</option>
-                <option value="type" className="bg-[#121622] text-white">File Type</option>
-                <option value="size" className="bg-[#121622] text-white">Size</option>
-              </select>
+                onChange={setSortBy}
+                options={FILE_SORT_OPTIONS}
+                align="right"
+                size="sm"
+                className="h-8 rounded-xl min-w-[126px]"
+                menuClassName="min-w-[178px]"
+              />
             )}
 
             <div

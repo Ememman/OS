@@ -47,6 +47,7 @@ const BG_OPTIONS = [
     desc: "Deep OLED night mode",
     swatch: "#0d1117",
     border: "border-slate-700",
+    defaultEmoji: "👍",
   },
   {
     id: "action",
@@ -54,6 +55,7 @@ const BG_OPTIONS = [
     desc: "Manga ink & dark graphite tone",
     swatch: "#151d28",
     border: "border-slate-600",
+    defaultEmoji: "🔥",
   },
   {
     id: "halftone",
@@ -61,6 +63,7 @@ const BG_OPTIONS = [
     desc: "Vintage newsprint halftone texture",
     swatch: "#f4f1ea",
     border: "border-stone-400/50",
+    defaultEmoji: "☕",
   },
   {
     id: "notebook",
@@ -68,6 +71,7 @@ const BG_OPTIONS = [
     desc: "Lined legal blue rules",
     swatch: "#f4f8fc",
     border: "border-sky-300/60",
+    defaultEmoji: "💙",
   },
   {
     id: "plain",
@@ -75,8 +79,34 @@ const BG_OPTIONS = [
     desc: "Creamy editorial paper tone",
     swatch: "#f5f0e6",
     border: "border-stone-300/60",
+    defaultEmoji: "❤️",
   },
 ];
+
+const QUICK_EMOJI_CHOICES = [
+  "👍",
+  "❤️",
+  "🔥",
+  "😂",
+  "🚀",
+  "🎉",
+  "☕",
+  "💙",
+  "🙌",
+  "💯",
+  "⚡",
+  "👋",
+];
+
+function getThemeDefaultEmoji(themeId: string): string {
+  return BG_OPTIONS.find((o) => o.id === themeId)?.defaultEmoji || "👍";
+}
+
+function isSingleQuickEmoji(text: string): boolean {
+  const trimmed = (text || "").trim();
+  if (!trimmed || trimmed.length > 8) return false;
+  return QUICK_EMOJI_CHOICES.includes(trimmed);
+}
 
 const CHAT_REACTIONS = [
   { id: "heart", label: "Love", Icon: GIconHeart, color: "text-rose-500", glow: "shadow-rose-500/50" },
@@ -171,7 +201,19 @@ function nameColor(name: string) {
   return palette[Math.abs(hash) % palette.length];
 }
 
-function BgPicker({ current, onPick, onClose }: any) {
+function BgPicker({
+  current,
+  quickEmoji,
+  onPick,
+  onPickEmoji,
+  onClose,
+}: {
+  current: string;
+  quickEmoji: string;
+  onPick: (id: string) => void;
+  onPickEmoji: (emoji: string) => void;
+  onClose: () => void;
+}) {
   const ref = useRef<HTMLDivElement>(null);
   const { systemSounds } = useOS();
   useOutsideClick(ref, onClose);
@@ -184,16 +226,17 @@ function BgPicker({ current, onPick, onClose }: any) {
       exit={{ opacity: 0, scale: 0.94, y: -6 }}
       transition={{ type: "spring", stiffness: 450, damping: 28 }}
       role="group"
-      aria-label="Chat color theme"
-      className="absolute top-full right-0 mt-2 w-64 sm:w-72 z-[1300] bg-[#101524]/95 backdrop-blur-2xl rounded-2xl p-3 border border-white/15 shadow-[0_20px_50px_rgba(0,0,0,0.7)] text-white select-none"
+      aria-label="Chat color theme and quick emoji"
+      className="absolute top-full right-0 mt-2 w-72 sm:w-80 z-[1300] bg-[#101524]/95 backdrop-blur-2xl rounded-2xl p-3 border border-white/15 shadow-[0_20px_50px_rgba(0,0,0,0.7)] text-white select-none"
       onClick={(e) => e.stopPropagation()}
     >
       <div className="flex items-center justify-between pb-2 mb-2 border-b border-white/10">
         <div className="flex items-center gap-1.5">
           <GIconSliders size={13} className="text-accent" />
-          <span className="text-xs font-semibold text-white/90">Chat Theme</span>
+          <span className="text-xs font-semibold text-white/90">Theme &amp; Quick Emoji</span>
         </div>
         <button
+          type="button"
           onClick={onClose}
           className="p-1 rounded-lg hover:bg-white/10 text-white/50 hover:text-white transition cursor-pointer"
           title="Close"
@@ -208,12 +251,12 @@ function BgPicker({ current, onPick, onClose }: any) {
           return (
             <motion.button
               key={o.id}
+              type="button"
               whileHover={{ x: 2 }}
               whileTap={{ scale: 0.98 }}
               onClick={() => {
                 if (systemSounds) soundFx.playClick();
                 onPick(o.id);
-                onClose();
               }}
               aria-pressed={isSelected}
               className={`w-full flex items-center gap-2.5 p-2 rounded-xl transition-all cursor-pointer text-left ${
@@ -236,9 +279,14 @@ function BgPicker({ current, onPick, onClose }: any) {
               </div>
 
               <div className="flex-1 min-w-0">
-                <div className="text-xs font-medium text-white/95 flex items-center justify-between">
-                  <span>{o.label}</span>
-                  {isSelected && <GIconCheck size={12} className="text-accent shrink-0 ml-1" />}
+                <div className="text-xs font-medium text-white/95 flex items-center justify-between gap-1">
+                  <span className="truncate">{o.label}</span>
+                  <span className="flex items-center gap-1 shrink-0">
+                    <span className="text-sm leading-none" title={`Theme emoji: ${o.defaultEmoji}`}>
+                      {o.defaultEmoji}
+                    </span>
+                    {isSelected && <GIconCheck size={12} className="text-accent shrink-0" />}
+                  </span>
                 </div>
                 <div className="text-[10px] text-white/50 truncate leading-tight mt-0.5">
                   {o.desc}
@@ -247,6 +295,41 @@ function BgPicker({ current, onPick, onClose }: any) {
             </motion.button>
           );
         })}
+      </div>
+
+      <div className="mt-2.5 pt-2.5 border-t border-white/10">
+        <div className="flex items-center justify-between mb-1.5 px-0.5">
+          <span className="text-[10px] font-semibold uppercase tracking-wider text-white/55">
+            Quick Emoji Button
+          </span>
+          <span className="text-[10px] font-mono text-white/45">Active: {quickEmoji}</span>
+        </div>
+        <div className="grid grid-cols-6 gap-1">
+          {QUICK_EMOJI_CHOICES.map((emo) => {
+            const active = quickEmoji === emo;
+            return (
+              <motion.button
+                key={emo}
+                type="button"
+                whileHover={{ scale: 1.14 }}
+                whileTap={{ scale: 0.9 }}
+                onClick={() => {
+                  if (systemSounds) soundFx.playPop();
+                  onPickEmoji(emo);
+                }}
+                aria-label={`Set quick emoji to ${emo}`}
+                aria-pressed={active}
+                className={`h-8 rounded-lg flex items-center justify-center text-base leading-none transition cursor-pointer ${
+                  active
+                    ? "bg-accent/25 border border-accent/60 ring-1 ring-accent/40 shadow-sm"
+                    : "bg-white/5 hover:bg-white/12 border border-transparent"
+                }`}
+              >
+                {emo}
+              </motion.button>
+            );
+          })}
+        </div>
       </div>
     </motion.div>
   );
@@ -364,7 +447,37 @@ export default function Chats() {
   const [text, setText] = useState("");
   const [typingName, setTypingName] = useState<string | null>(null);
   const [bgPickerOpen, setBgPickerOpen] = useState(false);
+  const [emojiPickerOpen, setEmojiPickerOpen] = useState(false);
+  const [quickEmoji, setQuickEmoji] = useState<string>(() => {
+    try {
+      const saved = localStorage.getItem("os_chat_quick_emoji");
+      if (saved && saved.trim()) return saved.trim();
+    } catch {}
+    return getThemeDefaultEmoji(chatBg);
+  });
   const [textScale, setTextScale] = useState(() => Number(localStorage.getItem("os_chat_text_scale") || 1));
+
+  const emojiPickerRef = useRef<HTMLDivElement>(null);
+  useOutsideClick(emojiPickerRef, () => setEmojiPickerOpen(false));
+
+  const handleThemePick = useCallback(
+    (themeId: string) => {
+      setChatBg(themeId as any);
+      const nextEmoji = getThemeDefaultEmoji(themeId);
+      setQuickEmoji(nextEmoji);
+      try {
+        localStorage.setItem("os_chat_quick_emoji", nextEmoji);
+      } catch {}
+    },
+    [setChatBg]
+  );
+
+  const handleQuickEmojiPick = useCallback((emoji: string) => {
+    setQuickEmoji(emoji);
+    try {
+      localStorage.setItem("os_chat_quick_emoji", emoji);
+    } catch {}
+  }, []);
 
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
@@ -1297,7 +1410,13 @@ export default function Chats() {
             </button>
             <AnimatePresence>
               {bgPickerOpen && (
-                <BgPicker current={chatBg} onPick={setChatBg} onClose={() => setBgPickerOpen(false)} />
+                <BgPicker
+                  current={chatBg}
+                  quickEmoji={quickEmoji}
+                  onPick={handleThemePick}
+                  onPickEmoji={handleQuickEmojiPick}
+                  onClose={() => setBgPickerOpen(false)}
+                />
               )}
             </AnimatePresence>
           </div>
@@ -1783,13 +1902,26 @@ export default function Chats() {
                           }
                           reactToMessage(m.id, "heart");
                         }}
-                        className={`chat-bubble text-left whitespace-pre-wrap break-words px-3.5 py-2.5 leading-[1.48] relative transition-shadow select-none touch-manipulation [-webkit-touch-callout:none] [-webkit-user-select:none] [user-select:none] ${bubbleRadiusClass} ${
-                          isSelf ? "chat-bubble-self shadow-md shadow-black/20" : ""
-                        } ${m.pending ? "chat-bubble-pending" : ""} ${m.failed ? "chat-bubble-failed" : ""}`}
-                        style={{ fontSize: `${15 * textScale}px`, touchAction: "manipulation" }}
+                        className={
+                          isSingleQuickEmoji(m.text)
+                            ? `text-left leading-none px-1 py-0.5 relative select-none touch-manipulation [-webkit-touch-callout:none] [-webkit-user-select:none] [user-select:none] ${
+                                m.pending ? "opacity-60" : ""
+                              }`
+                            : `chat-bubble text-left whitespace-pre-wrap break-words px-3.5 py-2.5 leading-[1.48] relative transition-shadow select-none touch-manipulation [-webkit-touch-callout:none] [-webkit-user-select:none] [user-select:none] ${bubbleRadiusClass} ${
+                                isSelf ? "chat-bubble-self shadow-md shadow-black/20" : ""
+                              } ${m.pending ? "chat-bubble-pending" : ""} ${m.failed ? "chat-bubble-failed" : ""}`
+                        }
+                        style={{
+                          fontSize: isSingleQuickEmoji(m.text) ? `${34 * textScale}px` : `${15 * textScale}px`,
+                          touchAction: "manipulation",
+                        }}
                         title="Hold on mobile or double-click to react"
                       >
-                        <SafeChatMarkdown text={m.text} />
+                        {isSingleQuickEmoji(m.text) ? (
+                          <span className="inline-block drop-shadow-sm">{m.text.trim()}</span>
+                        ) : (
+                          <SafeChatMarkdown text={m.text} />
+                        )}
                       </div>
                     </div>
                   )}
@@ -2021,25 +2153,97 @@ export default function Chats() {
         />
         <AnimatePresence mode="wait">
           {!text.trim() ? (
-            <motion.button
-              key="quick-like"
-              type="button"
-              initial={{ scale: 0.7, opacity: 0 }}
-              animate={{ scale: 1, opacity: 1 }}
-              exit={{ scale: 0.7, opacity: 0 }}
-              whileHover={{ scale: 1.15, rotate: -8 }}
-              whileTap={{ scale: 0.85 }}
-              transition={{ type: "spring", stiffness: 500, damping: 20 }}
-              onClick={() => {
-                sendText("👍");
-                soundFx.playPop();
-              }}
-              className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-xl bg-accent/20 hover:bg-accent text-accent hover:text-white transition-all shadow-sm cursor-pointer shrink-0"
-              title="Send Quick Like (Messenger style)"
-              aria-label="Send Like"
-            >
-              <GIconThumbsUp size={20} />
-            </motion.button>
+            <div key="quick-like-wrap" ref={emojiPickerRef} className="relative flex items-center gap-1 shrink-0">
+              <AnimatePresence>
+                {emojiPickerOpen && (
+                  <motion.div
+                    initial={{ opacity: 0, scale: 0.92, y: 8 }}
+                    animate={{ opacity: 1, scale: 1, y: 0 }}
+                    exit={{ opacity: 0, scale: 0.92, y: 8 }}
+                    transition={{ type: "spring", stiffness: 480, damping: 28 }}
+                    className="absolute bottom-full right-0 mb-2 w-56 p-2.5 rounded-2xl bg-[#101524]/95 border border-white/15 shadow-[0_18px_45px_rgba(0,0,0,0.75)] backdrop-blur-2xl z-[1200] text-white"
+                  >
+                    <div className="flex items-center justify-between mb-1.5 px-0.5">
+                      <span className="text-[10px] font-semibold uppercase tracking-wider text-white/60">
+                        Change Quick Emoji
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setEmojiPickerOpen(false)}
+                        className="p-0.5 rounded hover:bg-white/10 text-white/45 hover:text-white cursor-pointer"
+                      >
+                        <GIconClose size={11} />
+                      </button>
+                    </div>
+                    <div className="grid grid-cols-6 gap-1">
+                      {QUICK_EMOJI_CHOICES.map((emo) => {
+                        const active = quickEmoji === emo;
+                        return (
+                          <button
+                            key={emo}
+                            type="button"
+                            onClick={() => {
+                              handleQuickEmojiPick(emo);
+                              soundFx.playPop();
+                              setEmojiPickerOpen(false);
+                            }}
+                            className={`h-8 rounded-lg flex items-center justify-center text-base leading-none transition cursor-pointer ${
+                              active
+                                ? "bg-accent/25 border border-accent/60 ring-1 ring-accent/40"
+                                : "bg-white/5 hover:bg-white/15 border border-transparent"
+                            }`}
+                          >
+                            {emo}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </motion.div>
+                )}
+              </AnimatePresence>
+
+              <button
+                type="button"
+                onClick={() => {
+                  soundFx.playClick();
+                  setEmojiPickerOpen((o) => !o);
+                }}
+                aria-label="Customize quick emoji"
+                title="Change quick emoji"
+                className={`inline-flex h-11 w-8 items-center justify-center rounded-xl border transition-colors cursor-pointer shrink-0 ${
+                  emojiPickerOpen
+                    ? "bg-accent/20 border-accent/50 text-accent"
+                    : "bg-white/[0.04] hover:bg-white/10 border-[var(--chat-border)] text-[var(--chat-muted)] hover:text-[var(--chat-text)]"
+                }`}
+              >
+                <GIconSmile size={15} />
+              </button>
+
+              <motion.button
+                key={`quick-emoji-${quickEmoji}`}
+                type="button"
+                initial={{ scale: 0.78, opacity: 0 }}
+                animate={{ scale: 1, opacity: 1 }}
+                exit={{ scale: 0.78, opacity: 0 }}
+                whileHover={{ scale: 1.12, rotate: -6 }}
+                whileTap={{ scale: 0.88 }}
+                transition={{ type: "spring", stiffness: 500, damping: 20 }}
+                onClick={() => {
+                  sendText(quickEmoji);
+                  soundFx.playPop();
+                }}
+                onContextMenu={(e) => {
+                  e.preventDefault();
+                  soundFx.playClick();
+                  setEmojiPickerOpen((o) => !o);
+                }}
+                className="inline-flex h-11 w-11 items-center justify-center rounded-xl bg-accent/15 hover:bg-accent/28 border border-accent/35 hover:border-accent/70 shadow-sm hover:shadow-md hover:shadow-accent/20 transition-colors cursor-pointer shrink-0 text-[21px] leading-none"
+                title={`Send ${quickEmoji} (Right-click or tap smile to change)`}
+                aria-label={`Send ${quickEmoji}`}
+              >
+                <span className="select-none">{quickEmoji}</span>
+              </motion.button>
+            </div>
           ) : (
             <motion.button
               key="send-btn"
