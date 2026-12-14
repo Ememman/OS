@@ -907,8 +907,9 @@ const DEFAULT_ENDPOINTS: ApiEndpointInfo[] = [
       ok: true,
       kernelVersion: "3.2.0-lts",
       engine: "WebKit / Blink Hybrid Engine",
-      compositorFps: 60,
-      roundtripPingMs: 18,
+      compositorFps: null,
+      roundtripPingMs: null,
+      simulated: true,
       capabilities: ["window-manager", "socket-sync", "virtual-browser", "predictive-search", "theme-engine"]
     }
   },
@@ -1818,11 +1819,11 @@ export default function ActivityMonitor() {
                 </div>
               </div>
               <div className="p-3 rounded-xl border border-white/10 bg-white/[0.03]">
-                <div className="text-[10px] text-white/40 uppercase font-mono tracking-wider">System Daemons</div>
+                <div className="text-[10px] text-white/40 uppercase font-mono tracking-wider">Virtual Daemons</div>
                 <div className="text-base sm:text-lg font-bold text-emerald-400 mt-0.5">
                   {osProcesses.filter((p) => p.status === "running").length} / {osProcesses.length}
                 </div>
-                <div className="text-[10px] text-white/40 mt-0.5">Background Workers</div>
+                <div className="text-[10px] text-white/40 mt-0.5">Simulated Virtual Tasks</div>
               </div>
               <div className="p-3 rounded-xl border border-white/10 bg-white/[0.03]">
                 <div className="text-[10px] text-white/40 uppercase font-mono tracking-wider">Compositor Engine</div>
@@ -2095,11 +2096,16 @@ export default function ActivityMonitor() {
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
                   <div>
-                    <h3 className="font-display text-sm font-semibold text-white/90">
-                      Core Daemons & Background Workers
-                    </h3>
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <h3 className="font-display text-sm font-semibold text-white/90">
+                        Virtual Process Table (Simulated Daemons)
+                      </h3>
+                      <span className="text-[9px] px-1.5 py-0.5 rounded bg-sky-500/15 text-sky-300 border border-sky-400/25 font-mono uppercase tracking-wider">
+                        Virtual
+                      </span>
+                    </div>
                     <p className="text-[11px] text-white/40">
-                      Services handling WebSockets, audio synthesis, file system & telemetry.
+                      Simulated Portfolio OS subsystem services (session-scoped demo controls; real host PIDs are hidden).
                     </p>
                   </div>
                 </div>

@@ -11,10 +11,11 @@ COPY package*.json ./
 RUN npm ci --omit=dev
 
 # Copy application source files
-COPY index.js db.js ./
+COPY index.js app.js server.js db.js ./
 COPY data/ ./data/
-COPY src/ ./src/
-COPY tsconfig.json ./
+COPY lib/ ./lib/
+COPY routes/ ./routes/
+COPY sockets/ ./sockets/
 
 # Production environment variables
 ENV NODE_ENV=production

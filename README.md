@@ -175,8 +175,10 @@ ADMIN_API_KEY=replace-with-a-random-admin-key-at-least-32-characters-long
 # Optional: MongoDB Atlas connection string (falls back to in-memory storage if unset)
 MONGODB_URI=
 
-# Optional: GitHub token to raise rate limits for /api/updates PR synchronization
+# Optional: GitHub token & repo overrides for /api/updates PR sync and live /api/github/stats
 GITHUB_TOKEN=
+GITHUB_USERNAME=Ememman
+GITHUB_REPO=Ememman/OS
 
 # Optional: Canonical public API URL for OpenAPI docs servers field
 PUBLIC_API_URL=https://portfolio-os-api-5c7z.onrender.com
