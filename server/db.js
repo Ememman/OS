@@ -11,6 +11,7 @@ export let isDbConnected = false;
 const ChatMessageSchema = new mongoose.Schema(
   {
     id: { type: String, required: true, unique: true, index: true },
+    sessionId: { type: String, default: "", index: true },
     senderId: { type: String, default: "" },
     name: { type: String, required: true },
     text: { type: String, required: true },

@@ -155,8 +155,23 @@ Create a `.env` file in the `server/` directory:
 # Port for the Express & Socket.IO server
 PORT=4000
 
-# Allowed Frontend Origins for CORS & Socket.IO
+# Environment (development | production | test)
+NODE_ENV=development
+
+# Allowed Frontend Origins for CORS & Socket.IO (comma-separated)
 CLIENT_URL=http://localhost:5173
+
+# Required in production (min 32 chars): HMAC-SHA256 signing secret for server-issued sessions
+SESSION_SECRET=replace-with-a-random-secret-at-least-32-characters-long
+
+# Required in production (min 32 chars): Admin key for privileged API operations
+ADMIN_API_KEY=replace-with-a-random-admin-key-at-least-32-characters-long
+
+# Optional: MongoDB Atlas connection string (falls back to in-memory storage if unset)
+MONGODB_URI=
+
+# Optional: GitHub token to raise rate limits for /api/updates PR synchronization
+GITHUB_TOKEN=
 
 # Optional: YouTube Data API v3 Key (for full-length music search in the Music app)
 # Get a free key at: https://console.cloud.google.com/apis/library/youtube.googleapis.com
