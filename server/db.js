@@ -50,6 +50,7 @@ GameScoreSchema.index({ game: 1, player: 1 });
 const GuestbookSchema = new mongoose.Schema(
   {
     id: { type: String, required: true, unique: true, index: true },
+    sessionId: { type: String, default: "", index: true },
     name: { type: String, required: true },
     role: { type: String, default: "Visitor" },
     message: { type: String, required: true },

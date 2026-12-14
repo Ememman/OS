@@ -271,7 +271,9 @@ test("Phase 1: visitor A and B isolation, no clientId leak, reserved names block
   const renameAck = await sockB.emit("chat:rename", "Ememman", true);
   assert.equal(renameAck.ok, false);
 
-  const exportRes = await fetch(`${BASE_URL}/api/chat/export`);
+  const exportRes = await fetch(`${BASE_URL}/api/chat/export`, {
+    headers: { "x-admin-key": TEST_ADMIN_KEY },
+  });
   assert.equal(exportRes.status, 200);
   const exported = await exportRes.json();
   for (const m of exported.messages) {
@@ -312,16 +314,29 @@ test("Phase 0: /api/search does not crash, terminal ps/top/kill/motd/guestbook/u
     }
   }
 
-  const procs = await (await fetch(`${BASE_URL}/api/system/processes`)).json();
+  const sess = await (await fetch(`${BASE_URL}/api/session`, { method: "POST" })).json();
+  const procs = await (
+    await fetch(`${BASE_URL}/api/system/processes`, {
+      headers: { Authorization: `Session ${sess.token}` },
+    })
+  ).json();
   assert.ok(Array.isArray(procs) && procs.length > 0);
   const killPid = procs[procs.length - 1].pid;
   const killRes = await fetch(`${BASE_URL}/api/terminal/exec`, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Session ${sess.token}`,
+      "x-admin-key": TEST_ADMIN_KEY,
+    },
     body: JSON.stringify({ command: `kill ${killPid}` }),
   });
   assert.equal(killRes.status, 200);
-  const afterProcs = await (await fetch(`${BASE_URL}/api/system/processes`)).json();
+  const afterProcs = await (
+    await fetch(`${BASE_URL}/api/system/processes`, {
+      headers: { Authorization: `Session ${sess.token}` },
+    })
+  ).json();
   assert.equal(afterProcs.find((p) => p.pid === killPid)?.status, "stopped");
 
   const mineRes = await fetch(`${BASE_URL}/api/games/leaderboard`, {
