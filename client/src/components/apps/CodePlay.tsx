@@ -24,8 +24,8 @@ import {
   executeJavaScript,
   executePython,
   executeSql,
-  renderMarkdownToHtml,
 } from "../../lib/codeRunner";
+import SafeChatMarkdown from "./SafeChatMarkdown";
 import {
   LANGUAGE_OPTIONS,
   TEMPLATES,
@@ -964,12 +964,9 @@ export default function CodePlay() {
             )}
 
             {selectedLang === "markdown" && (
-              <div
-                className="flex-1 p-4 sm:p-6 overflow-y-auto thin-scroll text-white/90 font-sans leading-relaxed select-text"
-                dangerouslySetInnerHTML={{
-                  __html: renderMarkdownToHtml(scriptCodes.markdown || ""),
-                }}
-              />
+              <div className="flex-1 p-4 sm:p-6 overflow-y-auto thin-scroll text-white/90 font-sans leading-relaxed select-text whitespace-pre-wrap">
+                <SafeChatMarkdown text={scriptCodes.markdown || ""} />
+              </div>
             )}
 
             {selectedLang === "sql" && (

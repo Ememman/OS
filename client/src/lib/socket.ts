@@ -2,6 +2,7 @@ import { io, Socket } from "socket.io-client";
 import { API_URL } from "./config";
 import { getChatSession, getLastReadChatTs, setLastReadChatTs } from "./chatSession";
 import { getStoredSession, saveStoredSession } from "./session";
+import { getOwnerToken } from "./ownerAuth";
 import { useOS } from "../store/useOS";
 
 let socketInstance: Socket | null = null;
@@ -20,8 +21,10 @@ export function getSocket(): Socket {
       auth: (cb) => {
         const chatProfile = getChatSession();
         const stored = getStoredSession();
+        const ownerToken = getOwnerToken();
         cb({
           token: stored?.token || undefined,
+          ownerToken: ownerToken || undefined,
           name: chatProfile.name || undefined,
         });
       },
@@ -119,6 +122,12 @@ export function getSocket(): Socket {
 
 export function getCachedChatInit(): any {
   return cachedChatInit;
+}
+
+export function reconnectSocketWithOwnerAuth(): void {
+  if (!socketInstance) return;
+  socketInstance.disconnect();
+  socketInstance.connect();
 }
 
 export const socket: Socket = getSocket();

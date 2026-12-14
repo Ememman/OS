@@ -61,7 +61,10 @@ const Notes = lazyWithRetry(() => import("./components/apps/Notes"), "notes");
 const ActivityMonitor = lazyWithRetry(() => import("./components/apps/ActivityMonitor"), "activity");
 const Guestbook = lazyWithRetry(() => import("./components/apps/Guestbook"), "guestbook");
 const CodePlay = lazyWithRetry(() => import("./components/apps/CodePlay"), "codeplay");
+const Contact = lazyWithRetry(() => import("./components/apps/Contact"), "contact");
 import MissionControl from "./components/MissionControl";
+import GuidedTour from "./components/GuidedTour";
+import ShortcutCheatSheet from "./components/ShortcutCheatSheet";
 
 const APP_COMPONENTS: Record<string, any> = {
   library: Library,
@@ -73,6 +76,7 @@ const APP_COMPONENTS: Record<string, any> = {
   files: Files,
   settings: Settings,
   resume: Resume,
+  contact: Contact,
   "pdf-viewer": PdfViewer,
   browser: Browser,
   terminal: Terminal,
@@ -120,6 +124,13 @@ export default function App() {
   const macDockLeft = !isWin && !isMobile && dockPosition === "left";
   const macDockRight = !isWin && !isMobile && dockPosition === "right";
   const [contextMenu, setContextMenu] = useState<{ x: number; y: number } | null>(null);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
+
+  useEffect(() => {
+    const onOpenShortcuts = () => setShortcutsOpen((prev) => !prev);
+    window.addEventListener("os:open-shortcuts", onOpenShortcuts);
+    return () => window.removeEventListener("os:open-shortcuts", onOpenShortcuts);
+  }, []);
 
   useEffect(() => {
     if (taskbarContextMenu || appContextMenu) {
@@ -480,6 +491,8 @@ export default function App() {
       <SpotlightSearch />
       <MissionControl />
       <ControlCenter />
+      <GuidedTour />
+      <ShortcutCheatSheet open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
       <NotificationToast />
       {contextMenu && (
         <DesktopContextMenu

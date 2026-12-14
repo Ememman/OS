@@ -17,6 +17,8 @@ import { createWorkspaceRouter } from "./routes/workspace.js";
 import { createSocialRouter } from "./routes/social.js";
 import { createSystemRouter } from "./routes/system.js";
 import { createTerminalRouter } from "./routes/terminal.js";
+import { createAdminRouter } from "./routes/admin.js";
+import { createAssistantRouter } from "./routes/assistant.js";
 import { registerChatSocket } from "./sockets/chat.js";
 
 dns.setDefaultResultOrder("ipv4first");
@@ -64,7 +66,7 @@ export function buildCorsOptions() {
       return callback(null, false);
     },
     methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-    allowedHeaders: ["Content-Type", "Authorization", "x-client-id", "x-admin-key"],
+    allowedHeaders: ["Content-Type", "Authorization", "x-client-id", "x-admin-key", "x-owner-token"],
     exposedHeaders: ["X-Persistence", "X-Stale", "X-Total-Count", "X-Merged-Count", "X-Open-Count"],
   };
 }
@@ -135,11 +137,25 @@ export function createApp(options = {}) {
   });
 
   const sessionMgr = createSessionManager({ secret: sessionSecret });
-  const adminAuth = createAdminAuth({ getAdminKey });
+  const adminAuth = createAdminAuth({ getAdminKey, signingSecret: sessionSecret });
   const rateLimitMgr = createRateLimitManager({
     getVerifiedSessionFromReq: sessionMgr.getVerifiedSessionFromReq,
   });
   const store = createServerState({ io, port });
+
+  app.use((req, res, next) => {
+    const reqStart = performance.now();
+    res.on("finish", () => {
+      if (req.path.startsWith("/api")) {
+        const verified = sessionMgr.getVerifiedSessionFromReq(req);
+        store.recordApiTelemetry({
+          sessionId: verified?.sessionId || "",
+          latencyMs: performance.now() - reqStart,
+        });
+      }
+    });
+    next();
+  });
 
   app.use((req, res, next) => {
     const headerContentLength = Number(req.headers["content-length"]);
@@ -226,8 +242,10 @@ export function createApp(options = {}) {
     })
   );
   app.use(createTerminalRouter({ io, store, sessionMgr, adminAuth, rateLimitMgr, port }));
+  app.use(createAdminRouter({ store, adminAuth, limiters }));
+  app.use(createAssistantRouter({ sessionMgr, rateLimitMgr, assistantProvider: options.assistantProvider }));
 
-  registerChatSocket({ io, store, sessionMgr });
+  registerChatSocket({ io, store, sessionMgr, adminAuth });
 
   app.use("/api", (req, res) => {
     res.status(404).json({

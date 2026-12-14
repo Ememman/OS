@@ -19,6 +19,7 @@ import {
   ProjectFeedbackModel,
   UpdateReactionModel,
   UpdatePinModel,
+  DailyAnalyticsModel,
 } from "../db.js";
 import { decodeLegacyHtmlEntities } from "./sanitize.js";
 import {
@@ -101,8 +102,11 @@ export function isRemovedChatText(text) {
   );
 }
 
+export const ALLOWED_CHAT_CHANNELS = new Set(["general", "projects", "feedback"]);
+
 export function toPublicChatMessage(msg) {
   if (!msg) return msg;
+  const channel = ALLOWED_CHAT_CHANNELS.has(msg.channel) ? msg.channel : "general";
   return {
     id: msg.id,
     tempId: msg.tempId,
@@ -110,6 +114,8 @@ export function toPublicChatMessage(msg) {
     name: msg.name,
     text: msg.text,
     ts: msg.ts,
+    channel,
+    isOwner: Boolean(msg.isOwner),
     reactions: msg.reactions || {},
     userReactions: msg.userReactions || {},
     replyTo: msg.replyTo,
@@ -188,6 +194,12 @@ export function createServerState({ io, port }) {
       result: null,
       ts: 0,
       ttlMs: 5000,
+    },
+    analytics: {
+      daily: new Map(),
+      latencySamples: [],
+      maxLatencySamples: 500,
+      maxDaysRetained: 30,
     },
   };
 
@@ -488,10 +500,149 @@ export function createServerState({ io, port }) {
       const key = u.sessionId || u.name;
       if (!seen.has(key)) {
         seen.add(key);
-        list.push({ name: u.name, sessionId: u.sessionId, lastActive: u.lastActive || Date.now() });
+        list.push({
+          name: u.name,
+          sessionId: u.sessionId,
+          isOwner: Boolean(u.isOwner),
+          lastActive: u.lastActive || Date.now(),
+        });
       }
     }
     return list;
+  }
+
+  function getOrCreateDailyBucket(dateKey = new Date().toISOString().slice(0, 10)) {
+    let bucket = state.analytics.daily.get(dateKey);
+    if (!bucket) {
+      if (state.analytics.daily.size >= state.analytics.maxDaysRetained) {
+        const oldest = state.analytics.daily.keys().next().value;
+        if (oldest) state.analytics.daily.delete(oldest);
+      }
+      bucket = {
+        date: dateKey,
+        sessions: new Set(),
+        projectViews: new Map(),
+        totalRequests: 0,
+        latencyP50Ms: 0,
+        latencyP95Ms: 0,
+      };
+      state.analytics.daily.set(dateKey, bucket);
+    }
+    return bucket;
+  }
+
+  function computePercentiles() {
+    const samples = state.analytics.latencySamples;
+    if (!samples.length) return { p50Ms: 0, p95Ms: 0, sampleCount: 0 };
+    const sorted = [...samples].sort((a, b) => a - b);
+    const pick = (p) => {
+      const idx = Math.min(sorted.length - 1, Math.max(0, Math.ceil((p / 100) * sorted.length) - 1));
+      return Math.round(sorted[idx] * 10) / 10;
+    };
+    return { p50Ms: pick(50), p95Ms: pick(95), sampleCount: sorted.length };
+  }
+
+  function persistDailyBucket(bucket) {
+    if (!isDbConnected || !bucket) return;
+    const sessionArr = Array.from(bucket.sessions).slice(0, 5000);
+    DailyAnalyticsModel.updateOne(
+      { date: bucket.date },
+      {
+        $set: {
+          date: bucket.date,
+          uniqueSessions: sessionArr,
+          uniqueSessionCount: sessionArr.length,
+          totalRequests: bucket.totalRequests,
+          projectViews: bucket.projectViews,
+          latencyP50Ms: bucket.latencyP50Ms,
+          latencyP95Ms: bucket.latencyP95Ms,
+        },
+      },
+      { upsert: true }
+    ).catch((err) => console.error("[DB] Failed to persist daily analytics:", err.message));
+  }
+
+  function recordApiTelemetry({ sessionId, latencyMs } = {}) {
+    const today = new Date().toISOString().slice(0, 10);
+    const bucket = getOrCreateDailyBucket(today);
+    bucket.totalRequests += 1;
+    let sessionAdded = false;
+    if (sessionId && typeof sessionId === "string") {
+      if (!bucket.sessions.has(sessionId) && bucket.sessions.size < 5000) {
+        bucket.sessions.add(sessionId);
+        sessionAdded = true;
+      }
+    }
+    if (Number.isFinite(latencyMs) && latencyMs >= 0) {
+      state.analytics.latencySamples.push(latencyMs);
+      if (state.analytics.latencySamples.length > state.analytics.maxLatencySamples) {
+        state.analytics.latencySamples.shift();
+      }
+      const pct = computePercentiles();
+      bucket.latencyP50Ms = pct.p50Ms;
+      bucket.latencyP95Ms = pct.p95Ms;
+    }
+    if (sessionAdded || bucket.totalRequests % 25 === 0) {
+      persistDailyBucket(bucket);
+    }
+  }
+
+  function recordProjectView(projectId, sessionId = "") {
+    if (!projectId) return;
+    const today = new Date().toISOString().slice(0, 10);
+    const bucket = getOrCreateDailyBucket(today);
+    if (sessionId) bucket.sessions.add(sessionId);
+    bucket.projectViews.set(projectId, (bucket.projectViews.get(projectId) || 0) + 1);
+    persistDailyBucket(bucket);
+  }
+
+  function getVisitorAnalyticsSummary() {
+    const todayKey = new Date().toISOString().slice(0, 10);
+    const todayBucket = getOrCreateDailyBucket(todayKey);
+    const latency = computePercentiles();
+
+    const projectTotals = new Map();
+    for (const bucket of state.analytics.daily.values()) {
+      for (const [pid, count] of bucket.projectViews.entries()) {
+        projectTotals.set(pid, (projectTotals.get(pid) || 0) + (Number(count) || 0));
+      }
+    }
+
+    const topProjects = state.projects
+      .map((p) => ({
+        id: p.id,
+        title: p.title,
+        category: p.category,
+        views: projectTotals.get(p.id) || 0,
+        likes: state.projectLikes.get(p.id) || 0,
+      }))
+      .sort((a, b) => (b.views + b.likes * 3) - (a.views + a.likes * 3))
+      .slice(0, 8);
+
+    const dailyHistory = Array.from(state.analytics.daily.values())
+      .sort((a, b) => a.date.localeCompare(b.date))
+      .slice(-14)
+      .map((b) => ({
+        date: b.date,
+        uniqueSessions: b.sessions.size,
+        totalRequests: b.totalRequests,
+        latencyP50Ms: b.latencyP50Ms,
+        latencyP95Ms: b.latencyP95Ms,
+      }));
+
+    return {
+      ok: true,
+      persisted: isDbConnected,
+      today: {
+        date: todayBucket.date,
+        uniqueSessions: todayBucket.sessions.size,
+        totalRequests: todayBucket.totalRequests,
+      },
+      latency,
+      topProjects,
+      dailyHistory,
+      timestamp: Date.now(),
+    };
   }
 
   function broadcastPresence() {
@@ -847,6 +998,25 @@ export function createServerState({ io, port }) {
           item.pinned = Boolean(state.persistedUpdatePins.get(item.id));
         }
       }
+
+      const dbDailyAnalytics = await DailyAnalyticsModel.find().sort({ date: -1 }).limit(30).lean();
+      for (const row of dbDailyAnalytics) {
+        if (!row?.date) continue;
+        const bucket = getOrCreateDailyBucket(row.date);
+        for (const sid of row.uniqueSessions || []) {
+          if (typeof sid === "string" && sid) bucket.sessions.add(sid);
+        }
+        bucket.totalRequests = Math.max(bucket.totalRequests, Number(row.totalRequests) || 0);
+        const pvEntries =
+          row.projectViews instanceof Map
+            ? Array.from(row.projectViews.entries())
+            : Object.entries(row.projectViews || {});
+        for (const [pid, count] of pvEntries) {
+          bucket.projectViews.set(pid, Math.max(bucket.projectViews.get(pid) || 0, Number(count) || 0));
+        }
+        if (bucket.latencyP50Ms === 0 && Number.isFinite(row.latencyP50Ms)) bucket.latencyP50Ms = row.latencyP50Ms;
+        if (bucket.latencyP95Ms === 0 && Number.isFinite(row.latencyP95Ms)) bucket.latencyP95Ms = row.latencyP95Ms;
+      }
     } catch (err) {
       console.error("[MongoDB] Error hydrating cache from database:", err.message);
     }
@@ -868,6 +1038,9 @@ export function createServerState({ io, port }) {
     getUserList,
     broadcastPresence,
     markChatMessageRemoved,
+    recordApiTelemetry,
+    recordProjectView,
+    getVisitorAnalyticsSummary,
     hydrateFromDatabase,
   };
 }

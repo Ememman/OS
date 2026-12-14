@@ -26,6 +26,8 @@ const ChatMessageSchema = new mongoose.Schema(
     },
     isPinned: { type: Boolean, default: false, index: true },
     removed: { type: Boolean, default: false },
+    channel: { type: String, enum: ["general", "projects", "feedback"], default: "general", index: true },
+    isOwner: { type: Boolean, default: false },
   },
   { timestamps: true }
 );
@@ -72,6 +74,7 @@ const ContactInquirySchema = new mongoose.Schema(
     email: { type: String, required: true },
     subject: { type: String, default: "General Inquiry" },
     message: { type: String, required: true },
+    status: { type: String, enum: ["new", "read", "replied"], default: "new", index: true },
     ts: { type: Number, required: true, index: true },
   },
   { timestamps: true }
@@ -170,6 +173,19 @@ const UpdatePinSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
+const DailyAnalyticsSchema = new mongoose.Schema(
+  {
+    date: { type: String, required: true, unique: true, index: true },
+    uniqueSessions: { type: [String], default: [] },
+    uniqueSessionCount: { type: Number, default: 0 },
+    totalRequests: { type: Number, default: 0 },
+    projectViews: { type: Map, of: Number, default: () => new Map() },
+    latencyP50Ms: { type: Number, default: 0 },
+    latencyP95Ms: { type: Number, default: 0 },
+  },
+  { timestamps: true }
+);
+
 export const ChatModel = mongoose.model("ChatMessage", ChatMessageSchema);
 export const GameScoreModel = mongoose.model("GameScore", GameScoreSchema);
 export const GuestbookModel = mongoose.model("Guestbook", GuestbookSchema);
@@ -181,6 +197,7 @@ export const ProjectLikeModel = mongoose.model("ProjectLike", ProjectLikeSchema)
 export const ProjectFeedbackModel = mongoose.model("ProjectFeedback", ProjectFeedbackSchema);
 export const UpdateReactionModel = mongoose.model("UpdateReaction", UpdateReactionSchema);
 export const UpdatePinModel = mongoose.model("UpdatePin", UpdatePinSchema);
+export const DailyAnalyticsModel = mongoose.model("DailyAnalytics", DailyAnalyticsSchema);
 
 const connectedListeners = [];
 export function onDatabaseConnected(fn) {
