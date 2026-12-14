@@ -27,6 +27,7 @@ import {
 } from "../icons/GravityIcons";
 import { soundFx } from "../../lib/soundFx";
 import { getAssetUrl } from "../../lib/assets";
+import { API_URL } from "../../lib/config";
 import { useIsMobile } from "../../lib/useMediaQuery";
 import { useDesktopStore } from "../../store/useDesktopStore";
 import LiveShowWallpaper from "../LiveShowWallpaper";
@@ -188,6 +189,22 @@ export default function Settings() {
   const [imageErrors, setImageErrors] = useState<Record<string, boolean>>({});
   const [customHex, setCustomHex] = useState("");
   const [activeCategory, setActiveCategory] = useState("all");
+  const [memoryFallbackMode, setMemoryFallbackMode] = useState(false);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch(`${API_URL}/api/health`, { signal: controller.signal })
+      .then(async (res) => {
+        if (!res.ok) return;
+        const headerFallback = res.headers.get("X-Persistence") === "memory";
+        const data = await res.json().catch(() => null);
+        if (headerFallback || data?.persistence === "memory-fallback") {
+          setMemoryFallbackMode(true);
+        }
+      })
+      .catch(() => {});
+    return () => controller.abort();
+  }, []);
   const [searchQuery, setSearchQuery] = useState("");
   const [customWallUrl, setCustomWallUrl] = useState("");
 
@@ -386,6 +403,15 @@ export default function Settings() {
         </div>
 
         <div className="pt-2 border-t border-white/5 space-y-1">
+          {memoryFallbackMode && (
+            <div
+              title="Database is currently offline; server is running in in-memory fallback mode."
+              className="flex items-center gap-1.5 px-2 py-1 rounded-lg bg-amber-500/10 border border-amber-400/25 text-[10px] font-mono text-amber-300/90"
+            >
+              <span className="w-1.5 h-1.5 rounded-full bg-amber-400 shrink-0" />
+              <span className="truncate">demo mode — data may reset</span>
+            </div>
+          )}
           <div className="flex items-center justify-between px-1 text-[10px] text-white/40 font-mono">
             <span>Portfolio OS</span>
             <span>v2.0</span>
@@ -415,13 +441,24 @@ export default function Settings() {
               </button>
             )}
             <div className="min-w-0 flex-1">
-              <h1 className="font-display text-xs sm:text-base font-semibold text-white truncate flex items-center gap-1 sm:gap-1.5">
-                <span className="text-white/40 font-normal hidden sm:inline">Settings</span>
-                <span className="text-white/30 hidden sm:inline">/</span>
-                <span className="text-white truncate">
-                  {SETTINGS_CATEGORIES.find((c) => c.id === activeCategory)?.label || "All Settings"}
-                </span>
-              </h1>
+              <div className="flex items-center gap-2 flex-wrap">
+                <h1 className="font-display text-xs sm:text-base font-semibold text-white truncate flex items-center gap-1 sm:gap-1.5">
+                  <span className="text-white/40 font-normal hidden sm:inline">Settings</span>
+                  <span className="text-white/30 hidden sm:inline">/</span>
+                  <span className="text-white truncate">
+                    {SETTINGS_CATEGORIES.find((c) => c.id === activeCategory)?.label || "All Settings"}
+                  </span>
+                </h1>
+                {memoryFallbackMode && (
+                  <span
+                    title="Database is currently offline; server is running in in-memory fallback mode."
+                    className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-mono bg-amber-500/10 text-amber-300/90 border border-amber-400/25 shrink-0"
+                  >
+                    <span className="w-1.5 h-1.5 rounded-full bg-amber-400" />
+                    demo mode — data may reset
+                  </span>
+                )}
+              </div>
               <p className="text-[10px] text-white/45 hidden md:block truncate">
                 Personalize wallpaper, accents, and system preferences.
               </p>
