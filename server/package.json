@@ -35,6 +35,6 @@
   "devDependencies": {
     "socket.io-client": "^4.8.3",
     "supertest": "^7.1.4",
-    "vitest": "^3.2.4"
+    "vitest": "^5.1.2"
   }
 }
