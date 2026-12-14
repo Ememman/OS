@@ -396,6 +396,15 @@ export default function Chats() {
     return ids;
   }, [messages]);
 
+  const messageById = useMemo(() => {
+    const map = new Map<string, any>();
+    for (const m of messages) {
+      if (m.id) map.set(m.id, m);
+      if (m.tempId) map.set(m.tempId, m);
+    }
+    return map;
+  }, [messages]);
+
   const displayedMessages = useMemo(() => {
     const seen = new Set<string>();
     const unique = messages.filter((m) => {
@@ -1305,7 +1314,7 @@ export default function Chats() {
         ref={listRef}
         role="log"
         aria-label="Chat messages"
-        className="chat-thread flex-1 overflow-auto thin-scroll p-4 space-y-4"
+        className="chat-thread flex-1 overflow-auto thin-scroll px-3.5 sm:px-5 py-4"
       >
         {!connected && !connecting && messages.length === 0 && (
           <div className="chat-empty-state max-w-sm mx-auto mt-8 p-5 rounded-2xl text-center">
@@ -1337,14 +1346,69 @@ export default function Chats() {
           const isFirstUnread = showNewDivider && idx === firstUnreadIndex;
           const msgDateInfo = formatChatDateTime(m.ts);
           const prevMsg = idx > 0 ? displayedMessages[idx - 1] : null;
+          const nextMsg = idx < displayedMessages.length - 1 ? displayedMessages[idx + 1] : null;
           const isNewDay = !prevMsg || new Date(prevMsg.ts).toDateString() !== new Date(m.ts).toDateString();
+          const isNextNewDay = !nextMsg || new Date(nextMsg.ts).toDateString() !== new Date(m.ts).toDateString();
+
+          const sameAuthor = (a: any, b: any) =>
+            Boolean(
+              a &&
+              b &&
+              ((a.senderId && b.senderId && a.senderId === b.senderId) ||
+                (!a.senderId && !b.senderId && a.name && b.name && a.name === b.name))
+            );
+
+          const isGroupedWithPrev = Boolean(
+            !isNewDay &&
+            !isFirstUnread &&
+            prevMsg &&
+            !prevMsg.removed &&
+            !m.removed &&
+            !m.replyTo &&
+            sameAuthor(prevMsg, m) &&
+            Math.abs(Number(m.ts || 0) - Number(prevMsg.ts || 0)) < 5 * 60 * 1000
+          );
+
+          const isGroupedWithNext = Boolean(
+            !isNextNewDay &&
+            !(showNewDivider && idx + 1 === firstUnreadIndex) &&
+            nextMsg &&
+            !nextMsg.removed &&
+            !m.removed &&
+            !nextMsg.replyTo &&
+            sameAuthor(m, nextMsg) &&
+            Math.abs(Number(nextMsg.ts || 0) - Number(m.ts || 0)) < 5 * 60 * 1000
+          );
+
+          const bubbleRadiusClass = isSelf
+            ? isGroupedWithPrev && isGroupedWithNext
+              ? "!rounded-2xl !rounded-r-md"
+              : isGroupedWithPrev
+              ? "!rounded-2xl !rounded-tr-md !rounded-br-[5px]"
+              : isGroupedWithNext
+              ? "!rounded-2xl !rounded-br-md"
+              : "!rounded-2xl !rounded-br-[5px]"
+            : isGroupedWithPrev && isGroupedWithNext
+            ? "!rounded-2xl !rounded-l-md"
+            : isGroupedWithPrev
+            ? "!rounded-2xl !rounded-tl-md !rounded-bl-[5px]"
+            : isGroupedWithNext
+            ? "!rounded-2xl !rounded-bl-md"
+            : "!rounded-2xl !rounded-bl-[5px]";
+
+          const rowSpacingClass =
+            idx === 0 || isNewDay || isFirstUnread
+              ? ""
+              : isGroupedWithPrev
+              ? "mt-1"
+              : "mt-3.5";
 
           return (
-            <div key={m.id || m.tempId} className="w-full flex flex-col">
+            <div key={m.id || m.tempId} className={`w-full flex flex-col ${rowSpacingClass}`}>
               {isNewDay && (
                 <div className="w-full my-3 sm:my-3.5 flex items-center justify-center select-none" role="separator">
                   <div className="h-px flex-1 bg-white/10" />
-                  <span className="px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-white/5 border border-white/10 text-white/60 mx-2.5 shadow-xs">
+                  <span className="px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-white/5 border border-white/10 text-[var(--chat-muted)] mx-2.5 shadow-xs">
                     {msgDateInfo.dateLabel}
                   </span>
                   <div className="h-px flex-1 bg-white/10" />
@@ -1367,313 +1431,309 @@ export default function Chats() {
 
               <div
                 id={`msg-${m.id || m.tempId}`}
-                className={`group flex items-end gap-2 max-w-[90%] sm:max-w-[80%] chat-message-in transition-all duration-300 rounded-2xl ${
-                  isSelf ? "ml-auto flex-row-reverse" : "mr-auto flex-row"
+                className={`group flex flex-col w-full chat-message-in transition-all duration-300 rounded-2xl ${
+                  isSelf ? "items-end" : "items-start"
                 }`}
               >
-              <div
-                aria-hidden="true"
-                className="w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold text-white shrink-0 shadow-sm"
-                style={{ background: isSelf ? "var(--color-accent, #38bdf8)" : color }}
-              >
-                {isSelf ? "You" : (m.name?.[0]?.toUpperCase() || "?")}
-              </div>
-              <div className={`min-w-0 flex flex-col ${isSelf ? "items-end text-right" : "items-start text-left"}`}>
-                <div className="chat-meta text-xs font-medium mb-1 flex items-center gap-1.5 opacity-80">
-                  <span className="font-semibold" title={m.name}>{isSelf ? "You" : formatUsername(m.name)}</span>
-                  <time
-                    className="font-normal opacity-60 text-[10px]"
-                    dateTime={new Date(m.ts).toISOString()}
-                    title={`${new Date(m.ts).toLocaleDateString()} ${new Date(m.ts).toLocaleTimeString()}`}
+                {!isGroupedWithPrev && (
+                  <div
+                    className={`chat-meta text-[11px] font-medium mb-1 flex items-center gap-1.5 opacity-85 ${
+                      isSelf ? "pr-[38px] flex-row-reverse" : "pl-[38px]"
+                    }`}
                   >
-                    · {msgDateInfo.full}
-                  </time>
-                  {isPinned && <GIconPin size={10} className="text-amber-400" />}
-                </div>
+                    <span className="font-semibold text-[var(--chat-text)]/90" title={m.name}>
+                      {isSelf ? "You" : formatUsername(m.name)}
+                    </span>
+                    <time
+                      className="font-normal opacity-65 text-[10px]"
+                      dateTime={new Date(m.ts).toISOString()}
+                      title={`${new Date(m.ts).toLocaleDateString()} ${new Date(m.ts).toLocaleTimeString()}`}
+                    >
+                      {msgDateInfo.timeLabel}
+                    </time>
+                    {isPinned && <GIconPin size={10} className="text-amber-400" />}
+                  </div>
+                )}
 
                 {!m.removed && m.replyTo && (() => {
+                  const referenced = m.replyTo.id ? messageById.get(m.replyTo.id) : null;
+                  const resolvedQuoteText = (m.replyTo.text || referenced?.text || "").trim();
+                  const resolvedQuoteName = m.replyTo.name || referenced?.name || "Guest";
                   const isQuotedRemoved = Boolean(
                     m.replyTo.removed ||
                     (m.replyTo.id && removedMessageIds.has(m.replyTo.id)) ||
-                    isRemovedText(m.replyTo.text)
+                    isRemovedText(resolvedQuoteText)
                   );
                   if (isQuotedRemoved) {
                     return (
-                      <div
-                        className={`text-[11px] px-2.5 py-1.5 mb-1 rounded-xl border border-dashed border-white/15 bg-white/[0.03] text-white/45 flex items-center gap-1.5 max-w-full select-none ${
-                          isSelf ? "justify-end" : "justify-start"
-                        }`}
-                        title="This message was removed"
-                      >
-                        <GIconRotateLeft size={11} className="opacity-50 shrink-0" />
-                        <span className="italic truncate">Removed message</span>
+                      <div className={`max-w-[84%] sm:max-w-[74%] mb-1 ${isSelf ? "pr-[38px]" : "pl-[38px]"}`}>
+                        <div
+                          className="text-[11px] px-2.5 py-1.5 rounded-xl border border-dashed border-white/15 bg-white/[0.03] text-white/45 flex items-center gap-1.5 max-w-full select-none text-left"
+                          title="This message was removed"
+                        >
+                          <GIconRotateLeft size={11} className="opacity-50 shrink-0" />
+                          <span className="italic truncate">Removed message</span>
+                        </div>
                       </div>
                     );
                   }
                   return (
-                    <button
-                      type="button"
-                      onClick={() => scrollToMessage(m.replyTo.id)}
-                      className={`text-[11px] p-1.5 mb-1 rounded-xl border border-[var(--chat-border)] bg-[var(--chat-panel)]/80 text-[var(--chat-muted)] hover:border-accent/40 hover:bg-[var(--chat-panel)] transition truncate flex items-center gap-1.5 max-w-full cursor-pointer group/quote ${
-                        isSelf ? "justify-end" : "justify-start"
-                      }`}
-                      title="Jump to quoted message"
-                    >
-                      <GIconRotateLeft size={11} className="text-accent shrink-0 group-hover/quote:-rotate-45 transition-transform" />
-                      <span className="font-semibold text-accent" title={m.replyTo.name}>@{formatUsername(m.replyTo.name)}:</span>
-                      <span className="truncate opacity-80">{m.replyTo.text}</span>
-                    </button>
+                    <div className={`max-w-[84%] sm:max-w-[74%] mb-1 ${isSelf ? "pr-[38px]" : "pl-[38px]"}`}>
+                      <button
+                        type="button"
+                        onClick={() => m.replyTo.id && scrollToMessage(m.replyTo.id)}
+                        className="text-[11px] px-2.5 py-1.5 rounded-xl border border-[var(--chat-border)] border-l-2 border-l-accent bg-[var(--chat-panel)]/85 text-[var(--chat-muted)] hover:border-accent/50 hover:bg-[var(--chat-panel)] transition flex items-center gap-1.5 max-w-full text-left cursor-pointer group/quote"
+                        title={resolvedQuoteText ? `Jump to @${resolvedQuoteName}: ${resolvedQuoteText}` : "Jump to quoted message"}
+                      >
+                        <GIconRotateLeft size={11} className="text-accent shrink-0 group-hover/quote:-rotate-45 transition-transform" />
+                        <span className="font-semibold text-accent shrink-0" title={resolvedQuoteName}>
+                          @{formatUsername(resolvedQuoteName)}
+                        </span>
+                        <span className={`truncate ${resolvedQuoteText ? "opacity-85" : "italic opacity-55"}`}>
+                          {resolvedQuoteText || "Original message"}
+                        </span>
+                      </button>
+                    </div>
                   );
                 })()}
 
-                {m.removed ? (
-                  <div
-                    className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-2xl text-xs sm:text-[13px] border border-dashed select-none transition-all ${
-                      isSelf
-                        ? "bg-white/[0.04] text-white/40 border-white/20 self-end"
-                        : "bg-white/[0.02] text-white/40 border-white/15 self-start"
-                    }`}
-                  >
-                    <span className="italic">
-                      {isSelf ? "You removed a message" : `${formatUsername(m.name)} removed a message`}
-                    </span>
-                  </div>
-                ) : (
-                  <div className="relative group/bubble flex items-center gap-1">
-                    {isSelf && (
-                      <div className="opacity-0 group-hover/bubble:opacity-100 focus-within:opacity-100 flex items-center gap-0.5 transition-opacity duration-150 order-first">
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            toggleReactionMenu(m.id);
-                          }}
-                          className="p-1 rounded-full text-white/50 hover:text-white hover:bg-white/10 transition cursor-pointer"
-                          title="React"
-                          aria-label="React"
-                        >
-                          <GIconSmile size={14} />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setReplyTarget({ id: m.id, name: m.name, text: m.text })}
-                          className="p-1 rounded-full text-white/50 hover:text-accent hover:bg-white/10 transition cursor-pointer"
-                          title="Reply"
-                          aria-label="Reply"
-                        >
-                          <GIconRotateLeft size={14} />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => togglePinMessage(m.id)}
-                          className="p-1 rounded-full text-white/50 hover:text-amber-400 hover:bg-white/10 transition cursor-pointer"
-                          title={isPinned ? "Unpin message" : "Pin message"}
-                          aria-label="Pin"
-                        >
-                          <GIconPin size={12} className={isPinned ? "text-amber-400" : ""} />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => removeMessage(m.id)}
-                          className="p-1 rounded-full text-white/40 hover:text-rose-400 hover:bg-rose-500/10 transition cursor-pointer"
-                          title="Unsend / Remove message"
-                          aria-label="Remove message"
-                        >
-                          <GIconTrash size={12} />
-                        </button>
-                      </div>
-                    )}
+                <div
+                  className={`flex items-end gap-2.5 max-w-[86%] sm:max-w-[76%] ${
+                    isSelf ? "flex-row-reverse" : "flex-row"
+                  }`}
+                >
+                  {!isGroupedWithNext ? (
+                    <div
+                      aria-hidden="true"
+                      className="w-7 h-7 rounded-full flex items-center justify-center text-[10px] font-bold text-white shrink-0 shadow-sm ring-1 ring-white/10"
+                      style={{ background: isSelf ? "var(--color-accent, #38bdf8)" : color }}
+                    >
+                      {isSelf ? "You" : (m.name?.[0]?.toUpperCase() || "?")}
+                    </div>
+                  ) : (
+                    <div className="w-7 shrink-0" aria-hidden="true" />
+                  )}
 
-                  <AnimatePresence>
-                    {activeReactionMenu === m.id && (
-                      <motion.div
-                        initial={{ opacity: 0, scale: 0.6, y: 8 }}
-                        animate={{ opacity: 1, scale: 1, y: 0 }}
-                        exit={{ opacity: 0, scale: 0.6, y: 8 }}
-                        transition={{ type: "spring", stiffness: 500, damping: 25 }}
-                        className={`absolute ${
-                          (reactionPlacement[m.id] || "top") === "bottom" ? "top-full mt-2" : "-top-12"
-                        } ${
+                  {m.removed ? (
+                    <div
+                      className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-2xl text-xs sm:text-[13px] border border-dashed select-none transition-all text-left ${
+                        isSelf
+                          ? "bg-white/[0.04] text-white/45 border-white/20"
+                          : "bg-white/[0.02] text-white/45 border-white/15"
+                      }`}
+                    >
+                      <span className="italic">
+                        {isSelf ? "You removed a message" : `${formatUsername(m.name)} removed a message`}
+                      </span>
+                    </div>
+                  ) : (
+                    <div className="relative group/bubble min-w-0">
+                      <div
+                        className={`absolute -top-8 ${
                           isSelf ? "right-0" : "left-0"
-                        } z-40 bg-[#121927]/95 backdrop-blur-2xl border border-white/20 shadow-[0_12px_36px_rgba(0,0,0,0.6)] rounded-full px-2 py-1 flex items-center gap-1 select-none max-w-[calc(100vw-32px)]`}
-                        onClick={(e) => e.stopPropagation()}
+                        } z-30 pb-1.5 opacity-0 pointer-events-none group-hover/bubble:opacity-100 group-hover/bubble:pointer-events-auto focus-within:opacity-100 focus-within:pointer-events-auto transition-all duration-150`}
                       >
-                        {hasAlreadyReacted && (
-                          <span className="text-[10px] text-accent font-semibold px-2 py-0.5 bg-accent/15 border border-accent/25 rounded-full mr-0.5 shrink-0 select-none">
-                            Reacted
-                          </span>
-                        )}
-                        {CHAT_REACTIONS.map((r, idx) => {
-                          const IconComp = r.Icon;
-                          const isMyCurrentReaction = myReactionOnMsg === r.id;
-                          const isDisabled = hasAlreadyReacted && !isMyCurrentReaction;
-
-                          return (
-                            <motion.button
-                              key={r.id}
-                              initial={{ scale: 0, y: 4 }}
-                              animate={{ scale: 1, y: 0 }}
-                              transition={{ delay: idx * 0.03, type: "spring", stiffness: 450, damping: 20 }}
-                              whileHover={isDisabled ? undefined : { scale: 1.45, y: -6 }}
-                              whileTap={isDisabled ? undefined : { scale: 0.85 }}
-                              disabled={isDisabled}
-                              onClick={() => {
-                                if (isDisabled) return;
-                                reactToMessage(m.id, r.id);
-                                setActiveReactionMenu(null);
-                              }}
-                              className={`w-7 h-7 sm:w-8 sm:h-8 rounded-full flex items-center justify-center transition-all relative group/emo ${
-                                isMyCurrentReaction
-                                  ? "bg-accent/25 ring-2 ring-accent scale-110 cursor-pointer"
-                                  : isDisabled
-                                  ? "opacity-30 cursor-not-allowed grayscale-[0.6]"
-                                  : "hover:bg-white/15 cursor-pointer"
-                              }`}
-                              title={
-                                isMyCurrentReaction
-                                  ? `${r.label} (Tap to remove your reaction)`
-                                  : isDisabled
-                                  ? "You have already reacted to this message"
-                                  : r.label
-                              }
-                              aria-label={
-                                isMyCurrentReaction
-                                  ? `Remove ${r.label} reaction`
-                                  : isDisabled
-                                  ? `Cannot react with ${r.label}`
-                                  : `React with ${r.label}`
-                              }
+                        <div className="flex items-center gap-0.5 px-1.5 py-0.5 rounded-full bg-[#111827]/95 backdrop-blur-xl border border-white/15 shadow-lg">
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              toggleReactionMenu(m.id);
+                            }}
+                            className="p-1 rounded-full text-white/65 hover:text-white hover:bg-white/10 transition cursor-pointer"
+                            title="React"
+                            aria-label="React"
+                          >
+                            <GIconSmile size={13} />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setReplyTarget({ id: m.id, name: m.name, text: m.text })}
+                            className="p-1 rounded-full text-white/65 hover:text-accent hover:bg-white/10 transition cursor-pointer"
+                            title="Reply"
+                            aria-label="Reply"
+                          >
+                            <GIconRotateLeft size={13} />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => togglePinMessage(m.id)}
+                            className="p-1 rounded-full text-white/65 hover:text-amber-400 hover:bg-white/10 transition cursor-pointer"
+                            title={isPinned ? "Unpin message" : "Pin message"}
+                            aria-label="Pin"
+                          >
+                            <GIconPin size={12} className={isPinned ? "text-amber-400" : ""} />
+                          </button>
+                          {isSelf && (
+                            <button
+                              type="button"
+                              onClick={() => removeMessage(m.id)}
+                              className="p-1 rounded-full text-white/55 hover:text-rose-400 hover:bg-rose-500/15 transition cursor-pointer"
+                              title="Unsend / Remove message"
+                              aria-label="Remove message"
                             >
-                              <IconComp size={16} className={isMyCurrentReaction ? "text-accent" : r.color} />
-                              <span className="absolute -top-7 opacity-0 group-hover/emo:opacity-100 transition-opacity bg-black/90 text-[10px] text-white font-medium px-1.5 py-0.5 rounded shadow pointer-events-none whitespace-nowrap">
-                                {isMyCurrentReaction ? `Remove ${r.label}` : isDisabled ? "Already reacted" : r.label}
-                              </span>
-                            </motion.button>
-                          );
-                        })}
+                              <GIconTrash size={12} />
+                            </button>
+                          )}
+                        </div>
+                      </div>
 
-                        {isSelf && (
-                          <motion.button
-                            initial={{ scale: 0 }}
-                            animate={{ scale: 1 }}
-                            whileHover={{ scale: 1.08 }}
-                            whileTap={{ scale: 0.92 }}
-                            onClick={() => {
-                              removeMessage(m.id);
-                              setActiveReactionMenu(null);
-                            }}
-                            className="ml-1 pl-2 border-l border-white/20 flex items-center gap-1 text-[11px] text-rose-400 hover:text-rose-300 font-semibold px-2 py-1 rounded-full hover:bg-rose-500/20 transition cursor-pointer shrink-0"
-                            title="Unsend / Remove message"
-                          >
-                            <GIconTrash size={12} />
-                            <span>Remove</span>
-                          </motion.button>
-                        )}
-                      </motion.div>
-                    )}
-                  </AnimatePresence>
-
-                  <AnimatePresence>
-                    {bursts
-                      .filter((b) => b.messageId === m.id)
-                      .map((b) => {
-                        const reactionDef =
-                          CHAT_REACTIONS.find((r) => r.id === b.emoji || r.id === UNICODE_TO_KEY[b.emoji]) ||
-                          CHAT_REACTIONS[0];
-                        const BurstIcon = reactionDef.Icon;
-
-                        return (
+                      <AnimatePresence>
+                        {activeReactionMenu === m.id && (
                           <motion.div
-                            key={b.id}
-                            initial={{ opacity: 1, scale: 0.3, y: 0, x: b.xOffset }}
-                            animate={{
-                              opacity: [1, 1, 0],
-                              scale: [0.3, 1.6, 1.2],
-                              y: -64,
-                              x: b.xOffset + (Math.random() - 0.5) * 12,
-                            }}
-                            exit={{ opacity: 0 }}
-                            transition={{ duration: 0.8, ease: "easeOut" }}
-                            className="absolute pointer-events-none z-50 flex items-center justify-center -top-2 left-1/2 -translate-x-1/2"
+                            initial={{ opacity: 0, scale: 0.6, y: 8 }}
+                            animate={{ opacity: 1, scale: 1, y: 0 }}
+                            exit={{ opacity: 0, scale: 0.6, y: 8 }}
+                            transition={{ type: "spring", stiffness: 500, damping: 25 }}
+                            className={`absolute ${
+                              (reactionPlacement[m.id] || "top") === "bottom" ? "top-full mt-2" : "-top-12"
+                            } ${
+                              isSelf ? "right-0" : "left-0"
+                            } z-40 bg-[#121927]/95 backdrop-blur-2xl border border-white/20 shadow-[0_12px_36px_rgba(0,0,0,0.6)] rounded-full px-2 py-1 flex items-center gap-1 select-none max-w-[calc(100vw-32px)]`}
+                            onClick={(e) => e.stopPropagation()}
                           >
-                            <div className="relative flex items-center justify-center">
-                              <div className={`w-11 h-11 rounded-full flex items-center justify-center bg-black/60 backdrop-blur-md shadow-2xl border border-white/25 ${reactionDef.color}`}>
-                                <BurstIcon size={24} />
-                              </div>
-                              <div className="absolute inset-0 rounded-full bg-accent/40 blur-md animate-ping" />
-                            </div>
+                            {hasAlreadyReacted && (
+                              <span className="text-[10px] text-accent font-semibold px-2 py-0.5 bg-accent/15 border border-accent/25 rounded-full mr-0.5 shrink-0 select-none">
+                                Reacted
+                              </span>
+                            )}
+                            {CHAT_REACTIONS.map((r, rIdx) => {
+                              const IconComp = r.Icon;
+                              const isMyCurrentReaction = myReactionOnMsg === r.id;
+                              const isDisabled = hasAlreadyReacted && !isMyCurrentReaction;
+
+                              return (
+                                <motion.button
+                                  key={r.id}
+                                  initial={{ scale: 0, y: 4 }}
+                                  animate={{ scale: 1, y: 0 }}
+                                  transition={{ delay: rIdx * 0.03, type: "spring", stiffness: 450, damping: 20 }}
+                                  whileHover={isDisabled ? undefined : { scale: 1.45, y: -6 }}
+                                  whileTap={isDisabled ? undefined : { scale: 0.85 }}
+                                  disabled={isDisabled}
+                                  onClick={() => {
+                                    if (isDisabled) return;
+                                    reactToMessage(m.id, r.id);
+                                    setActiveReactionMenu(null);
+                                  }}
+                                  className={`w-7 h-7 sm:w-8 sm:h-8 rounded-full flex items-center justify-center transition-all relative group/emo ${
+                                    isMyCurrentReaction
+                                      ? "bg-accent/25 ring-2 ring-accent scale-110 cursor-pointer"
+                                      : isDisabled
+                                      ? "opacity-30 cursor-not-allowed grayscale-[0.6]"
+                                      : "hover:bg-white/15 cursor-pointer"
+                                  }`}
+                                  title={
+                                    isMyCurrentReaction
+                                      ? `${r.label} (Tap to remove your reaction)`
+                                      : isDisabled
+                                      ? "You have already reacted to this message"
+                                      : r.label
+                                  }
+                                  aria-label={
+                                    isMyCurrentReaction
+                                      ? `Remove ${r.label} reaction`
+                                      : isDisabled
+                                      ? `Cannot react with ${r.label}`
+                                      : `React with ${r.label}`
+                                  }
+                                >
+                                  <IconComp size={16} className={isMyCurrentReaction ? "text-accent" : r.color} />
+                                  <span className="absolute -top-7 opacity-0 group-hover/emo:opacity-100 transition-opacity bg-black/90 text-[10px] text-white font-medium px-1.5 py-0.5 rounded shadow pointer-events-none whitespace-nowrap">
+                                    {isMyCurrentReaction ? `Remove ${r.label}` : isDisabled ? "Already reacted" : r.label}
+                                  </span>
+                                </motion.button>
+                              );
+                            })}
+
+                            {isSelf && (
+                              <motion.button
+                                initial={{ scale: 0 }}
+                                animate={{ scale: 1 }}
+                                whileHover={{ scale: 1.08 }}
+                                whileTap={{ scale: 0.92 }}
+                                onClick={() => {
+                                  removeMessage(m.id);
+                                  setActiveReactionMenu(null);
+                                }}
+                                className="ml-1 pl-2 border-l border-white/20 flex items-center gap-1 text-[11px] text-rose-400 hover:text-rose-300 font-semibold px-2 py-1 rounded-full hover:bg-rose-500/20 transition cursor-pointer shrink-0"
+                                title="Unsend / Remove message"
+                              >
+                                <GIconTrash size={12} />
+                                <span>Remove</span>
+                              </motion.button>
+                            )}
                           </motion.div>
-                        );
-                      })}
-                  </AnimatePresence>
+                        )}
+                      </AnimatePresence>
 
-                  <div
-                    onPointerDown={(e) => startLongPress(m.id, e)}
-                    onPointerMove={cancelLongPressIfMoved}
-                    onPointerUp={endLongPress}
-                    onPointerCancel={endLongPress}
-                    onTouchStart={(e) => startLongPress(m.id, e)}
-                    onTouchMove={cancelLongPressIfMoved}
-                    onTouchEnd={endLongPress}
-                    onTouchCancel={endLongPress}
-                    onContextMenu={(e) => {
-                      e.preventDefault();
-                    }}
-                    onDoubleClick={() => {
-                      if (hasAlreadyReacted && myReactionOnMsg !== "heart") {
-                        notify("Already Reacted", "You have already reacted to this message and cannot use other emojis.", "info", 2000);
-                        return;
-                      }
-                      reactToMessage(m.id, "heart");
-                    }}
-                    className={`chat-bubble px-3.5 py-2.5 leading-relaxed relative transition-shadow select-none touch-manipulation [-webkit-touch-callout:none] [-webkit-user-select:none] [user-select:none] ${
-                      isSelf ? "chat-bubble-self shadow-md shadow-accent/20" : ""
-                    } ${m.pending ? "chat-bubble-pending" : ""} ${m.failed ? "chat-bubble-failed" : ""}`}
-                    style={{ fontSize: `${15 * textScale}px`, touchAction: "manipulation" }}
-                    title="Hold on mobile or double-click to react"
-                  >
-                    {m.text}
-                  </div>
+                      <AnimatePresence>
+                        {bursts
+                          .filter((b) => b.messageId === m.id)
+                          .map((b) => {
+                            const reactionDef =
+                              CHAT_REACTIONS.find((r) => r.id === b.emoji || r.id === UNICODE_TO_KEY[b.emoji]) ||
+                              CHAT_REACTIONS[0];
+                            const BurstIcon = reactionDef.Icon;
 
-                  {!isSelf && (
-                    <div className="opacity-0 group-hover/bubble:opacity-100 focus-within:opacity-100 flex items-center gap-0.5 transition-opacity duration-150 order-last">
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          toggleReactionMenu(m.id);
+                            return (
+                              <motion.div
+                                key={b.id}
+                                initial={{ opacity: 1, scale: 0.3, y: 0, x: b.xOffset }}
+                                animate={{
+                                  opacity: [1, 1, 0],
+                                  scale: [0.3, 1.6, 1.2],
+                                  y: -64,
+                                  x: b.xOffset + (Math.random() - 0.5) * 12,
+                                }}
+                                exit={{ opacity: 0 }}
+                                transition={{ duration: 0.8, ease: "easeOut" }}
+                                className="absolute pointer-events-none z-50 flex items-center justify-center -top-2 left-1/2 -translate-x-1/2"
+                              >
+                                <div className="relative flex items-center justify-center">
+                                  <div className={`w-11 h-11 rounded-full flex items-center justify-center bg-black/60 backdrop-blur-md shadow-2xl border border-white/25 ${reactionDef.color}`}>
+                                    <BurstIcon size={24} />
+                                  </div>
+                                  <div className="absolute inset-0 rounded-full bg-accent/40 blur-md animate-ping" />
+                                </div>
+                              </motion.div>
+                            );
+                          })}
+                      </AnimatePresence>
+
+                      <div
+                        onPointerDown={(e) => startLongPress(m.id, e)}
+                        onPointerMove={cancelLongPressIfMoved}
+                        onPointerUp={endLongPress}
+                        onPointerCancel={endLongPress}
+                        onTouchStart={(e) => startLongPress(m.id, e)}
+                        onTouchMove={cancelLongPressIfMoved}
+                        onTouchEnd={endLongPress}
+                        onTouchCancel={endLongPress}
+                        onContextMenu={(e) => {
+                          e.preventDefault();
                         }}
-                        className="p-1 rounded-full text-white/50 hover:text-white hover:bg-white/10 transition cursor-pointer"
-                        title="React"
-                        aria-label="React"
+                        onDoubleClick={() => {
+                          if (hasAlreadyReacted && myReactionOnMsg !== "heart") {
+                            notify("Already Reacted", "You have already reacted to this message and cannot use other emojis.", "info", 2000);
+                            return;
+                          }
+                          reactToMessage(m.id, "heart");
+                        }}
+                        className={`chat-bubble text-left whitespace-pre-wrap break-words px-3.5 py-2.5 leading-[1.48] relative transition-shadow select-none touch-manipulation [-webkit-touch-callout:none] [-webkit-user-select:none] [user-select:none] ${bubbleRadiusClass} ${
+                          isSelf ? "chat-bubble-self shadow-md shadow-black/20" : ""
+                        } ${m.pending ? "chat-bubble-pending" : ""} ${m.failed ? "chat-bubble-failed" : ""}`}
+                        style={{ fontSize: `${15 * textScale}px`, touchAction: "manipulation" }}
+                        title="Hold on mobile or double-click to react"
                       >
-                        <GIconSmile size={14} />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setReplyTarget({ id: m.id, name: m.name, text: m.text })}
-                        className="p-1 rounded-full text-white/50 hover:text-accent hover:bg-white/10 transition cursor-pointer"
-                        title="Reply"
-                        aria-label="Reply"
-                      >
-                        <GIconRotateLeft size={14} />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => togglePinMessage(m.id)}
-                        className="p-1 rounded-full text-white/50 hover:text-amber-400 hover:bg-white/10 transition cursor-pointer"
-                        title={isPinned ? "Unpin message" : "Pin message"}
-                        aria-label="Pin"
-                      >
-                        <GIconPin size={12} className={isPinned ? "text-amber-400" : ""} />
-                      </button>
+                        {m.text}
+                      </div>
                     </div>
                   )}
                 </div>
-                )}
 
                 {!m.removed && m.reactions && Object.keys(m.reactions).length > 0 && (
-                  <div className={`flex flex-wrap gap-1 mt-1 ${isSelf ? "justify-end" : "justify-start"}`}>
+                  <div className={`flex flex-wrap gap-1 mt-1.5 ${isSelf ? "pr-[38px] justify-end" : "pl-[38px] justify-start"}`}>
                     {Object.entries(m.reactions).map(([emo, count]: any) => {
                       const isMyBadge = myReactionOnMsg === emo;
                       return count > 0 ? (
@@ -1704,35 +1764,40 @@ export default function Chats() {
                   </div>
                 )}
 
-                {m.pending && <div role="status" className="chat-muted text-xs mt-1">Sending…</div>}
+                {m.pending && (
+                  <div role="status" className={`chat-muted text-[11px] mt-1 ${isSelf ? "pr-[38px]" : "pl-[38px]"}`}>
+                    Sending…
+                  </div>
+                )}
                 {m.failed && (
                   <button
                     onClick={() => retryMessage(m)}
-                    className="chat-error-link inline-flex items-center gap-1 text-xs font-semibold mt-1 rounded px-1 py-0.5"
+                    className={`chat-error-link inline-flex items-center gap-1 text-xs font-semibold mt-1 rounded px-1 py-0.5 cursor-pointer ${
+                      isSelf ? "mr-[38px]" : "ml-[38px]"
+                    }`}
                   >
                     <GIconRotateRight size={12} /> Failed to send. Retry message
                   </button>
                 )}
               </div>
             </div>
-          </div>
-        );
-      })}
+          );
+        })}
 
         {typingName && typingName !== name && (
           <motion.div
             initial={{ opacity: 0, y: 6 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: 6 }}
-            className="flex items-end gap-2 max-w-[80%] mr-auto pl-1"
+            className="flex items-end gap-2.5 max-w-[80%] mr-auto mt-3"
           >
             <div
-              className="w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold text-white shrink-0 shadow-sm"
+              className="w-7 h-7 rounded-full flex items-center justify-center text-[10px] font-bold text-white shrink-0 shadow-sm"
               style={{ background: nameColor(typingName) }}
             >
               {typingName?.[0]?.toUpperCase() || "?"}
             </div>
-            <div className="bg-white/10 backdrop-blur-md rounded-2xl rounded-bl-xs px-3.5 py-2.5 flex items-center gap-1.5 border border-white/10 shadow-sm">
+            <div className="bg-white/10 backdrop-blur-md rounded-2xl rounded-bl-[5px] px-3.5 py-2.5 flex items-center gap-1.5 border border-white/10 shadow-sm">
               <span className="w-1.5 h-1.5 rounded-full bg-accent animate-bounce" style={{ animationDelay: "0ms" }} />
               <span className="w-1.5 h-1.5 rounded-full bg-accent animate-bounce" style={{ animationDelay: "150ms" }} />
               <span className="w-1.5 h-1.5 rounded-full bg-accent animate-bounce" style={{ animationDelay: "300ms" }} />
@@ -1758,14 +1823,14 @@ export default function Chats() {
         </div>
       )}
 
-      <div className="chat-quick-bar px-3 py-1.5 border-t border-[var(--chat-border)] bg-[var(--chat-panel)] flex items-center gap-1.5 overflow-x-auto thin-scroll">
-        <span className="text-[10px] text-[var(--chat-muted)] uppercase font-mono mr-1 shrink-0">Quick:</span>
+      <div className="chat-quick-bar px-3.5 py-2 border-t border-[var(--chat-border)] bg-[var(--chat-panel)] flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+        <span className="text-[10px] text-[var(--chat-muted)] uppercase font-mono tracking-wider mr-1 shrink-0">Quick:</span>
         {QUICK_RESPONSES.map((phrase) => (
           <button
             key={phrase}
             type="button"
             onClick={() => setText((prev) => (prev ? `${prev} ${phrase}` : phrase))}
-            className="text-[11px] font-medium px-2 py-0.5 rounded-full border border-[var(--chat-border)] bg-[var(--chat-bg)] hover:border-accent text-[var(--chat-text)] hover:text-accent transition shrink-0 cursor-pointer"
+            className="text-[11px] font-medium px-2.5 py-1 rounded-full border border-[var(--chat-border)] bg-[var(--chat-bg)] hover:border-accent text-[var(--chat-text)] hover:text-accent transition shrink-0 cursor-pointer"
           >
             {phrase}
           </button>
@@ -1812,10 +1877,10 @@ export default function Chats() {
               setDraftName(name);
               setEditingName(true);
             }}
-            className="chat-link inline-flex items-center gap-1.5 rounded px-1 py-0.5 text-xs sm:text-sm cursor-pointer truncate"
+            className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-xs sm:text-sm text-[var(--chat-muted)] hover:text-[var(--chat-text)] hover:bg-white/5 transition cursor-pointer truncate"
             title={`Click to change name (${name})`}
           >
-            <GIconPencil size={14} className="shrink-0" />
+            <GIconPencil size={13} className="shrink-0 text-[var(--chat-accent)]" />
             <span className="shrink-0">Chatting as</span>
             <span className="font-semibold text-[var(--chat-text)] truncate" title={name}>
               {isMobile && formatUsername(name || "guest").length > 8

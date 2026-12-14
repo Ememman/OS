@@ -227,8 +227,8 @@ body {
   --chat-muted: #8b949e;
   --chat-border: #30363d;
   --chat-incoming: #21262d;
-  --chat-own: #1b4a36;
-  --chat-own-text: #7ee787;
+  --chat-own: #14533c;
+  --chat-own-text: #ecfdf5;
   --chat-accent: #3fb950;
   --chat-send-bg: #238636;
   --chat-send-text: #ffffff;
@@ -244,8 +244,8 @@ body {
   --chat-muted: #94a3b8;
   --chat-border: #334155;
   --chat-incoming: #283548;
-  --chat-own: #1e3a5f;
-  --chat-own-text: #93c5fd;
+  --chat-own: #1d4ed8;
+  --chat-own-text: #eff6ff;
   --chat-accent: #38bdf8;
   --chat-send-bg: #0284c7;
   --chat-send-text: #ffffff;
@@ -314,20 +314,21 @@ body {
 .chat-empty-state { color: var(--chat-text); background: var(--chat-panel); border: 1px solid var(--chat-border); }
 
 .chat-bubble {
+  text-align: left;
   overflow-wrap: anywhere;
   color: var(--chat-text);
   background: var(--chat-incoming);
   border: 1px solid var(--chat-border);
-  border-radius: 16px 16px 16px 4px;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.07);
+  border-radius: 16px 16px 16px 5px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
   user-select: text;
   transition: background-color 0.25s ease, border-color 0.25s ease, color 0.25s ease;
 }
 .chat-bubble-self {
   color: var(--chat-own-text);
   background: var(--chat-own);
-  border-color: transparent;
-  border-radius: 16px 16px 4px 16px;
+  border-color: rgba(255, 255, 255, 0.08);
+  border-radius: 16px 16px 5px 16px;
 }
 .chat-bubble-pending { opacity: 0.75; }
 .chat-bubble-failed { border: 2px solid var(--chat-error); }
