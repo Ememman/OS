@@ -5,7 +5,7 @@
   "main": "index.js",
   "type": "module",
   "engines": {
-    "node": ">=18"
+    "node": ">=22"
   },
   "scripts": {
     "start": "node server.js",
@@ -20,7 +20,7 @@
   "license": "ISC",
   "dependencies": {
     "@dicebear/core": "^11.2.0",
-    "@dicebear/styles": "^10.6.0",
+    "@dicebear/styles": "^11.2.0",
     "@scalar/express-api-reference": "^0.10.45",
     "compression": "^1.8.2",
     "cors": "^2.8.6",
