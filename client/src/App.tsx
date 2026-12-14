@@ -1,7 +1,8 @@
-import { useEffect, useState, lazy, Suspense } from "react";
+import { useEffect, useState, Suspense } from "react";
 import { WindowAppSkeleton } from "./components/common/Skeletons";
 import { useOS, resolveAppFromQuery, APPS } from "./store/useOS";
 import { applyHarmonizedPaletteToDoc } from "./lib/colorHarmonizer";
+import { consumePendingReopenApp, lazyWithRetry } from "./lib/chunkRecovery";
 import { useIsMobile, useIsTablet } from "./lib/useMediaQuery";
 import Wallpaper from "./components/Wallpaper";
 import MenuBar from "./components/MenuBar";
@@ -42,23 +43,23 @@ import ShortcutTiles from "./components/widgets/ShortcutTiles";
 import { useDesktopStore } from "./store/useDesktopStore";
 import { APP_REGISTRY } from "./types/desktop";
 
-const Library = lazy(() => import("./components/apps/Library"));
-const Music = lazy(() => import("./components/apps/Music"));
-const Updates = lazy(() => import("./components/apps/Updates"));
-const Chats = lazy(() => import("./components/apps/Chats"));
-const Gallery = lazy(() => import("./components/apps/Gallery"));
-const Games = lazy(() => import("./components/apps/Games"));
-const Files = lazy(() => import("./components/apps/Files"));
-const Settings = lazy(() => import("./components/apps/Settings"));
-const Resume = lazy(() => import("./components/apps/Resume"));
-const PdfViewer = lazy(() => import("./components/apps/PdfViewer"));
-const Browser = lazy(() => import("./components/apps/Browser"));
-const Terminal = lazy(() => import("./components/apps/Terminal"));
-const Calculator = lazy(() => import("./components/apps/Calculator"));
-const Notes = lazy(() => import("./components/apps/Notes"));
-const ActivityMonitor = lazy(() => import("./components/apps/ActivityMonitor"));
-const Guestbook = lazy(() => import("./components/apps/Guestbook"));
-const CodePlay = lazy(() => import("./components/apps/CodePlay"));
+const Library = lazyWithRetry(() => import("./components/apps/Library"), "library");
+const Music = lazyWithRetry(() => import("./components/apps/Music"), "music");
+const Updates = lazyWithRetry(() => import("./components/apps/Updates"), "updates");
+const Chats = lazyWithRetry(() => import("./components/apps/Chats"), "chats");
+const Gallery = lazyWithRetry(() => import("./components/apps/Gallery"), "gallery");
+const Games = lazyWithRetry(() => import("./components/apps/Games"), "games");
+const Files = lazyWithRetry(() => import("./components/apps/Files"), "files");
+const Settings = lazyWithRetry(() => import("./components/apps/Settings"), "settings");
+const Resume = lazyWithRetry(() => import("./components/apps/Resume"), "resume");
+const PdfViewer = lazyWithRetry(() => import("./components/apps/PdfViewer"), "pdf-viewer");
+const Browser = lazyWithRetry(() => import("./components/apps/Browser"), "browser");
+const Terminal = lazyWithRetry(() => import("./components/apps/Terminal"), "terminal");
+const Calculator = lazyWithRetry(() => import("./components/apps/Calculator"), "calculator");
+const Notes = lazyWithRetry(() => import("./components/apps/Notes"), "notes");
+const ActivityMonitor = lazyWithRetry(() => import("./components/apps/ActivityMonitor"), "activity");
+const Guestbook = lazyWithRetry(() => import("./components/apps/Guestbook"), "guestbook");
+const CodePlay = lazyWithRetry(() => import("./components/apps/CodePlay"), "codeplay");
 import MissionControl from "./components/MissionControl";
 
 const APP_COMPONENTS: Record<string, any> = {
@@ -161,6 +162,7 @@ export default function App() {
 
   useEffect(() => {
     const { app, mode } = resolveAppFromQuery();
+    const pendingReopen = consumePendingReopenApp();
     if (mode) {
       useOS.getState().setOsMode(mode);
     }
@@ -168,6 +170,10 @@ export default function App() {
       const label = APP_REGISTRY[app]?.label || APPS[app].title || app;
       useOS.getState().openApp(app);
       useOS.getState().notify("Opened from Web Link", `Launched ${label} directly.`, "info", 2600);
+    } else if (pendingReopen && APPS[pendingReopen]) {
+      const label = APP_REGISTRY[pendingReopen]?.label || APPS[pendingReopen].title || pendingReopen;
+      useOS.getState().openApp(pendingReopen);
+      useOS.getState().notify("Refreshed to Latest Build", `Reopened ${label} with the latest version.`, "success", 2800);
     }
 
     const onPopState = () => {
@@ -455,7 +461,7 @@ export default function App() {
           if (!Comp) return null;
           return (
             <Window key={win.id} win={win}>
-              <ErrorBoundary fallbackTitle={win.title} onClose={() => closeWindow(win.id)}>
+              <ErrorBoundary fallbackTitle={win.title} appId={win.app} onClose={() => closeWindow(win.id)}>
                 <Suspense fallback={<WindowAppSkeleton title={win.title} />}>
                   <Comp />
                 </Suspense>
