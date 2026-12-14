@@ -7,9 +7,7 @@
     "dev": "vite",
     "build": "vite build",
     "lint": "oxlint -D no-eval -D no-new-func",
-    "preview": "vite preview",
-    "dev:next": "next dev",
-    "build:next": "next build"
+    "preview": "vite preview"
   },
   "dependencies": {
     "@dicebear/core": "^10.7.0",
@@ -17,7 +15,6 @@
     "@gravity-ui/icons": "^2.23.0",
     "framer-motion": "^14.10.1",
     "motion": "^14.13.0",
-    "next": "^15.1.0",
     "react": "^19.2.7",
     "react-dom": "^19.2.7",
     "react-loading-skeleton": "^3.5.0",
