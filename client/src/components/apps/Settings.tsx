@@ -25,6 +25,8 @@ import {
   GIconChevronRight,
   GIconGallery,
   GIconLock,
+  GIconStar,
+  GIconFlame,
 } from "../icons/GravityIcons";
 import { soundFx } from "../../lib/soundFx";
 import { getAssetUrl } from "../../lib/assets";
@@ -1480,32 +1482,73 @@ export default function Settings() {
                 </span>
               </div>
               <div className="grid grid-cols-2 min-[460px]:grid-cols-4 gap-1.5">
-                {[
-                  { id: "fireflies", label: "Fireflies", desc: "Emerald forest glow", icon: "🌿" },
-                  { id: "stars", label: "Stars", desc: "Twinkling night stars", icon: "✨" },
-                  { id: "embers", label: "Embers", desc: "Warm golden motes", icon: "🔥" },
-                  { id: "off", label: "Off", desc: "Clean nature scenery", icon: "🚫" },
-                ].map((opt) => (
-                  <button
-                    key={opt.id}
-                    type="button"
-                    onClick={() => {
-                      soundFx.playClick();
-                      setLiveShowParticleMode(opt.id as LiveShowParticleMode);
-                    }}
-                    className={`px-2 py-2 rounded-xl text-xs font-medium border transition cursor-pointer text-left flex flex-col gap-0.5 min-w-0 ${
-                      liveShowParticleMode === opt.id
-                        ? "border-emerald-500/50 bg-emerald-500/20 text-white shadow-sm ring-1 ring-emerald-500/30"
-                        : "border-white/10 bg-white/5 text-white/60 hover:text-white hover:bg-white/10"
-                    }`}
-                  >
-                    <div className="flex items-center gap-1.5 font-semibold">
-                      <span className="text-sm leading-none">{opt.icon}</span>
-                      <span className="truncate">{opt.label}</span>
-                    </div>
-                    <span className="text-[9px] text-white/40 truncate leading-tight">{opt.desc}</span>
-                  </button>
-                ))}
+                {([
+                  {
+                    id: "fireflies",
+                    label: "Fireflies",
+                    desc: "Emerald forest glow",
+                    activeColor: "text-emerald-400",
+                    icon: (
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" className="shrink-0">
+                        <circle cx="12" cy="12" r="3.5" />
+                        <circle cx="5.5" cy="7.5" r="1.5" fill="currentColor" stroke="none" />
+                        <circle cx="18.5" cy="8.5" r="1.5" fill="currentColor" stroke="none" />
+                        <circle cx="16.5" cy="17.5" r="1.25" fill="currentColor" stroke="none" />
+                      </svg>
+                    ),
+                  },
+                  {
+                    id: "stars",
+                    label: "Stars",
+                    desc: "Twinkling night stars",
+                    activeColor: "text-sky-400",
+                    icon: <GIconStar size={14} className="shrink-0" />,
+                  },
+                  {
+                    id: "embers",
+                    label: "Embers",
+                    desc: "Warm golden motes",
+                    activeColor: "text-amber-400",
+                    icon: <GIconFlame size={14} className="shrink-0" />,
+                  },
+                  {
+                    id: "off",
+                    label: "Off",
+                    desc: "Clean nature scenery",
+                    activeColor: "text-white/80",
+                    icon: (
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" className="shrink-0">
+                        <circle cx="12" cy="12" r="8.5" />
+                        <line x1="6" y1="6" x2="18" y2="18" />
+                      </svg>
+                    ),
+                  },
+                ] as const).map((opt) => {
+                  const isActive = liveShowParticleMode === opt.id;
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => {
+                        soundFx.playClick();
+                        setLiveShowParticleMode(opt.id as LiveShowParticleMode);
+                      }}
+                      className={`px-2.5 py-2 rounded-xl text-xs font-medium border transition cursor-pointer text-left flex flex-col gap-0.5 min-w-0 ${
+                        isActive
+                          ? "border-accent/50 bg-accent/15 text-white shadow-sm ring-1 ring-accent/30"
+                          : "border-white/10 bg-white/5 text-white/60 hover:text-white hover:bg-white/10"
+                      }`}
+                    >
+                      <div className="flex items-center gap-1.5 font-semibold min-w-0">
+                        <span className={`flex items-center justify-center shrink-0 ${isActive ? opt.activeColor : "text-white/55"}`}>
+                          {opt.icon}
+                        </span>
+                        <span className="truncate">{opt.label}</span>
+                      </div>
+                      <span className="text-[9px] text-white/40 truncate leading-tight">{opt.desc}</span>
+                    </button>
+                  );
+                })}
               </div>
             </div>
 
@@ -1775,7 +1818,7 @@ export default function Settings() {
           <GroupHeader icon={GIconVolume} label="Sound & Motion" />
 
           <div className="space-y-2">
-            <ToggleRow label="Desktop starfield & constellation particles" checked={particlesEnabled} onToggle={toggleParticles} />
+            <ToggleRow label="Desktop atmospheric particles (Fireflies, Stars & Embers)" checked={particlesEnabled} onToggle={toggleParticles} />
           </div>
           <div className="space-y-2">
             <ToggleRow label="System sound effects (window chimes, pops & clicks)" checked={systemSounds} onToggle={toggleSystemSounds} />
