@@ -14,6 +14,7 @@ import {
 import { soundFx } from "../../../lib/soundFx";
 import { useOS } from "../../../store/useOS";
 import { API_URL } from "../../../lib/config";
+import { sessionFetch, startGameRun } from "../../../lib/session";
 import { getEffectiveChatName, saveChatName } from "../../../lib/chatSession";
 import GameConfirmModal from "./GameConfirmModal";
 
@@ -157,22 +158,34 @@ export default function SnakeRetro({
     setHasStarted(false);
     setScore(0);
     setScoreSubmitted(false);
+    runIdRef.current = null;
+    void startGameRun("snake").then((id) => {
+      runIdRef.current = id;
+    });
   }, [sfx]);
 
-  const syncTimerRef = useRef<any>(null);
+  const runIdRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    void startGameRun("snake").then((id) => {
+      runIdRef.current = id;
+    });
+  }, []);
 
   const syncScoreToBackend = useCallback(async (scoreToSync: number) => {
-    if (scoreToSync <= 0) return;
+    if (scoreToSync <= 0 || !runIdRef.current) return false;
     const cleanName = playerName.trim() || getEffectiveChatName();
     saveChatName(cleanName);
     localStorage.setItem("os_player_name", cleanName);
+    const activeRunId = runIdRef.current;
 
     try {
-      const res = await fetch(`${API_URL}/api/games/leaderboard`, {
+      const res = await sessionFetch(`${API_URL}/api/games/leaderboard`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           game: "snake",
+          runId: activeRunId,
           player: cleanName,
           score: scoreToSync,
           details: `${scoreToSync / 10} Apples (${SPEEDS[speedIdx].label})`,
@@ -180,25 +193,18 @@ export default function SnakeRetro({
           ts: Date.now(),
         }),
       });
-      if (res.ok) setScoreSubmitted(true);
+      if (res.ok) {
+        runIdRef.current = null;
+        setScoreSubmitted(true);
+        return true;
+      }
     } catch {}
+    return false;
   }, [playerName, speedIdx]);
 
   useEffect(() => {
-    if (score > 0) {
-      if (syncTimerRef.current) clearTimeout(syncTimerRef.current);
-      syncTimerRef.current = setTimeout(() => {
-        syncScoreToBackend(score);
-      }, 1200);
-    }
-    return () => {
-      if (syncTimerRef.current) clearTimeout(syncTimerRef.current);
-    };
-  }, [score, syncScoreToBackend]);
-
-  useEffect(() => {
     if (isGameOver && score > 0) {
-      syncScoreToBackend(score);
+      void syncScoreToBackend(score);
     }
   }, [isGameOver, score, syncScoreToBackend]);
 

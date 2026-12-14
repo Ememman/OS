@@ -117,6 +117,23 @@ export async function sessionFetch(input: RequestInfo | URL, init: RequestInit =
   return fetch(input, { ...init, headers });
 }
 
+export async function startGameRun(
+  game: "blockblast" | "2048" | "snake" | "minesweeper"
+): Promise<string | null> {
+  try {
+    const res = await sessionFetch(`${API_URL}/api/games/run-start`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ game }),
+    });
+    if (!res.ok) return null;
+    const data = await res.json();
+    return typeof data?.runId === "string" ? data.runId : null;
+  } catch {
+    return null;
+  }
+}
+
 export function useSession() {
   const [session, setSession] = useState<AnonymousSession | null>(() => getStoredSession());
 

@@ -6,6 +6,7 @@ import fs from "node:fs";
 import path from "node:path";
 import express from "express";
 import cors from "cors";
+import helmet from "helmet";
 import http from "http";
 import { Server } from "socket.io";
 import { customAlphabet } from "nanoid";
@@ -20,6 +21,7 @@ import { initialLeaderboard } from "./data/leaderboard.js";
 import { initialCloudFiles } from "./data/files.js";
 import {
   connectDB,
+  disconnectDB,
   isDbConnected,
   onDatabaseConnected,
   ChatModel,
@@ -184,13 +186,29 @@ const corsOptions = {
   allowedHeaders: ["Content-Type", "Authorization", "x-client-id", "x-admin-key"],
 };
 
+const apiHelmet = helmet({
+  contentSecurityPolicy: {
+    directives: {
+      defaultSrc: ["'none'"],
+      frameAncestors: ["'none'"],
+    },
+  },
+  frameguard: { action: "sameorigin" },
+  referrerPolicy: { policy: "strict-origin-when-cross-origin" },
+  hsts: { maxAge: 31536000, includeSubDomains: true },
+});
+
+const docsHelmet = helmet({
+  contentSecurityPolicy: false,
+  frameguard: { action: "sameorigin" },
+  referrerPolicy: { policy: "strict-origin-when-cross-origin" },
+  hsts: { maxAge: 31536000, includeSubDomains: true },
+});
+
 app.use((req, res, next) => {
-  res.setHeader("X-Content-Type-Options", "nosniff");
-  res.setHeader("X-Frame-Options", "SAMEORIGIN");
-  res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
   res.setHeader("Permissions-Policy", "camera=(), microphone=(), geolocation=(), payment=()");
-  res.setHeader("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
-  next();
+  const isDocsRoute = req.path === "/docs" || req.path.startsWith("/docs/") || req.path === "/api/docs" || req.path.startsWith("/api/docs/");
+  return (isDocsRoute ? docsHelmet : apiHelmet)(req, res, next);
 });
 
 app.use(cors(corsOptions));
@@ -278,25 +296,33 @@ function requireAdmin(req, res, next) {
   next();
 }
 
+function stripControlChars(str) {
+  return str.replace(/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/g, "");
+}
+
+function decodeLegacyHtmlEntities(str) {
+  if (typeof str !== "string") return "";
+  return str
+    .replace(/&#0*39;/g, "'")
+    .replace(/&quot;/g, '"')
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&amp;/g, "&");
+}
+
 export function sanitizeText(str, maxLen = 1000) {
   if (typeof str !== "string") return "";
-  const cleaned = str
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#039;");
-  return cleaned.trim().slice(0, maxLen);
+  return stripControlChars(str).trim().slice(0, maxLen);
 }
 
 export function sanitizePlain(str, maxLen = 1000) {
   if (typeof str !== "string") return "";
-  return str.trim().slice(0, maxLen);
+  return stripControlChars(str).trim().slice(0, maxLen);
 }
 
 export function sanitizeSafeUrl(raw, maxLen = 200) {
   if (typeof raw !== "string") return "";
-  const trimmed = raw.trim().slice(0, maxLen);
+  const trimmed = stripControlChars(raw).trim().slice(0, maxLen);
   if (!trimmed) return "";
   if (/^(javascript|data|vbscript|file):/i.test(trimmed)) return "";
   const candidate = /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
@@ -309,16 +335,30 @@ export function sanitizeSafeUrl(raw, maxLen = 200) {
   }
 }
 
+const ALLOWED_AVATAR_HOSTS = new Set([
+  "avatars.githubusercontent.com",
+  "github.com",
+  "api.dicebear.com",
+]);
+
 export function sanitizeSafeAvatar(raw) {
-  const str = typeof raw === "string" ? raw.trim() : "";
+  const str = typeof raw === "string" ? stripControlChars(raw).trim() : "";
   if (!str) return "lorelei:guest";
   if (/^[a-z0-9_-]{2,32}:[a-z0-9 _.-]{1,64}$/i.test(str)) {
     return str;
   }
   if (/^https:\/\//i.test(str)) {
-    return sanitizeSafeUrl(str, 500) || "lorelei:guest";
+    const safe = sanitizeSafeUrl(str, 500);
+    if (!safe) return "lorelei:guest";
+    try {
+      const parsed = new URL(safe);
+      if (parsed.protocol === "https:" && ALLOWED_AVATAR_HOSTS.has(parsed.hostname.toLowerCase())) {
+        return safe;
+      }
+    } catch {}
+    return "lorelei:guest";
   }
-  if (/^data:image\/(png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]+$/i.test(str) && str.length <= 150000) {
+  if (/^data:image\/(png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]+$/i.test(str) && str.length <= 30720) {
     return str;
   }
   return "lorelei:guest";
@@ -330,32 +370,71 @@ export function isValidEmail(email) {
   return re.test(email.trim());
 }
 
+function normalizeClientIp(rawIp) {
+  let ip = String(rawIp || "127.0.0.1").trim();
+  if (ip.startsWith("::ffff:")) {
+    ip = ip.slice(7);
+  }
+  if (!ip.includes(":")) {
+    return ip;
+  }
+  const zoneIdx = ip.indexOf("%");
+  if (zoneIdx !== -1) ip = ip.slice(0, zoneIdx);
+  const [leftRaw, rightRaw] = ip.split("::");
+  const left = leftRaw ? leftRaw.split(":").filter(Boolean) : [];
+  const right = rightRaw ? rightRaw.split(":").filter(Boolean) : [];
+  const missing = Math.max(0, 8 - (left.length + right.length));
+  const full = [...left, ...Array(missing).fill("0"), ...right]
+    .slice(0, 8)
+    .map((h) => h.padStart(4, "0").toLowerCase());
+  return `${full.slice(0, 4).join(":")}::/64`;
+}
+
 const rateLimitBuckets = new Map();
 const MAX_RATE_LIMIT_BUCKETS = 5000;
 
-function createRateLimiter(options = { windowMs: 60000, max: 120, message: "Too many requests. Please slow down." }) {
-  return (req, res, next) => {
-    const ip = req.ip || req.socket.remoteAddress || "127.0.0.1";
-    const key = `${req.baseUrl || req.path}:${ip}`;
-    const now = Date.now();
-    let record = rateLimitBuckets.get(key);
+function checkRateLimitKey(key, windowMs, max) {
+  const now = Date.now();
+  let record = rateLimitBuckets.get(key);
+  if (!record || now - record.resetTime > windowMs) {
+    if (rateLimitBuckets.size >= MAX_RATE_LIMIT_BUCKETS) {
+      const oldestKey = rateLimitBuckets.keys().next().value;
+      if (oldestKey) rateLimitBuckets.delete(oldestKey);
+    }
+    record = { count: 1, resetTime: now };
+    rateLimitBuckets.set(key, record);
+    return { allowed: true, retryAfterSeconds: 0 };
+  }
+  record.count++;
+  if (record.count > max) {
+    return { allowed: false, retryAfterSeconds: Math.max(1, Math.ceil((record.resetTime + windowMs - now) / 1000)) };
+  }
+  return { allowed: true, retryAfterSeconds: 0 };
+}
 
-    if (!record || now - record.resetTime > options.windowMs) {
-      if (rateLimitBuckets.size >= MAX_RATE_LIMIT_BUCKETS) {
-        const oldestKey = rateLimitBuckets.keys().next().value;
-        if (oldestKey) rateLimitBuckets.delete(oldestKey);
-      }
-      record = { count: 1, resetTime: now };
-      rateLimitBuckets.set(key, record);
-    } else {
-      record.count++;
-      if (record.count > options.max) {
-        const retrySecs = Math.ceil((record.resetTime + options.windowMs - now) / 1000);
-        res.setHeader("Retry-After", retrySecs);
+function createRateLimiter(options = { windowMs: 60000, max: 120, message: "Too many requests. Please slow down." }) {
+  const bucketScope = options.scope || "default";
+  return (req, res, next) => {
+    const ip = normalizeClientIp(req.ip || req.socket.remoteAddress || "127.0.0.1");
+    const routeKey = `${bucketScope}:${req.baseUrl || req.path}`;
+    const ipResult = checkRateLimitKey(`ip:${routeKey}:${ip}`, options.windowMs, options.max);
+    if (!ipResult.allowed) {
+      res.setHeader("Retry-After", ipResult.retryAfterSeconds);
+      return res.status(429).json({
+        ok: false,
+        error: options.message,
+        retryAfterSeconds: ipResult.retryAfterSeconds
+      });
+    }
+    const verified = getVerifiedSessionFromReq(req);
+    if (verified?.sessionId) {
+      const sessResult = checkRateLimitKey(`sid:${routeKey}:${verified.sessionId}`, options.windowMs, options.max);
+      if (!sessResult.allowed) {
+        res.setHeader("Retry-After", sessResult.retryAfterSeconds);
         return res.status(429).json({
           ok: false,
           error: options.message,
-          retryAfterSeconds: retrySecs
+          retryAfterSeconds: sessResult.retryAfterSeconds
         });
       }
     }
@@ -370,14 +449,19 @@ setInterval(() => {
   }
 }, 300000);
 
-const generalLimiter = createRateLimiter({ windowMs: 60000, max: 200, message: "General API rate limit reached. Please wait a minute." });
-const strictSubmissionLimiter = createRateLimiter({ windowMs: 60000, max: 25, message: "Submission frequency limit reached. Please wait a minute before trying again." });
-const leaderboardLimiter = createRateLimiter({ windowMs: 60000, max: 240, message: "Leaderboard update rate limit reached." });
+const generalLimiter = createRateLimiter({ scope: "gen", windowMs: 60000, max: 200, message: "General API rate limit reached. Please wait a minute." });
+const strictSubmissionLimiter = createRateLimiter({ scope: "sub", windowMs: 60000, max: 25, message: "Submission frequency limit reached. Please wait a minute before trying again." });
+const leaderboardLimiter = createRateLimiter({ scope: "lb", windowMs: 60000, max: 240, message: "Leaderboard update rate limit reached." });
+const youtubeLimiter = createRateLimiter({ scope: "yt", windowMs: 60000, max: 10, message: "YouTube search rate limit reached. Please wait a minute." });
+const benchmarkLimiter = createRateLimiter({ scope: "bench", windowMs: 60000, max: 6, message: "Benchmark rate limit reached. Please wait a minute." });
 
 app.use("/api", generalLimiter);
 
 const server = http.createServer(app);
-const io = new Server(server, { cors: corsOptions });
+const io = new Server(server, {
+  cors: corsOptions,
+  maxHttpBufferSize: 16 * 1024,
+});
 
 let activityFeed = [
   { id: "act-1", type: "system", text: "Portfolio OS Kernel initialized and online", ts: Date.now() - 3600000 * 2 },
@@ -433,8 +517,8 @@ app.get("/", (req, res) => {
 });
 
 app.get("/api/openapi.json", (req, res) => {
-  const host = req.get("host");
-  const serverUrl = host ? `${req.protocol}://${host}` : "";
+  const configuredPublicUrl = (process.env.PUBLIC_API_URL || process.env.RENDER_EXTERNAL_URL || "").trim().replace(/\/$/, "");
+  const serverUrl = configuredPublicUrl || `http://localhost:${PORT}`;
   res.json(buildOpenApiSpec(serverUrl));
 });
 
@@ -837,7 +921,9 @@ app.post("/api/updates", requireAdmin, strictSubmissionLimiter, (req, res) => {
   res.status(201).json(newUpdate);
 });
 
-app.post("/api/updates/:id/react", (req, res) => {
+const updateReactionVoters = new Map();
+
+app.post("/api/updates/:id/react", strictSubmissionLimiter, (req, res) => {
   const { id } = req.params;
   if (!isSafeResourceId(id)) {
     return res.status(404).json({ ok: false, error: "Update not found" });
@@ -846,8 +932,12 @@ app.post("/api/updates/:id/react", (req, res) => {
   if (!u) {
     return res.status(404).json({ ok: false, error: "Update not found" });
   }
+  const verified = getVerifiedSessionFromReq(req);
+  if (!verified) {
+    return res.status(401).json({ ok: false, error: "Valid session token required." });
+  }
 
-  const { type = "heart" } = req.body || {};
+  const { type = "heart", action } = req.body || {};
   const validTypes = ["heart", "fire", "rocket", "party"];
   const reactionType = validTypes.includes(type) ? type : "heart";
 
@@ -857,8 +947,28 @@ app.post("/api/updates/:id/react", (req, res) => {
     updateReactions.set(id, record);
   }
 
-  record[reactionType] = (record[reactionType] || 0) + 1;
-  record.total = (record.total || 0) + 1;
+  let voters = updateReactionVoters.get(id);
+  if (!voters) {
+    voters = new Map();
+    updateReactionVoters.set(id, voters);
+  }
+
+  const prevType = voters.get(verified.sessionId);
+  if (prevType === reactionType && (action === "remove" || action === "toggle")) {
+    voters.delete(verified.sessionId);
+    record[prevType] = Math.max(0, (record[prevType] || 0) - 1);
+    record.total = Math.max(0, (record.total || 0) - 1);
+  } else if (prevType === reactionType) {
+    return res.json({ id, count: record.total, reactions: record, userReaction: prevType });
+  } else {
+    if (prevType) {
+      record[prevType] = Math.max(0, (record[prevType] || 0) - 1);
+      record.total = Math.max(0, (record.total || 0) - 1);
+    }
+    voters.set(verified.sessionId, reactionType);
+    record[reactionType] = (record[reactionType] || 0) + 1;
+    record.total = (record.total || 0) + 1;
+  }
 
   const count = record.total;
   io.emit("update:reacted", {
@@ -869,7 +979,7 @@ app.post("/api/updates/:id/react", (req, res) => {
   });
 
   addActivity("update", `Update "${u.title}" received a ${reactionType} reaction`);
-  res.json({ id, count, reactions: record });
+  res.json({ id, count, reactions: record, userReaction: voters.get(verified.sessionId) || null });
 });
 
 app.get("/api/updates/reactions", (req, res) => {
@@ -908,6 +1018,7 @@ app.delete("/api/updates/:id", requireAdmin, (req, res) => {
 });
 
 const projectLikes = new Map();
+const projectLikeVoters = new Map();
 
 app.get("/api/projects/likes", (req, res) => {
   const out = Object.create(null);
@@ -915,7 +1026,7 @@ app.get("/api/projects/likes", (req, res) => {
   res.json(out);
 });
 
-app.post("/api/projects/:id/like", (req, res) => {
+app.post("/api/projects/:id/like", strictSubmissionLimiter, (req, res) => {
   const { id } = req.params;
   if (!isSafeResourceId(id)) {
     return res.status(404).json({ ok: false, error: "Project not found" });
@@ -924,17 +1035,41 @@ app.post("/api/projects/:id/like", (req, res) => {
   if (!p) {
     return res.status(404).json({ ok: false, error: "Project not found" });
   }
+  const verified = getVerifiedSessionFromReq(req);
+  if (!verified) {
+    return res.status(401).json({ ok: false, error: "Valid session token required." });
+  }
 
   const { action } = req.body || {};
-  const prev = projectLikes.get(id) || 0;
-  const next = action === "unlike" ? Math.max(0, prev - 1) : prev + 1;
-  projectLikes.set(id, next);
+  let voters = projectLikeVoters.get(id);
+  if (!voters) {
+    voters = new Set();
+    projectLikeVoters.set(id, voters);
+  }
 
+  const hadLiked = voters.has(verified.sessionId);
+  let next = projectLikes.get(id) || 0;
+
+  if (action === "unlike") {
+    if (!hadLiked) {
+      return res.json({ id, count: next, liked: false });
+    }
+    voters.delete(verified.sessionId);
+    next = Math.max(0, next - 1);
+  } else {
+    if (hadLiked) {
+      return res.json({ id, count: next, liked: true });
+    }
+    voters.add(verified.sessionId);
+    next = next + 1;
+  }
+
+  projectLikes.set(id, next);
   io.emit("project:liked", { id, count: next });
   if (action !== "unlike") {
     addActivity("project", `Project "${p.title}" received a star!`);
   }
-  res.json({ id, count: next });
+  res.json({ id, count: next, liked: voters.has(verified.sessionId) });
 });
 
 app.get("/api/projects/stats", (req, res) => {
@@ -960,6 +1095,9 @@ app.get("/api/projects/:id/feedback", (req, res) => {
 
 app.post("/api/projects/:id/feedback", strictSubmissionLimiter, (req, res) => {
   const { id } = req.params;
+  if (!isSafeResourceId(id) || !projects.some((item) => item.id === id)) {
+    return res.status(404).json({ ok: false, error: "Project not found" });
+  }
   const { author, role, rating, comment } = req.body || {};
   const errors = [];
 
@@ -987,6 +1125,12 @@ app.post("/api/projects/:id/feedback", strictSubmissionLimiter, (req, res) => {
   };
 
   projectFeedbackList.unshift(newFeedback);
+  const perProjectIds = new Set(
+    projectFeedbackList.filter((f) => f.projectId === id).slice(0, 50).map((f) => f.id)
+  );
+  projectFeedbackList = projectFeedbackList
+    .filter((f) => f.projectId !== id || perProjectIds.has(f.id))
+    .slice(0, 500);
   io.emit("project:feedback", newFeedback);
   const p = projects.find((item) => item.id === id);
   addActivity("project", `${cleanAuthor} reviewed "${p ? p.title : id}" (${cleanRating}★)`);
@@ -1192,7 +1336,16 @@ app.get("/api/system/ping", (req, res) => {
   res.json({ pong: true, time: Date.now() });
 });
 
-app.post("/api/system/benchmark", (req, res) => {
+let cachedBenchmarkResult = null;
+let cachedBenchmarkTs = 0;
+const BENCHMARK_CACHE_TTL_MS = 5000;
+
+function runCachedBenchmark() {
+  const now = Date.now();
+  if (cachedBenchmarkResult && now - cachedBenchmarkTs < BENCHMARK_CACHE_TTL_MS) {
+    return { ...cachedBenchmarkResult, cached: true };
+  }
+
   const start = performance.now();
   const memBefore = process.memoryUsage().heapUsed;
 
@@ -1229,7 +1382,8 @@ app.post("/api/system/benchmark", (req, res) => {
 
   const result = {
     ok: true,
-    timestamp: Date.now(),
+    timestamp: now,
+    cached: false,
     durationMs: Math.round(durationMs * 100) / 100,
     metrics: {
       primesCalculated: primesCount,
@@ -1248,8 +1402,14 @@ app.post("/api/system/benchmark", (req, res) => {
     }
   };
 
+  cachedBenchmarkResult = result;
+  cachedBenchmarkTs = now;
   logSystem("info", "Benchmark", `Benchmark completed in ${result.durationMs}ms (${rating})`);
-  res.json(result);
+  return result;
+}
+
+app.post("/api/system/benchmark", benchmarkLimiter, (req, res) => {
+  res.json(runCachedBenchmark());
 });
 
 app.get("/api/system/benchmark", (req, res) => {
@@ -1648,14 +1808,34 @@ const SEED_NOTES = [
 
 const sessionNotes = new Map();
 
+const MAX_SESSION_STORES = 500;
+const MAX_NOTES_PER_SESSION = 100;
+const MAX_NOTE_CONTENT_BYTES = 50 * 1024;
+const MAX_SNIPPET_CODE_BYTES = 20 * 1024;
+const MAX_FILES_PER_SESSION = 20;
+const MAX_FILE_BYTES = 100 * 1024;
+const MAX_TOTAL_FILE_BYTES_PER_SESSION = 1024 * 1024;
+
+function enforceBoundedSessionMap(map, key, value) {
+  if (!map.has(key) && map.size >= MAX_SESSION_STORES) {
+    const oldest = map.keys().next().value;
+    if (oldest) map.delete(oldest);
+  }
+  map.set(key, value);
+}
+
 function sanitizeNotePayload(raw) {
   if (!raw || typeof raw !== "object") return null;
   const id = sanitizePlain(String(raw.id || ""), 64);
   if (!id || !isSafeResourceId(id)) return null;
+  const contentStr = typeof raw.content === "string" ? stripControlChars(raw.content) : "";
+  if (Buffer.byteLength(contentStr, "utf8") > MAX_NOTE_CONTENT_BYTES) {
+    return { error: "Note content exceeds 50 KB limit." };
+  }
   return {
     id,
     title: sanitizePlain(String(raw.title || "Untitled Note"), 120) || "Untitled Note",
-    content: typeof raw.content === "string" ? raw.content.slice(0, 50000) : "",
+    content: contentStr,
     tag: sanitizePlain(String(raw.tag || "general"), 32) || "general",
     color: sanitizePlain(String(raw.color || "amber"), 24) || "amber",
     pinned: Boolean(raw.pinned),
@@ -1682,7 +1862,7 @@ app.get("/api/notes", (req, res) => {
   res.json(getNotesForSession(verified?.sessionId || ""));
 });
 
-app.post("/api/notes/sync", (req, res) => {
+app.post("/api/notes/sync", strictSubmissionLimiter, (req, res) => {
   const verified = getVerifiedSessionFromReq(req);
   if (!verified) {
     return res.status(401).json({ ok: false, error: "Valid session token required." });
@@ -1691,48 +1871,58 @@ app.post("/api/notes/sync", (req, res) => {
   if (!Array.isArray(notes)) {
     return res.status(400).json({ ok: false, error: "Invalid notes payload" });
   }
+  if (notes.length > MAX_NOTES_PER_SESSION) {
+    return res.status(400).json({ ok: false, error: `Sync payload cannot exceed ${MAX_NOTES_PER_SESSION} notes.` });
+  }
 
   const sid = verified.sessionId;
   const existing = sessionNotes.get(sid) || [];
   const map = new Map();
   existing.forEach((n) => map.set(n.id, n));
 
-  notes.slice(0, 100).forEach((clientNote) => {
+  for (const clientNote of notes) {
     const clean = sanitizeNotePayload(clientNote);
+    if (clean?.error) {
+      return res.status(400).json({ ok: false, error: clean.error });
+    }
     if (clean) {
       map.set(clean.id, clean);
     }
-  });
+  }
 
-  const savedOwned = Array.from(map.values()).slice(0, 100);
-  sessionNotes.set(sid, savedOwned);
+  const savedOwned = Array.from(map.values()).slice(0, MAX_NOTES_PER_SESSION);
+  enforceBoundedSessionMap(sessionNotes, sid, savedOwned);
   const fullList = getNotesForSession(sid);
   io.to(`s:${sid}`).emit("notes:synced", fullList);
   res.json({ ok: true, notes: fullList });
 });
 
-app.post("/api/notes", (req, res) => {
+app.post("/api/notes", strictSubmissionLimiter, (req, res) => {
   const verified = getVerifiedSessionFromReq(req);
   if (!verified) {
     return res.status(401).json({ ok: false, error: "Valid session token required." });
   }
   const clean = sanitizeNotePayload(req.body);
+  if (clean?.error) return res.status(400).json({ ok: false, error: clean.error });
   if (!clean) return res.status(400).json({ ok: false, error: "Invalid note" });
 
   const sid = verified.sessionId;
   const existing = [...(sessionNotes.get(sid) || [])];
   const idx = existing.findIndex((n) => n.id === clean.id);
+  if (idx === -1 && existing.length >= MAX_NOTES_PER_SESSION) {
+    return res.status(429).json({ ok: false, error: `Note limit reached (${MAX_NOTES_PER_SESSION} per session).` });
+  }
   if (idx !== -1) {
     existing[idx] = clean;
   } else {
     existing.unshift(clean);
   }
-  sessionNotes.set(sid, existing.slice(0, 100));
+  enforceBoundedSessionMap(sessionNotes, sid, existing.slice(0, MAX_NOTES_PER_SESSION));
   io.to(`s:${sid}`).emit("notes:updated", clean);
   res.json(clean);
 });
 
-app.delete("/api/notes/:id", (req, res) => {
+app.delete("/api/notes/:id", strictSubmissionLimiter, (req, res) => {
   const verified = getVerifiedSessionFromReq(req);
   if (!verified) {
     return res.status(401).json({ ok: false, error: "Valid session token required." });
@@ -1743,7 +1933,7 @@ app.delete("/api/notes/:id", (req, res) => {
   }
   const sid = verified.sessionId;
   const existing = sessionNotes.get(sid) || [];
-  sessionNotes.set(sid, existing.filter((n) => n.id !== id));
+  enforceBoundedSessionMap(sessionNotes, sid, existing.filter((n) => n.id !== id));
   io.to(`s:${sid}`).emit("notes:deleted", { id });
   res.json({ ok: true, id });
 });
@@ -1847,6 +2037,7 @@ app.post("/api/snippets", strictSubmissionLimiter, (req, res) => {
 
   if (!cleanTitle || cleanTitle.length < 2) errors.push("Title must be at least 2 characters.");
   if (!cleanCode) errors.push("Code content cannot be empty.");
+  if (Buffer.byteLength(cleanCode, "utf8") > MAX_SNIPPET_CODE_BYTES) errors.push("Snippet code cannot exceed 20 KB.");
   const allowedLangs = ["javascript", "typescript", "python", "sql", "markdown", "web", "html", "css"];
   if (!allowedLangs.includes(cleanLang)) errors.push(`Language must be one of: ${allowedLangs.join(", ")}`);
 
@@ -1867,12 +2058,12 @@ app.post("/api/snippets", strictSubmissionLimiter, (req, res) => {
   };
 
   const owned = [newSnippet, ...(sessionSnippets.get(sid) || [])].slice(0, 50);
-  sessionSnippets.set(sid, owned);
+  enforceBoundedSessionMap(sessionSnippets, sid, owned);
   io.to(`s:${sid}`).emit("snippet:created", newSnippet);
   res.status(201).json({ ok: true, snippet: newSnippet });
 });
 
-app.delete("/api/snippets/:id", (req, res) => {
+app.delete("/api/snippets/:id", strictSubmissionLimiter, (req, res) => {
   const verified = getVerifiedSessionFromReq(req);
   if (!verified) {
     return res.status(401).json({ ok: false, error: "Valid session token required." });
@@ -1884,16 +2075,19 @@ app.delete("/api/snippets/:id", (req, res) => {
   if (next.length === owned.length) {
     return res.status(404).json({ ok: false, error: "Custom snippet not found or cannot delete default templates." });
   }
-  sessionSnippets.set(sid, next);
+  enforceBoundedSessionMap(sessionSnippets, sid, next);
   io.to(`s:${sid}`).emit("snippet:deleted", { id });
   res.json({ ok: true, id });
 });
 
-app.post("/api/snippets/run", (req, res) => {
-  const { code, id } = req.body || {};
+app.post("/api/snippets/run", strictSubmissionLimiter, (req, res) => {
+  const { code } = req.body || {};
   const trimmed = String(code || "").trim();
   if (!trimmed) {
     return res.status(400).json({ error: "No code provided" });
+  }
+  if (Buffer.byteLength(trimmed, "utf8") > MAX_SNIPPET_CODE_BYTES) {
+    return res.status(400).json({ error: "Snippet code cannot exceed 20 KB." });
   }
 
   const lines = trimmed.split("\n").length;
@@ -1955,31 +2149,128 @@ app.get("/api/games/leaderboard", async (req, res) => {
   });
 });
 
+const GAME_ANTI_CHEAT = {
+  blockblast: { name: "Block Blast", minElapsedSec: 1, maxRatePerSec: 1200, minScore: 0, maxScore: 1000000 },
+  "2048": { name: "2048 Puzzle", minElapsedSec: 1, maxRatePerSec: 1500, minScore: 0, maxScore: 1000000 },
+  snake: { name: "Snake Retro", minElapsedSec: 1, maxRatePerSec: 60, minScore: 0, maxScore: 1000000 },
+  minesweeper: { name: "Minesweeper Retro", minElapsedSec: 1, maxRatePerSec: null, minScore: 1, maxScore: 9999 }
+};
+
+const usedRunIds = new Set();
+const MAX_USED_RUN_IDS = 10000;
+const claimedLeaderboardPlayers = new Map();
+
+function issueGameRunId(game, sessionId) {
+  const payload = Buffer.from(
+    JSON.stringify({
+      jti: crypto.randomUUID(),
+      game,
+      sid: sessionId,
+      startTs: Date.now()
+    }),
+    "utf8"
+  ).toString("base64url");
+  const sig = signSessionPayload(payload);
+  return `${payload}.${sig}`;
+}
+
+function verifyGameRunId(rawRunId) {
+  if (typeof rawRunId !== "string") return null;
+  const trimmed = rawRunId.trim();
+  const dotIdx = trimmed.indexOf(".");
+  if (dotIdx <= 0 || dotIdx !== trimmed.lastIndexOf(".")) return null;
+  const payloadB64 = trimmed.slice(0, dotIdx);
+  const providedSig = trimmed.slice(dotIdx + 1);
+  const expectedSig = signSessionPayload(payloadB64);
+  const a = Buffer.from(providedSig, "utf8");
+  const b = Buffer.from(expectedSig, "utf8");
+  if (a.length !== b.length) return null;
+  try {
+    if (!crypto.timingSafeEqual(a, b)) return null;
+    const parsed = JSON.parse(Buffer.from(payloadB64, "base64url").toString("utf8"));
+    if (!parsed || typeof parsed.jti !== "string" || typeof parsed.game !== "string" || typeof parsed.sid !== "string" || !Number.isFinite(parsed.startTs)) {
+      return null;
+    }
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+app.post("/api/games/run-start", strictSubmissionLimiter, (req, res) => {
+  const verified = getVerifiedSessionFromReq(req);
+  if (!verified) {
+    return res.status(401).json({ ok: false, error: "Valid session token required." });
+  }
+  const cleanGame = String(req.body?.game || "").trim().toLowerCase();
+  if (!GAME_ANTI_CHEAT[cleanGame]) {
+    return res.status(400).json({ ok: false, error: "Invalid game. Supported: blockblast, 2048, snake, minesweeper" });
+  }
+  const runId = issueGameRunId(cleanGame, verified.sessionId);
+  res.status(201).json({ ok: true, runId, game: cleanGame, startedAt: Date.now() });
+});
+
 app.post("/api/games/leaderboard", leaderboardLimiter, (req, res) => {
-  const { game, player, score, details, time } = req.body || {};
+  const verified = getVerifiedSessionFromReq(req);
+  if (!verified) {
+    return res.status(401).json({ ok: false, error: "Valid session token required." });
+  }
+
+  const { game, player, score, details, time, runId } = req.body || {};
   const cleanPlayer = sanitizePlain(player, 25) || "Anonymous Pilot";
   const cleanGame = String(game || "").trim().toLowerCase();
   const numScore = Number(score);
   const cleanDetails = sanitizePlain(details || "", 60);
   const cleanTime = sanitizePlain(time || "", 30) || new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
 
-  const validGames = {
-    blockblast: "Block Blast",
-    "2048": "2048 Puzzle",
-    snake: "Snake Retro",
-    minesweeper: "Minesweeper Retro"
-  };
-
-  if (!validGames[cleanGame]) {
+  const cfg = GAME_ANTI_CHEAT[cleanGame];
+  if (!cfg) {
     return res.status(400).json({ ok: false, error: "Invalid game. Supported: blockblast, 2048, snake, minesweeper" });
   }
 
-  if (isNaN(numScore) || !Number.isFinite(numScore) || numScore < 0 || numScore > 1000000) {
-    return res.status(400).json({ ok: false, error: "Invalid score value." });
+  if (isNaN(numScore) || !Number.isFinite(numScore) || numScore < cfg.minScore || numScore > cfg.maxScore) {
+    return res.status(400).json({
+      ok: false,
+      error: cleanGame === "minesweeper"
+        ? "Minesweeper completion time must be between 1 and 9999 seconds."
+        : "Invalid score value."
+    });
   }
-  if (cleanGame === "minesweeper" && (numScore < 1 || numScore > 9999)) {
-    return res.status(400).json({ ok: false, error: "Minesweeper completion time must be between 1 and 9999 seconds." });
+
+  const run = verifyGameRunId(runId);
+  if (!run || run.game !== cleanGame || run.sid !== verified.sessionId) {
+    return res.status(400).json({ ok: false, error: "Valid game runId from /api/games/run-start is required." });
   }
+  if (usedRunIds.has(run.jti)) {
+    return res.status(409).json({ ok: false, error: "This game run has already been submitted." });
+  }
+
+  const elapsedSec = (Date.now() - run.startTs) / 1000;
+  if (elapsedSec < cfg.minElapsedSec) {
+    return res.status(400).json({ ok: false, error: "Run duration too short to be valid." });
+  }
+  if (cleanGame === "minesweeper") {
+    if (elapsedSec + 1 < numScore) {
+      return res.status(400).json({ ok: false, error: "Reported completion time does not match run duration." });
+    }
+  } else if (cfg.maxRatePerSec !== null && numScore > Math.ceil(cfg.maxRatePerSec * Math.max(1, elapsedSec))) {
+    return res.status(400).json({ ok: false, error: "Score exceeds plausible rate for run duration." });
+  }
+
+  const lowerPlayer = cleanPlayer.toLowerCase();
+  const claimedBy = claimedLeaderboardPlayers.get(lowerPlayer);
+  if (claimedBy && claimedBy !== verified.sessionId) {
+    return res.status(409).json({ ok: false, error: "That player name is already claimed by another session." });
+  }
+  if (!claimedBy) {
+    claimedLeaderboardPlayers.set(lowerPlayer, verified.sessionId);
+  }
+
+  if (usedRunIds.size >= MAX_USED_RUN_IDS) {
+    const oldest = usedRunIds.values().next().value;
+    if (oldest) usedRunIds.delete(oldest);
+  }
+  usedRunIds.add(run.jti);
 
   let badge = "🎮 Player";
   if (cleanGame === "minesweeper") {
@@ -2001,7 +2292,7 @@ app.post("/api/games/leaderboard", leaderboardLimiter, (req, res) => {
   }
 
   const existingIdx = arcadeLeaderboard.findIndex(
-    (e) => e.game === cleanGame && (e.player || "").toLowerCase() === cleanPlayer.toLowerCase()
+    (e) => e.game === cleanGame && (e.player || "").toLowerCase() === lowerPlayer
   );
 
   if (existingIdx !== -1) {
@@ -2011,6 +2302,7 @@ app.post("/api/games/leaderboard", leaderboardLimiter, (req, res) => {
 
     if (isBetter) {
       existing.score = numScore;
+      existing.sessionId = verified.sessionId;
       if (cleanDetails) existing.details = cleanDetails;
       existing.ts = Date.now();
       existing.time = cleanTime;
@@ -2019,7 +2311,7 @@ app.post("/api/games/leaderboard", leaderboardLimiter, (req, res) => {
       if (isDbConnected) {
         GameScoreModel.updateOne(
           { id: existing.id },
-          { score: numScore, details: cleanDetails, ts: existing.ts, time: cleanTime, badge }
+          { score: numScore, sessionId: verified.sessionId, details: cleanDetails, ts: existing.ts, time: cleanTime, badge }
         ).catch((err) => console.error("[DB] Failed to update game score:", err.message));
       }
       return res.status(200).json({ ok: true, entry: existing, updated: true });
@@ -2030,8 +2322,9 @@ app.post("/api/games/leaderboard", leaderboardLimiter, (req, res) => {
 
   const newEntry = {
     id: `lb-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+    sessionId: verified.sessionId,
     game: cleanGame,
-    gameName: validGames[cleanGame],
+    gameName: cfg.name,
     player: cleanPlayer,
     score: numScore,
     details: cleanDetails,
@@ -2044,7 +2337,7 @@ app.post("/api/games/leaderboard", leaderboardLimiter, (req, res) => {
   if (arcadeLeaderboard.length > 200) arcadeLeaderboard = arcadeLeaderboard.slice(0, 200);
 
   io.emit("game:score_submitted", newEntry);
-  addActivity("game", `${cleanPlayer} scored ${numScore} in ${validGames[cleanGame]}!`);
+  addActivity("game", `${cleanPlayer} scored ${numScore} in ${cfg.name}!`);
   if (isDbConnected) {
     GameScoreModel.create(newEntry).catch((err) => console.error("[DB] Failed to save game score:", err.message));
   }
@@ -2116,7 +2409,11 @@ app.post("/api/files", strictSubmissionLimiter, (req, res) => {
   const cleanName = sanitizePlain(name, 60);
   if (!cleanName) return res.status(400).json({ ok: false, error: "Filename is required" });
 
-  const rawContent = typeof content === "string" ? content.slice(0, 100000) : "";
+  const rawContent = typeof content === "string" ? content : "";
+  const contentBytes = Buffer.byteLength(rawContent, "utf8");
+  if (contentBytes > MAX_FILE_BYTES) {
+    return res.status(400).json({ ok: false, error: "File size cannot exceed 100 KB." });
+  }
   const cleanPath = sanitizePlain(filePath || "/", 120) || "/";
   const fileType = String(type || "text").trim().toLowerCase().slice(0, 24);
 
@@ -2129,8 +2426,16 @@ app.post("/api/files", strictSubmissionLimiter, (req, res) => {
   const owned = [...(sessionFiles.get(sid) || [])];
   const existingIdx = owned.findIndex((f) => f.id === fileId);
 
-  if (existingIdx === -1 && owned.length >= 20) {
-    return res.status(429).json({ ok: false, error: "Session cloud drive file limit reached." });
+  if (existingIdx === -1 && owned.length >= MAX_FILES_PER_SESSION) {
+    return res.status(429).json({ ok: false, error: "Session cloud drive file limit reached (20 files)." });
+  }
+
+  const totalOtherBytes = owned.reduce(
+    (acc, f, idx) => (idx === existingIdx ? acc : acc + (f.size || Buffer.byteLength(f.content || "", "utf8"))),
+    0
+  );
+  if (totalOtherBytes + contentBytes > MAX_TOTAL_FILE_BYTES_PER_SESSION) {
+    return res.status(429).json({ ok: false, error: "Session cloud drive quota exceeded (1 MB total)." });
   }
 
   const fileObj = {
@@ -2138,7 +2443,7 @@ app.post("/api/files", strictSubmissionLimiter, (req, res) => {
     name: cleanName,
     path: cleanPath,
     type: fileType,
-    size: Buffer.byteLength(rawContent, "utf8"),
+    size: contentBytes,
     mimeType: fileType === "markdown" ? "text/markdown" : fileType === "json" ? "application/json" : "text/plain",
     content: rawContent,
     updatedAt: Date.now(),
@@ -2150,13 +2455,13 @@ app.post("/api/files", strictSubmissionLimiter, (req, res) => {
   } else {
     owned.unshift(fileObj);
   }
-  sessionFiles.set(sid, owned);
+  enforceBoundedSessionMap(sessionFiles, sid, owned);
 
   io.to(`s:${sid}`).emit("files:updated", fileObj);
   res.status(201).json({ ok: true, file: fileObj });
 });
 
-app.delete("/api/files/:id", (req, res) => {
+app.delete("/api/files/:id", strictSubmissionLimiter, (req, res) => {
   const verified = getVerifiedSessionFromReq(req);
   if (!verified) {
     return res.status(401).json({ ok: false, error: "Valid session token required." });
@@ -2170,7 +2475,7 @@ app.delete("/api/files/:id", (req, res) => {
   const existing = owned.find((f) => f.id === id);
   if (!existing) return res.status(404).json({ ok: false, error: "File not found" });
 
-  sessionFiles.set(sid, owned.filter((f) => f.id !== id));
+  enforceBoundedSessionMap(sessionFiles, sid, owned.filter((f) => f.id !== id));
   io.to(`s:${sid}`).emit("files:deleted", { id });
   res.json({ ok: true, id, message: `File ${existing.name} deleted successfully.` });
 });
@@ -2294,7 +2599,7 @@ app.get("/api/weather", async (req, res) => {
   const rawLon = Number(req.query.lon);
   const lat = Number.isFinite(rawLat) ? Math.max(-90, Math.min(90, rawLat)) : 14.5995;
   const lon = Number.isFinite(rawLon) ? Math.max(-180, Math.min(180, rawLon)) : 120.9842;
-  const key = `${lat.toFixed(2)},${lon.toFixed(2)}`;
+  const key = `${lat.toFixed(1)},${lon.toFixed(1)}`;
   const cached = weatherCache.get(key);
   if (cached && Date.now() - cached.ts < 600000) {
     return res.json(cached.data);
@@ -2452,22 +2757,44 @@ app.post("/api/guestbook", strictSubmissionLimiter, (req, res) => {
   res.status(201).json(newEntry);
 });
 
-app.post("/api/guestbook/:id/react", (req, res) => {
+const guestbookReactionVoters = new Map();
+
+app.post("/api/guestbook/:id/react", strictSubmissionLimiter, (req, res) => {
   const { id } = req.params;
+  const verified = getVerifiedSessionFromReq(req);
+  if (!verified) {
+    return res.status(401).json({ ok: false, error: "Valid session token required." });
+  }
   const { action } = req.body || {};
   const entry = guestbookEntries.find((e) => e.id === id);
   if (!entry) return res.status(404).json({ error: "Entry not found" });
 
+  let voters = guestbookReactionVoters.get(id);
+  if (!voters) {
+    voters = new Set();
+    guestbookReactionVoters.set(id, voters);
+  }
+
+  const hadReacted = voters.has(verified.sessionId);
   if (action === "unlike" || action === "remove") {
-    entry.reactions = Math.max(0, (entry.reactions || 1) - 1);
+    if (!hadReacted) {
+      return res.json({ id, reactions: entry.reactions || 0, reacted: false });
+    }
+    voters.delete(verified.sessionId);
+    entry.reactions = Math.max(0, (entry.reactions || 0) - 1);
   } else {
+    if (hadReacted) {
+      return res.json({ id, reactions: entry.reactions || 0, reacted: true });
+    }
+    voters.add(verified.sessionId);
     entry.reactions = (entry.reactions || 0) + 1;
   }
+
   io.emit("guestbook:reacted", { id, reactions: entry.reactions });
   if (isDbConnected) {
     GuestbookModel.updateOne({ id }, { reactions: entry.reactions }).catch((err) => console.error("[DB] Failed to save guestbook reaction:", err.message));
   }
-  res.json({ id, reactions: entry.reactions });
+  res.json({ id, reactions: entry.reactions, reacted: voters.has(verified.sessionId) });
 });
 
 app.delete("/api/guestbook/:id", (req, res) => {
@@ -2874,28 +3201,24 @@ app.post("/api/terminal/exec", async (req, res) => {
     }
 
     case "benchmark": {
-      const start = performance.now();
-      let primesCount = 0;
-      for (let i = 2; i <= 20000; i++) {
-        let isP = true;
-        for (let j = 2; j * j <= i; j++) {
-          if (i % j === 0) { isP = false; break; }
-        }
-        if (isP) primesCount++;
+      const ip = normalizeClientIp(req.ip || req.socket.remoteAddress || "127.0.0.1");
+      const rl = checkRateLimitKey(`ip:bench:/api/system/benchmark:${ip}`, 60000, 6);
+      if (!rl.allowed) {
+        res.setHeader("Retry-After", rl.retryAfterSeconds);
+        return res.status(429).json({ ok: false, error: "Benchmark rate limit reached. Please wait a minute.", retryAfterSeconds: rl.retryAfterSeconds });
       }
-      const duration = Math.round((performance.now() - start) * 100) / 100;
-      const ops = Math.round(20000 / (duration / 1000));
+      const b = runCachedBenchmark();
       return res.json({
         ok: true,
         output: [
           "⚡ Portfolio OS Kernel Performance Benchmark:",
           "--------------------------------------------------",
-          `• Primes Computed:     ${primesCount} (Range: 2 - 20,000)`,
-          `• Execution Time:      ${duration} ms`,
-          `• Computation Rate:    ${ops.toLocaleString()} Ops/sec`,
+          `• Primes Computed:     ${b.metrics.primesCalculated} (Range: 2 - 25,000)`,
+          `• Execution Time:      ${b.durationMs} ms${b.cached ? " (cached)" : ""}`,
+          `• Computation Rate:    ${b.metrics.opsPerSec.toLocaleString()} Ops/sec`,
           `• Memory Allocated:    ${Math.round(process.memoryUsage().heapUsed / 1024 / 1024)} MB`,
-          `• Host Architecture:   ${os.arch()} / ${os.platform()} (${os.cpus().length} Cores)`,
-          `• Benchmark Score:     ${duration < 50 ? "A+ (Ultra Fast)" : "A (Fast)"}`
+          `• Host Architecture:   ${b.system.arch} / ${b.system.platform} (${b.system.cpus} Cores)`,
+          `• Benchmark Score:     ${b.metrics.rating}`
         ].join("\n")
       });
     }
@@ -2960,14 +3283,10 @@ app.post("/api/terminal/exec", async (req, res) => {
       const expr = args.join(" ").trim();
       if (!expr) return res.json({ ok: false, error: "Usage: calc <expression> (e.g. calc (14 * 5) + 2^3)" });
       try {
-        const sanitized = expr.replace(/\^/g, "**");
-        if (!/^[0-9+\-*/()., %^eE\sMath.sqrtcospitannabsceilfloorroundlog]+$/.test(sanitized)) {
-          return res.status(400).json({ ok: false, error: "Invalid math expression." });
-        }
-        const evaluated = Function(`"use strict"; return (${sanitized});`)();
+        const evaluated = evaluateMathExpression(expr);
         return res.json({ ok: true, output: `${expr} = ${evaluated}` });
-      } catch {
-        return res.status(400).json({ ok: false, error: "Math evaluation syntax error." });
+      } catch (err) {
+        return res.status(400).json({ ok: false, error: err?.message || "Invalid math expression." });
       }
     }
 
@@ -3040,6 +3359,178 @@ app.get(["/api", "/api/spec"], (req, res) => {
   });
 });
 
+const MATH_PARSER_CONSTANTS = {
+  pi: Math.PI,
+  e: Math.E,
+};
+
+const MATH_PARSER_FUNCTIONS = {
+  sqrt: Math.sqrt,
+  abs: Math.abs,
+  ceil: Math.ceil,
+  floor: Math.floor,
+  round: Math.round,
+  log: Math.log,
+  sin: Math.sin,
+  cos: Math.cos,
+  tan: Math.tan,
+};
+
+export function evaluateMathExpression(rawExpr) {
+  if (typeof rawExpr !== "string") throw new Error("Expression must be a string.");
+  const src = rawExpr.trim();
+  if (!src || src.length > 120) {
+    throw new Error("Expression must be between 1 and 120 characters.");
+  }
+
+  const tokens = [];
+  let i = 0;
+  while (i < src.length) {
+    const ch = src[i];
+    if (/\s/.test(ch)) {
+      i++;
+      continue;
+    }
+    if ((ch >= "0" && ch <= "9") || (ch === "." && i + 1 < src.length && src[i + 1] >= "0" && src[i + 1] <= "9")) {
+      let numStr = "";
+      let dotCount = 0;
+      while (i < src.length && ((src[i] >= "0" && src[i] <= "9") || src[i] === ".")) {
+        if (src[i] === ".") {
+          dotCount++;
+          if (dotCount > 1) throw new Error("Invalid numeric literal.");
+        }
+        numStr += src[i++];
+      }
+      const value = Number(numStr);
+      if (!Number.isFinite(value)) throw new Error("Invalid numeric literal.");
+      tokens.push({ type: "number", value });
+      continue;
+    }
+    if ((ch >= "a" && ch <= "z") || (ch >= "A" && ch <= "Z")) {
+      let ident = "";
+      while (i < src.length && ((src[i] >= "a" && src[i] <= "z") || (src[i] >= "A" && src[i] <= "Z"))) {
+        ident += src[i++];
+      }
+      const lower = ident.toLowerCase();
+      if (Object.prototype.hasOwnProperty.call(MATH_PARSER_FUNCTIONS, lower)) {
+        tokens.push({ type: "func", value: lower });
+      } else if (Object.prototype.hasOwnProperty.call(MATH_PARSER_CONSTANTS, lower)) {
+        tokens.push({ type: "number", value: MATH_PARSER_CONSTANTS[lower] });
+      } else {
+        throw new Error(`Unsupported identifier: ${ident}`);
+      }
+      continue;
+    }
+    if ("+-*/%^".includes(ch)) {
+      tokens.push({ type: "op", value: ch });
+      i++;
+      continue;
+    }
+    if (ch === "(") {
+      tokens.push({ type: "lparen" });
+      i++;
+      continue;
+    }
+    if (ch === ")") {
+      tokens.push({ type: "rparen" });
+      i++;
+      continue;
+    }
+    throw new Error(`Unexpected character: ${ch}`);
+  }
+
+  let pos = 0;
+  let depth = 0;
+  const peek = () => tokens[pos];
+  const consume = () => tokens[pos++];
+
+  function parseExpr() {
+    let left = parseTerm();
+    while (peek()?.type === "op" && (peek().value === "+" || peek().value === "-")) {
+      const op = consume().value;
+      const right = parseTerm();
+      left = op === "+" ? left + right : left - right;
+    }
+    return left;
+  }
+
+  function parseTerm() {
+    let left = parseUnary();
+    while (peek()?.type === "op" && (peek().value === "*" || peek().value === "/" || peek().value === "%")) {
+      const op = consume().value;
+      const right = parseUnary();
+      if ((op === "/" || op === "%") && right === 0) {
+        throw new Error("Division by zero.");
+      }
+      left = op === "*" ? left * right : op === "/" ? left / right : left % right;
+    }
+    return left;
+  }
+
+  function parseUnary() {
+    if (peek()?.type === "op" && (peek().value === "+" || peek().value === "-")) {
+      const op = consume().value;
+      const val = parseUnary();
+      return op === "-" ? -val : val;
+    }
+    return parsePower();
+  }
+
+  function parsePower() {
+    const base = parsePrimary();
+    if (peek()?.type === "op" && peek().value === "^") {
+      consume();
+      const exp = parseUnary();
+      return Math.pow(base, exp);
+    }
+    return base;
+  }
+
+  function parsePrimary() {
+    const tok = peek();
+    if (!tok) throw new Error("Unexpected end of expression.");
+    if (tok.type === "number") {
+      consume();
+      return tok.value;
+    }
+    if (tok.type === "func") {
+      const fnName = consume().value;
+      if (peek()?.type !== "lparen") {
+        throw new Error(`Expected '(' after function ${fnName}.`);
+      }
+      consume();
+      depth++;
+      if (depth > 32) throw new Error("Expression nesting too deep.");
+      const arg = parseExpr();
+      depth--;
+      if (peek()?.type !== "rparen") {
+        throw new Error("Missing closing parenthesis.");
+      }
+      consume();
+      return MATH_PARSER_FUNCTIONS[fnName](arg);
+    }
+    if (tok.type === "lparen") {
+      consume();
+      depth++;
+      if (depth > 32) throw new Error("Expression nesting too deep.");
+      const val = parseExpr();
+      depth--;
+      if (peek()?.type !== "rparen") {
+        throw new Error("Missing closing parenthesis.");
+      }
+      consume();
+      return val;
+    }
+    throw new Error("Invalid math expression.");
+  }
+
+  const result = parseExpr();
+  if (pos !== tokens.length || !Number.isFinite(result)) {
+    throw new Error("Invalid math expression.");
+  }
+  return Math.round(result * 1e12) / 1e12;
+}
+
 const BROWSER_UA =
   "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36";
 
@@ -3054,9 +3545,45 @@ async function fetchWithRetry(url, options = {}, retries = 1) {
   }
 }
 
+const MUSIC_CACHE_TTL_MS = 5 * 60 * 1000;
+const MAX_ITUNES_CACHE = 200;
+const MAX_YOUTUBE_CACHE = 150;
+const itunesCache = new Map();
+const youtubeCache = new Map();
+const MAX_YOUTUBE_DAILY_CALLS = 90;
+let ytDailyDay = new Date().toISOString().slice(0, 10);
+let ytDailyCalls = 0;
+
+function getLruCache(cache, key) {
+  const entry = cache.get(key);
+  if (!entry) return null;
+  if (Date.now() - entry.ts > MUSIC_CACHE_TTL_MS) {
+    cache.delete(key);
+    return null;
+  }
+  cache.delete(key);
+  cache.set(key, entry);
+  return entry.data;
+}
+
+function setLruCache(cache, maxSize, key, data) {
+  if (cache.has(key)) cache.delete(key);
+  else if (cache.size >= maxSize) {
+    const oldest = cache.keys().next().value;
+    if (oldest !== undefined) cache.delete(oldest);
+  }
+  cache.set(key, { ts: Date.now(), data });
+}
+
 app.get("/api/music/search", async (req, res) => {
-  const q = String(req.query.q || "").trim();
+  const q = stripControlChars(String(req.query.q || "")).trim().slice(0, 80);
   if (!q) return res.json({ results: [] });
+
+  const cacheKey = q.toLowerCase();
+  const cached = getLruCache(itunesCache, cacheKey);
+  if (cached) {
+    return res.json({ results: cached, cached: true });
+  }
 
   const url = `https://itunes.apple.com/search?term=${encodeURIComponent(q)}&media=music&entity=song&limit=12`;
   const controller = new AbortController();
@@ -3083,6 +3610,7 @@ app.get("/api/music/search", async (req, res) => {
         genre: t.primaryGenreName,
         storeUrl: t.trackViewUrl
       }));
+    setLruCache(itunesCache, MAX_ITUNES_CACHE, cacheKey, results);
     res.json({ results });
   } catch (err) {
     clearTimeout(timeoutId);
@@ -3098,13 +3626,29 @@ app.get("/api/music/search", async (req, res) => {
   }
 });
 
-app.get("/api/music/youtube-search", async (req, res) => {
-  const q = String(req.query.q || "").trim();
+app.get("/api/music/youtube-search", youtubeLimiter, async (req, res) => {
+  const q = stripControlChars(String(req.query.q || "")).trim().slice(0, 80);
   if (!q) return res.json({ results: [], configured: !!process.env.YOUTUBE_API_KEY });
 
   if (!process.env.YOUTUBE_API_KEY) {
     return res.json({ results: [], configured: false });
   }
+
+  const cacheKey = q.toLowerCase();
+  const cached = getLruCache(youtubeCache, cacheKey);
+  if (cached) {
+    return res.json({ results: cached, configured: true, cached: true });
+  }
+
+  const today = new Date().toISOString().slice(0, 10);
+  if (today !== ytDailyDay) {
+    ytDailyDay = today;
+    ytDailyCalls = 0;
+  }
+  if (ytDailyCalls >= MAX_YOUTUBE_DAILY_CALLS) {
+    return res.json({ results: [], configured: true, quotaExceeded: true });
+  }
+  ytDailyCalls++;
 
   const url = `https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&videoCategoryId=10&maxResults=8&q=${encodeURIComponent(q)}&key=${process.env.YOUTUBE_API_KEY}`;
   const controller = new AbortController();
@@ -3123,6 +3667,7 @@ app.get("/api/music/youtube-search", async (req, res) => {
         channel: v.snippet.channelTitle,
         thumbnail: v.snippet.thumbnails?.medium?.url || v.snippet.thumbnails?.default?.url
       }));
+    setLruCache(youtubeCache, MAX_YOUTUBE_CACHE, cacheKey, results);
     res.json({ results, configured: true });
   } catch (err) {
     clearTimeout(timeoutId);
@@ -3329,8 +3874,33 @@ app.get("/api/chat/export", requireAdmin, (req, res) => {
   });
 });
 
+const MAX_SOCKETS_PER_IP = 10;
+const socketsPerIp = new Map();
+const socketEventCooldowns = new Map();
+
+function allowSocketEvent(socketId, eventName, cooldownMs = 900) {
+  const key = `${socketId}:${eventName}`;
+  const now = Date.now();
+  const last = socketEventCooldowns.get(key) || 0;
+  if (now - last < cooldownMs) return false;
+  socketEventCooldowns.set(key, now);
+  return true;
+}
+
 io.use((socket, next) => {
-  const authToken = socket.handshake?.auth?.token;
+  const rawIp =
+    socket.handshake?.headers?.["x-forwarded-for"]?.split(",")[0]?.trim() ||
+    socket.handshake?.address ||
+    "127.0.0.1";
+  const normIp = normalizeClientIp(rawIp);
+  const currentCount = socketsPerIp.get(normIp) || 0;
+  if (currentCount >= MAX_SOCKETS_PER_IP) {
+    return next(new Error("Too many concurrent connections from this IP."));
+  }
+  socketsPerIp.set(normIp, currentCount + 1);
+  socket.data.clientIp = normIp;
+
+  const authToken = typeof socket.handshake?.auth?.token === "string" ? socket.handshake.auth.token : "";
   const verified = verifySessionToken(authToken);
   if (verified) {
     socket.data.sessionId = verified.sessionId;
@@ -3431,6 +4001,14 @@ io.on("connection", (socket) => {
   });
 
   socket.on("chat:rename", (newName, ack) => {
+    if (!allowSocketEvent(socket.id, "rename", 900)) {
+      if (typeof ack === "function") ack({ ok: false, error: "Please wait a moment before renaming again." });
+      return;
+    }
+    if (typeof newName !== "string") {
+      if (typeof ack === "function") ack({ ok: false, error: "Invalid display name." });
+      return;
+    }
     const clean = sanitizePlain(newName, 20);
     if (!clean) {
       if (typeof ack === "function") ack({ ok: false, error: "Display name cannot be empty." });
@@ -3539,7 +4117,8 @@ io.on("connection", (socket) => {
   });
 
   socket.on("chat:react", (data) => {
-    if (!data || !data.id) return;
+    if (!allowSocketEvent(socket.id, "react", 900)) return;
+    if (!data || typeof data !== "object" || typeof data.id !== "string" || data.id.length > 64) return;
     const rawEmoji = String(data.emoji || data.key || "").trim();
     const canonicalKey = EMOJI_MAP[rawEmoji];
     if (!canonicalKey) return;
@@ -3607,7 +4186,8 @@ io.on("connection", (socket) => {
     }
   });
 
-  socket.on("chat:delete", ({ id } = {}, ack) => {
+  socket.on("chat:delete", (payload, ack) => {
+    const id = payload && typeof payload === "object" && typeof payload.id === "string" ? payload.id.slice(0, 64) : "";
     if (!id) return;
     const target = chatHistory.find((m) => m.id === id);
     if (!target) {
@@ -3624,10 +4204,20 @@ io.on("connection", (socket) => {
   });
 
   socket.on("chat:typing", () => {
+    if (!allowSocketEvent(socket.id, "typing", 900)) return;
     socket.broadcast.emit("chat:typing", { name: socket.data.name });
   });
 
   socket.on("disconnect", () => {
+    const ip = socket.data.clientIp;
+    if (ip) {
+      const nextCount = (socketsPerIp.get(ip) || 1) - 1;
+      if (nextCount <= 0) socketsPerIp.delete(ip);
+      else socketsPerIp.set(ip, nextCount);
+    }
+    for (const key of socketEventCooldowns.keys()) {
+      if (key.startsWith(`${socket.id}:`)) socketEventCooldowns.delete(key);
+    }
     connectedUsers.delete(socket.id);
     socketFloodTracker.delete(socket.id);
     broadcastPresence();
@@ -3769,11 +4359,32 @@ async function hydrateFromDatabase() {
     if (mergedScores.length > 0) {
       mergedScores.sort((a, b) => (b.ts || 0) - (a.ts || 0));
       arcadeLeaderboard = mergedScores.slice(0, 200);
+      for (const s of arcadeLeaderboard) {
+        if (s.player && s.sessionId) {
+          const lower = String(s.player).toLowerCase();
+          if (!claimedLeaderboardPlayers.has(lower)) {
+            claimedLeaderboardPlayers.set(lower, s.sessionId);
+          }
+        }
+      }
       console.log(`[MongoDB] Merged ${arcadeLeaderboard.length} arcade leaderboard scores.`);
     }
 
     const dbGuestbook = await GuestbookModel.find().sort({ ts: -1 }).limit(100).lean();
-    const mergedGuestbook = await mergeAndPersistCollection(dbGuestbook, guestbookEntries, GuestbookModel);
+    const decodedDbGuestbook = [];
+    for (const g of dbGuestbook) {
+      const decName = decodeLegacyHtmlEntities(g.name || "");
+      const decMsg = decodeLegacyHtmlEntities(g.message || "");
+      const decLoc = g.location ? decodeLegacyHtmlEntities(g.location) : g.location;
+      if (decName !== g.name || decMsg !== g.message || decLoc !== g.location) {
+        GuestbookModel.updateOne(
+          { id: g.id },
+          { $set: { name: decName, message: decMsg, ...(decLoc !== undefined ? { location: decLoc } : {}) } }
+        ).catch((err) => console.error("[DB] Failed to decode legacy guestbook entities:", err.message));
+      }
+      decodedDbGuestbook.push({ ...g, name: decName, message: decMsg, ...(decLoc !== undefined ? { location: decLoc } : {}) });
+    }
+    const mergedGuestbook = await mergeAndPersistCollection(decodedDbGuestbook, guestbookEntries, GuestbookModel);
     if (mergedGuestbook.length > 0) {
       mergedGuestbook.sort((a, b) => (b.ts || 0) - (a.ts || 0));
       guestbookEntries = mergedGuestbook.slice(0, 100);
@@ -3794,6 +4405,41 @@ async function hydrateFromDatabase() {
 
 onDatabaseConnected(() => {
   hydrateFromDatabase();
+});
+
+server.keepAliveTimeout = 120000;
+server.headersTimeout = 125000;
+
+let isShuttingDown = false;
+async function gracefulShutdown(signal) {
+  if (isShuttingDown) return;
+  isShuttingDown = true;
+  console.log(`[Server] Received ${signal}. Starting graceful shutdown...`);
+  const forceExitTimer = setTimeout(() => {
+    console.error("[Server] Forced exit after shutdown timeout.");
+    process.exit(1);
+  }, 10000);
+  forceExitTimer.unref();
+
+  try {
+    await new Promise((resolve) => io.close(() => resolve()));
+    await new Promise((resolve) => server.close(() => resolve()));
+    await disconnectDB();
+    clearTimeout(forceExitTimer);
+    process.exit(0);
+  } catch (err) {
+    console.error("[Server] Error during shutdown:", err);
+    process.exit(1);
+  }
+}
+
+process.on("SIGTERM", () => void gracefulShutdown("SIGTERM"));
+process.on("SIGINT", () => void gracefulShutdown("SIGINT"));
+process.on("unhandledRejection", (reason) => {
+  console.error("[Server] Unhandled Promise Rejection:", reason);
+});
+process.on("uncaughtException", (err) => {
+  console.error("[Server] Uncaught Exception:", err);
 });
 
 async function startServer() {

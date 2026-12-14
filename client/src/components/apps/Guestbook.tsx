@@ -398,7 +398,7 @@ export default function Guestbook() {
       );
 
       try {
-        await fetch(`${API_URL}/api/guestbook/${id}/react`, {
+        await sessionFetch(`${API_URL}/api/guestbook/${id}/react`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ action: "unlike" }),
@@ -424,7 +424,7 @@ export default function Guestbook() {
     );
 
     try {
-      await fetch(`${API_URL}/api/guestbook/${id}/react`, {
+      await sessionFetch(`${API_URL}/api/guestbook/${id}/react`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ action: "like" }),

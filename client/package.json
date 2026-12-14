@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "lint": "oxlint",
+    "lint": "oxlint -D no-eval -D no-new-func",
     "preview": "vite preview",
     "dev:next": "next dev",
     "build:next": "next build"

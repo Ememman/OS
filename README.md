@@ -178,6 +178,9 @@ MONGODB_URI=
 # Optional: GitHub token to raise rate limits for /api/updates PR synchronization
 GITHUB_TOKEN=
 
+# Optional: Canonical public API URL for OpenAPI docs servers field
+PUBLIC_API_URL=https://portfolio-os-api-5c7z.onrender.com
+
 # Optional: YouTube Data API v3 Key (for full-length music search in the Music app)
 # Get a free key at: https://console.cloud.google.com/apis/library/youtube.googleapis.com
 YOUTUBE_API_KEY=your_youtube_api_key_here

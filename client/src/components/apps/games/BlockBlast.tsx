@@ -8,6 +8,7 @@ import {
   GIconSparkles,
 } from "../../icons/GravityIcons";
 import { API_URL } from "../../../lib/config";
+import { sessionFetch, startGameRun } from "../../../lib/session";
 import { getEffectiveChatName, saveChatName } from "../../../lib/chatSession";
 import { useOS } from "../../../store/useOS";
 import GameConfirmModal from "./GameConfirmModal";
@@ -568,19 +569,32 @@ export default function BlockBlast({
     placePieceAt(selected, r, c);
   };
 
-  const syncTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const runIdRef = useRef<string | null>(null);
+  const beginRun = useCallback(() => {
+    runIdRef.current = null;
+    void startGameRun("blockblast").then((id) => {
+      runIdRef.current = id;
+    });
+  }, []);
+
+  useEffect(() => {
+    beginRun();
+  }, [beginRun]);
+
   const syncScoreToBackend = useCallback(async (scoreToSync: number) => {
-    if (scoreToSync <= 0) return;
+    if (scoreToSync <= 0 || !runIdRef.current) return false;
     const cleanName = playerName.trim() || getEffectiveChatName();
     saveChatName(cleanName);
     localStorage.setItem("os_player_name", cleanName);
+    const activeRunId = runIdRef.current;
 
     try {
-      const res = await fetch(`${API_URL}/api/games/leaderboard`, {
+      const res = await sessionFetch(`${API_URL}/api/games/leaderboard`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           game: "blockblast",
+          runId: activeRunId,
           player: cleanName,
           score: scoreToSync,
           details: `${scoreToSync} pts · Best ${Math.max(scoreToSync, best)}`,
@@ -588,25 +602,18 @@ export default function BlockBlast({
           ts: Date.now(),
         }),
       });
-      if (res.ok) setScoreSubmitted(true);
+      if (res.ok) {
+        runIdRef.current = null;
+        setScoreSubmitted(true);
+        return true;
+      }
     } catch {}
+    return false;
   }, [playerName, best]);
 
   useEffect(() => {
-    if (score > 0) {
-      if (syncTimerRef.current) clearTimeout(syncTimerRef.current);
-      syncTimerRef.current = setTimeout(() => {
-        syncScoreToBackend(score);
-      }, 1000);
-    }
-    return () => {
-      if (syncTimerRef.current) clearTimeout(syncTimerRef.current);
-    };
-  }, [score, syncScoreToBackend]);
-
-  useEffect(() => {
     if (gameOver && score > 0) {
-      syncScoreToBackend(score);
+      void syncScoreToBackend(score);
     }
   }, [gameOver, score, syncScoreToBackend]);
 
@@ -642,6 +649,7 @@ export default function BlockBlast({
     setDropCells(new Set());
     setPopups([]);
     sfx.place();
+    beginRun();
   };
 
   const handleSubmitScore = async (e?: React.FormEvent) => {
