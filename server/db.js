@@ -30,6 +30,8 @@ const ChatMessageSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
+ChatMessageSchema.index({ createdAt: 1 }, { expireAfterSeconds: 30 * 24 * 60 * 60 });
+
 const GameScoreSchema = new mongoose.Schema(
   {
     id: { type: String, required: true, unique: true, index: true },
@@ -75,10 +77,110 @@ const ContactInquirySchema = new mongoose.Schema(
   { timestamps: true }
 );
 
+ContactInquirySchema.index({ createdAt: 1 }, { expireAfterSeconds: 180 * 24 * 60 * 60 });
+
+const NoteSchema = new mongoose.Schema(
+  {
+    id: { type: String, required: true },
+    sessionId: { type: String, required: true, index: true },
+    title: { type: String, default: "Untitled Note" },
+    content: { type: String, default: "" },
+    tag: { type: String, default: "general" },
+    color: { type: String, default: "amber" },
+    pinned: { type: Boolean, default: false },
+    updatedAt: { type: String, default: () => new Date().toISOString() },
+  },
+  { timestamps: { createdAt: true, updatedAt: false } }
+);
+NoteSchema.index({ sessionId: 1, id: 1 }, { unique: true });
+
+const CloudFileSchema = new mongoose.Schema(
+  {
+    id: { type: String, required: true },
+    sessionId: { type: String, required: true, index: true },
+    name: { type: String, required: true },
+    path: { type: String, default: "/" },
+    type: { type: String, default: "text" },
+    size: { type: Number, default: 0 },
+    mimeType: { type: String, default: "text/plain" },
+    content: { type: String, default: "" },
+    updatedAt: { type: Number, default: () => Date.now() },
+    readOnly: { type: Boolean, default: false },
+  },
+  { timestamps: { createdAt: true, updatedAt: false } }
+);
+CloudFileSchema.index({ sessionId: 1, id: 1 }, { unique: true });
+
+const SnippetSchema = new mongoose.Schema(
+  {
+    id: { type: String, required: true },
+    sessionId: { type: String, required: true, index: true },
+    title: { type: String, required: true },
+    language: { type: String, default: "javascript" },
+    code: { type: String, required: true },
+    description: { type: String, default: "" },
+    category: { type: String, default: "Custom Snippet" },
+    isCustom: { type: Boolean, default: true },
+    createdAt: { type: Number, default: () => Date.now(), index: true },
+  },
+  { timestamps: false }
+);
+SnippetSchema.index({ sessionId: 1, id: 1 }, { unique: true });
+
+const ProjectLikeSchema = new mongoose.Schema(
+  {
+    projectId: { type: String, required: true, index: true },
+    sessionId: { type: String, required: true, index: true },
+    ts: { type: Number, default: () => Date.now() },
+  },
+  { timestamps: true }
+);
+ProjectLikeSchema.index({ projectId: 1, sessionId: 1 }, { unique: true });
+
+const ProjectFeedbackSchema = new mongoose.Schema(
+  {
+    id: { type: String, required: true, unique: true, index: true },
+    projectId: { type: String, required: true, index: true },
+    author: { type: String, required: true },
+    role: { type: String, default: "Developer" },
+    rating: { type: Number, required: true },
+    comment: { type: String, required: true },
+    ts: { type: Number, required: true, index: true },
+  },
+  { timestamps: true }
+);
+
+const UpdateReactionSchema = new mongoose.Schema(
+  {
+    updateId: { type: String, required: true, index: true },
+    sessionId: { type: String, required: true, index: true },
+    type: { type: String, required: true, enum: ["heart", "fire", "rocket", "party"] },
+    ts: { type: Number, default: () => Date.now() },
+  },
+  { timestamps: true }
+);
+UpdateReactionSchema.index({ updateId: 1, sessionId: 1 }, { unique: true });
+
+const UpdatePinSchema = new mongoose.Schema(
+  {
+    updateId: { type: String, required: true, unique: true, index: true },
+    pinned: { type: Boolean, required: true, default: true },
+    ts: { type: Number, default: () => Date.now() },
+  },
+  { timestamps: true }
+);
+
 export const ChatModel = mongoose.model("ChatMessage", ChatMessageSchema);
 export const GameScoreModel = mongoose.model("GameScore", GameScoreSchema);
 export const GuestbookModel = mongoose.model("Guestbook", GuestbookSchema);
 export const ContactInquiryModel = mongoose.model("ContactInquiry", ContactInquirySchema);
+export const NoteModel = mongoose.model("Note", NoteSchema);
+export const CloudFileModel = mongoose.model("CloudFile", CloudFileSchema);
+export const SnippetModel = mongoose.model("Snippet", SnippetSchema);
+export const ProjectLikeModel = mongoose.model("ProjectLike", ProjectLikeSchema);
+export const ProjectFeedbackModel = mongoose.model("ProjectFeedback", ProjectFeedbackSchema);
+export const UpdateReactionModel = mongoose.model("UpdateReaction", UpdateReactionSchema);
+export const UpdatePinModel = mongoose.model("UpdatePin", UpdatePinSchema);
 
 const connectedListeners = [];
 export function onDatabaseConnected(fn) {

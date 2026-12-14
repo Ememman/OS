@@ -1147,6 +1147,7 @@ export default function ActivityMonitor() {
 
   const [benchmarkResult, setBenchmarkResult] = useState<any | null>(null);
   const [runningBenchmark, setRunningBenchmark] = useState(false);
+  const [memoryFallbackMode, setMemoryFallbackMode] = useState(false);
 
   const [logLevelFilter, setLogLevelFilter] = useState<string>("all");
   const [logSearchQuery, setLogSearchQuery] = useState("");
@@ -1154,15 +1155,26 @@ export default function ActivityMonitor() {
 
   const fetchDiagnostics = async () => {
     try {
-      const [infoRes, metricsRes, procRes, storageRes, logsRes, netRes, apiRes] = await Promise.all([
+      const [infoRes, metricsRes, procRes, storageRes, logsRes, netRes, apiRes, healthRes] = await Promise.all([
         fetch(`${API_URL}/api/system/info`),
         fetch(`${API_URL}/api/system/metrics`),
         sessionFetch(`${API_URL}/api/system/processes`).catch(() => null),
         fetch(`${API_URL}/api/system/storage`).catch(() => null),
         fetch(`${API_URL}/api/system/logs`).catch(() => null),
         fetch(`${API_URL}/api/system/network`).catch(() => null),
-        fetch(`${API_URL}/api`).catch(() => null)
+        fetch(`${API_URL}/api`).catch(() => null),
+        fetch(`${API_URL}/api/health`).catch(() => null)
       ]);
+
+      if (healthRes && healthRes.ok) {
+        const headerFallback = healthRes.headers.get("X-Persistence") === "memory";
+        const healthData = await healthRes.json().catch(() => null);
+        setMemoryFallbackMode(
+          headerFallback || healthData?.persistence === "memory-fallback"
+        );
+      } else if (infoRes.headers.get("X-Persistence") === "memory") {
+        setMemoryFallbackMode(true);
+      }
 
       if (infoRes.ok) {
         const infoData = await infoRes.json();
@@ -1770,6 +1782,16 @@ export default function ActivityMonitor() {
             <span>Benchmark</span>
           </button>
         </div>
+
+        {memoryFallbackMode && (
+          <span
+            title="Database is currently offline; server is running in in-memory fallback mode."
+            className="hidden sm:inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-mono bg-amber-500/10 text-amber-300/90 border border-amber-400/25 shrink-0"
+          >
+            <span className="w-1.5 h-1.5 rounded-full bg-amber-400" />
+            demo mode — data may reset
+          </span>
+        )}
 
         <button
           onClick={fetchDiagnostics}

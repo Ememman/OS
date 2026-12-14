@@ -27,7 +27,14 @@ import {
   ChatModel,
   GameScoreModel,
   GuestbookModel,
-  ContactInquiryModel
+  ContactInquiryModel,
+  NoteModel,
+  CloudFileModel,
+  SnippetModel,
+  ProjectLikeModel,
+  ProjectFeedbackModel,
+  UpdateReactionModel,
+  UpdatePinModel
 } from "./db.js";
 
 dns.setDefaultResultOrder("ipv4first");
@@ -184,6 +191,7 @@ const corsOptions = {
   },
   methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
   allowedHeaders: ["Content-Type", "Authorization", "x-client-id", "x-admin-key"],
+  exposedHeaders: ["X-Persistence", "X-Stale", "X-Total-Count", "X-Merged-Count", "X-Open-Count"],
 };
 
 const apiHelmet = helmet({
@@ -212,6 +220,13 @@ app.use((req, res, next) => {
 });
 
 app.use(cors(corsOptions));
+
+app.use((req, res, next) => {
+  if (!isDbConnected) {
+    res.setHeader("X-Persistence", "memory");
+  }
+  next();
+});
 
 try {
   const { default: compression } = await import("compression");
@@ -552,6 +567,7 @@ app.get("/api/projects", (req, res) => res.json(projects));
 
 let liveUpdates = [...updates];
 const updateReactions = new Map();
+const persistedUpdatePins = new Map();
 
 liveUpdates.forEach((u) => {
   updateReactions.set(u.id, {
@@ -755,7 +771,11 @@ async function syncGithubUpdates(forceFull = false) {
       for (const pr of fetchedPulls) {
         const id = `pr-${pr.number}`;
         const existingIdx = liveUpdates.findIndex((u) => u.id === id);
-        const existingPinned = existingIdx !== -1 ? Boolean(liveUpdates[existingIdx].pinned) : false;
+        const existingPinned = persistedUpdatePins.has(id)
+          ? Boolean(persistedUpdatePins.get(id))
+          : existingIdx !== -1
+            ? Boolean(liveUpdates[existingIdx].pinned)
+            : false;
         const prItem = normalizeGithubPrItem(pr, existingPinned);
 
         if (existingIdx !== -1) {
@@ -954,10 +974,12 @@ app.post("/api/updates/:id/react", strictSubmissionLimiter, (req, res) => {
   }
 
   const prevType = voters.get(verified.sessionId);
+  let removedReaction = false;
   if (prevType === reactionType && (action === "remove" || action === "toggle")) {
     voters.delete(verified.sessionId);
     record[prevType] = Math.max(0, (record[prevType] || 0) - 1);
     record.total = Math.max(0, (record.total || 0) - 1);
+    removedReaction = true;
   } else if (prevType === reactionType) {
     return res.json({ id, count: record.total, reactions: record, userReaction: prevType });
   } else {
@@ -968,6 +990,20 @@ app.post("/api/updates/:id/react", strictSubmissionLimiter, (req, res) => {
     voters.set(verified.sessionId, reactionType);
     record[reactionType] = (record[reactionType] || 0) + 1;
     record.total = (record.total || 0) + 1;
+  }
+
+  if (isDbConnected) {
+    if (removedReaction) {
+      UpdateReactionModel.deleteOne({ updateId: id, sessionId: verified.sessionId }).catch((err) =>
+        console.error("[DB] Failed to delete update reaction:", err.message)
+      );
+    } else {
+      UpdateReactionModel.updateOne(
+        { updateId: id, sessionId: verified.sessionId },
+        { $set: { updateId: id, sessionId: verified.sessionId, type: reactionType, ts: Date.now() } },
+        { upsert: true }
+      ).catch((err) => console.error("[DB] Failed to save update reaction:", err.message));
+    }
   }
 
   const count = record.total;
@@ -999,6 +1035,14 @@ app.post("/api/updates/:id/pin", requireAdmin, (req, res) => {
   if (!updateItem) return res.status(404).json({ error: "Update not found" });
 
   updateItem.pinned = !updateItem.pinned;
+  persistedUpdatePins.set(id, updateItem.pinned);
+  if (isDbConnected) {
+    UpdatePinModel.updateOne(
+      { updateId: id },
+      { $set: { updateId: id, pinned: updateItem.pinned, ts: Date.now() } },
+      { upsert: true }
+    ).catch((err) => console.error("[DB] Failed to save update pin:", err.message));
+  }
   io.emit("update:pinned", { id, pinned: updateItem.pinned });
   res.json({ id, pinned: updateItem.pinned });
 });
@@ -1010,6 +1054,16 @@ app.delete("/api/updates/:id", requireAdmin, (req, res) => {
   if (index !== -1) {
     const deleted = liveUpdates.splice(index, 1)[0];
     updateReactions.delete(id);
+    updateReactionVoters.delete(id);
+    persistedUpdatePins.delete(id);
+    if (isDbConnected) {
+      UpdateReactionModel.deleteMany({ updateId: id }).catch((err) =>
+        console.error("[DB] Failed to delete update reactions:", err.message)
+      );
+      UpdatePinModel.deleteOne({ updateId: id }).catch((err) =>
+        console.error("[DB] Failed to delete update pin:", err.message)
+      );
+    }
     io.emit("update:deleted", { id });
     addActivity("update", `Update entry "${deleted.title}" was removed`);
     return res.json({ ok: true, id });
@@ -1065,6 +1119,19 @@ app.post("/api/projects/:id/like", strictSubmissionLimiter, (req, res) => {
   }
 
   projectLikes.set(id, next);
+  if (isDbConnected) {
+    if (action === "unlike") {
+      ProjectLikeModel.deleteOne({ projectId: id, sessionId: verified.sessionId }).catch((err) =>
+        console.error("[DB] Failed to remove project like:", err.message)
+      );
+    } else {
+      ProjectLikeModel.updateOne(
+        { projectId: id, sessionId: verified.sessionId },
+        { $set: { projectId: id, sessionId: verified.sessionId, ts: Date.now() } },
+        { upsert: true }
+      ).catch((err) => console.error("[DB] Failed to save project like:", err.message));
+    }
+  }
   io.emit("project:liked", { id, count: next });
   if (action !== "unlike") {
     addActivity("project", `Project "${p.title}" received a star!`);
@@ -1131,6 +1198,11 @@ app.post("/api/projects/:id/feedback", strictSubmissionLimiter, (req, res) => {
   projectFeedbackList = projectFeedbackList
     .filter((f) => f.projectId !== id || perProjectIds.has(f.id))
     .slice(0, 500);
+  if (isDbConnected) {
+    ProjectFeedbackModel.create(newFeedback).catch((err) =>
+      console.error("[DB] Failed to save project feedback:", err.message)
+    );
+  }
   io.emit("project:feedback", newFeedback);
   const p = projects.find((item) => item.id === id);
   addActivity("project", `${cleanAuthor} reviewed "${p ? p.title : id}" (${cleanRating}★)`);
@@ -1194,6 +1266,7 @@ app.get("/api/health", (req, res) => {
     service: "Portfolio OS API",
     timestamp: Date.now(),
     uptimeSeconds: Math.floor(process.uptime()),
+    persistence: isDbConnected ? "mongodb" : "memory-fallback",
     database: {
       connected: isDbConnected,
       status: isDbConnected ? "connected" : (process.env.MONGODB_URI ? "disconnected" : "no_uri_configured")
@@ -1892,6 +1965,18 @@ app.post("/api/notes/sync", strictSubmissionLimiter, (req, res) => {
 
   const savedOwned = Array.from(map.values()).slice(0, MAX_NOTES_PER_SESSION);
   enforceBoundedSessionMap(sessionNotes, sid, savedOwned);
+  if (isDbConnected && savedOwned.length > 0) {
+    NoteModel.bulkWrite(
+      savedOwned.map((n) => ({
+        updateOne: {
+          filter: { sessionId: sid, id: n.id },
+          update: { $set: { ...n, sessionId: sid } },
+          upsert: true,
+        },
+      })),
+      { ordered: false }
+    ).catch((err) => console.error("[DB] Failed to sync notes:", err.message));
+  }
   const fullList = getNotesForSession(sid);
   io.to(`s:${sid}`).emit("notes:synced", fullList);
   res.json({ ok: true, notes: fullList });
@@ -1918,6 +2003,13 @@ app.post("/api/notes", strictSubmissionLimiter, (req, res) => {
     existing.unshift(clean);
   }
   enforceBoundedSessionMap(sessionNotes, sid, existing.slice(0, MAX_NOTES_PER_SESSION));
+  if (isDbConnected) {
+    NoteModel.updateOne(
+      { sessionId: sid, id: clean.id },
+      { $set: { ...clean, sessionId: sid } },
+      { upsert: true }
+    ).catch((err) => console.error("[DB] Failed to save note:", err.message));
+  }
   io.to(`s:${sid}`).emit("notes:updated", clean);
   res.json(clean);
 });
@@ -1934,6 +2026,11 @@ app.delete("/api/notes/:id", strictSubmissionLimiter, (req, res) => {
   const sid = verified.sessionId;
   const existing = sessionNotes.get(sid) || [];
   enforceBoundedSessionMap(sessionNotes, sid, existing.filter((n) => n.id !== id));
+  if (isDbConnected) {
+    NoteModel.deleteOne({ sessionId: sid, id }).catch((err) =>
+      console.error("[DB] Failed to delete note:", err.message)
+    );
+  }
   io.to(`s:${sid}`).emit("notes:deleted", { id });
   res.json({ ok: true, id });
 });
@@ -2059,6 +2156,13 @@ app.post("/api/snippets", strictSubmissionLimiter, (req, res) => {
 
   const owned = [newSnippet, ...(sessionSnippets.get(sid) || [])].slice(0, 50);
   enforceBoundedSessionMap(sessionSnippets, sid, owned);
+  if (isDbConnected) {
+    SnippetModel.updateOne(
+      { sessionId: sid, id: newSnippet.id },
+      { $set: { ...newSnippet, sessionId: sid } },
+      { upsert: true }
+    ).catch((err) => console.error("[DB] Failed to save snippet:", err.message));
+  }
   io.to(`s:${sid}`).emit("snippet:created", newSnippet);
   res.status(201).json({ ok: true, snippet: newSnippet });
 });
@@ -2076,6 +2180,11 @@ app.delete("/api/snippets/:id", strictSubmissionLimiter, (req, res) => {
     return res.status(404).json({ ok: false, error: "Custom snippet not found or cannot delete default templates." });
   }
   enforceBoundedSessionMap(sessionSnippets, sid, next);
+  if (isDbConnected) {
+    SnippetModel.deleteOne({ sessionId: sid, id }).catch((err) =>
+      console.error("[DB] Failed to delete snippet:", err.message)
+    );
+  }
   io.to(`s:${sid}`).emit("snippet:deleted", { id });
   res.json({ ok: true, id });
 });
@@ -2111,20 +2220,54 @@ app.post("/api/snippets/run", strictSubmissionLimiter, (req, res) => {
 
 let arcadeLeaderboard = [...initialLeaderboard];
 
+export function sortLeaderboardEntries(entries, gameFilter = "all") {
+  const normGame = gameFilter && String(gameFilter).toLowerCase() !== "all"
+    ? String(gameFilter).toLowerCase()
+    : "all";
+  const list = [...entries];
+  list.sort((a, b) => {
+    const aGame = String(a?.game || "").toLowerCase();
+    const bGame = String(b?.game || "").toLowerCase();
+    const aScore = Number(a?.score) || 0;
+    const bScore = Number(b?.score) || 0;
+
+    if (normGame === "minesweeper") {
+      if (aScore !== bScore) return aScore - bScore;
+      return (a?.ts || 0) - (b?.ts || 0);
+    }
+    if (normGame !== "all") {
+      if (bScore !== aScore) return bScore - aScore;
+      return (a?.ts || 0) - (b?.ts || 0);
+    }
+
+    const aIsMines = aGame === "minesweeper";
+    const bIsMines = bGame === "minesweeper";
+    if (aIsMines !== bIsMines) return aIsMines ? 1 : -1;
+    if (aIsMines && bIsMines) {
+      if (aScore !== bScore) return aScore - bScore;
+      return (a?.ts || 0) - (b?.ts || 0);
+    }
+    if (bScore !== aScore) return bScore - aScore;
+    return (a?.ts || 0) - (b?.ts || 0);
+  });
+  return list;
+}
+
 app.get("/api/games/leaderboard", async (req, res) => {
   const { game, limit = 20 } = req.query;
+  const normGame = game && String(game).toLowerCase() !== "all" ? String(game).toLowerCase() : "all";
   const max = Math.min(50, Math.max(1, parseInt(limit, 10) || 20));
 
   if (isDbConnected) {
     try {
-      const filter = game && game !== "all" ? { game: String(game).toLowerCase() } : {};
-      const sort = game === "minesweeper" ? { score: 1 } : { score: -1 };
-      const dbScores = await GameScoreModel.find(filter).sort(sort).limit(max).lean();
+      const filter = normGame !== "all" ? { game: normGame } : {};
+      const dbScores = await GameScoreModel.find(filter).lean();
+      const sorted = sortLeaderboardEntries(dbScores || [], normGame);
       return res.json({
         ok: true,
-        total: dbScores ? dbScores.length : 0,
+        total: sorted.length,
         game: game || "all",
-        leaderboard: dbScores || []
+        leaderboard: sorted.slice(0, max)
       });
     } catch (err) {
       console.error("[Leaderboard DB Query Error]:", err.message);
@@ -2132,20 +2275,15 @@ app.get("/api/games/leaderboard", async (req, res) => {
   }
 
   let list = [...arcadeLeaderboard];
-  if (game && game !== "all") {
-    list = list.filter((e) => (e.game || "").toLowerCase() === String(game).toLowerCase());
+  if (normGame !== "all") {
+    list = list.filter((e) => (e.game || "").toLowerCase() === normGame);
   }
-  list.sort((a, b) => {
-    if (a.game === "minesweeper" && b.game === "minesweeper") {
-      return a.score - b.score;
-    }
-    return b.score - a.score;
-  });
+  const sorted = sortLeaderboardEntries(list, normGame);
   res.json({
     ok: true,
-    total: list.length,
+    total: sorted.length,
     game: game || "all",
-    leaderboard: list.slice(0, max)
+    leaderboard: sorted.slice(0, max)
   });
 });
 
@@ -2456,6 +2594,13 @@ app.post("/api/files", strictSubmissionLimiter, (req, res) => {
     owned.unshift(fileObj);
   }
   enforceBoundedSessionMap(sessionFiles, sid, owned);
+  if (isDbConnected) {
+    CloudFileModel.updateOne(
+      { sessionId: sid, id: fileObj.id },
+      { $set: { ...fileObj, sessionId: sid } },
+      { upsert: true }
+    ).catch((err) => console.error("[DB] Failed to save cloud file:", err.message));
+  }
 
   io.to(`s:${sid}`).emit("files:updated", fileObj);
   res.status(201).json({ ok: true, file: fileObj });
@@ -2476,6 +2621,11 @@ app.delete("/api/files/:id", strictSubmissionLimiter, (req, res) => {
   if (!existing) return res.status(404).json({ ok: false, error: "File not found" });
 
   enforceBoundedSessionMap(sessionFiles, sid, owned.filter((f) => f.id !== id));
+  if (isDbConnected) {
+    CloudFileModel.deleteOne({ sessionId: sid, id }).catch((err) =>
+      console.error("[DB] Failed to delete cloud file:", err.message)
+    );
+  }
   io.to(`s:${sid}`).emit("files:deleted", { id });
   res.json({ ok: true, id, message: `File ${existing.name} deleted successfully.` });
 });
@@ -4398,6 +4548,174 @@ async function hydrateFromDatabase() {
       contactInquiries = mergedInquiries.slice(0, 50);
       console.log(`[MongoDB] Merged ${contactInquiries.length} contact inquiries.`);
     }
+
+    const mergeSessionScopedCollection = async (Model, sessionMap, maxPerSession, stripKeys = ["_id", "__v", "sessionId"]) => {
+      const dbDocs = await Model.find().lean();
+      const dbKeys = new Set();
+      const bySession = new Map();
+
+      for (const doc of dbDocs) {
+        if (!doc?.sessionId || !doc?.id) continue;
+        const compositeKey = `${doc.sessionId}::${doc.id}`;
+        dbKeys.add(compositeKey);
+        const clean = { ...doc };
+        for (const k of stripKeys) delete clean[k];
+        if (!bySession.has(doc.sessionId)) bySession.set(doc.sessionId, new Map());
+        bySession.get(doc.sessionId).set(doc.id, clean);
+      }
+
+      const memOnlyDocs = [];
+      for (const [sid, items] of sessionMap.entries()) {
+        if (!bySession.has(sid)) bySession.set(sid, new Map());
+        const targetMap = bySession.get(sid);
+        for (const item of items || []) {
+          if (!item?.id) continue;
+          const compositeKey = `${sid}::${item.id}`;
+          if (!dbKeys.has(compositeKey)) {
+            targetMap.set(item.id, item);
+            memOnlyDocs.push({ ...item, sessionId: sid });
+          }
+        }
+      }
+
+      if (memOnlyDocs.length > 0) {
+        await Promise.all(
+          memOnlyDocs.map((doc) =>
+            Model.updateOne(
+              { sessionId: doc.sessionId, id: doc.id },
+              { $setOnInsert: doc },
+              { upsert: true }
+            ).catch((err) => console.error(`[DB] Failed to backfill ${Model.modelName} (${doc.id}):`, err.message))
+          )
+        );
+      }
+
+      for (const [sid, itemMap] of bySession.entries()) {
+        enforceBoundedSessionMap(sessionMap, sid, Array.from(itemMap.values()).slice(0, maxPerSession));
+      }
+      return dbDocs.length;
+    };
+
+    const noteCount = await mergeSessionScopedCollection(NoteModel, sessionNotes, MAX_NOTES_PER_SESSION, ["_id", "__v", "sessionId", "createdAt"]);
+    if (noteCount > 0) console.log(`[MongoDB] Merged ${noteCount} persisted notes.`);
+
+    const fileCount = await mergeSessionScopedCollection(CloudFileModel, sessionFiles, MAX_FILES_PER_SESSION, ["_id", "__v", "sessionId", "createdAt"]);
+    if (fileCount > 0) console.log(`[MongoDB] Merged ${fileCount} persisted cloud files.`);
+
+    const snippetCount = await mergeSessionScopedCollection(SnippetModel, sessionSnippets, 50, ["_id", "__v", "sessionId"]);
+    if (snippetCount > 0) console.log(`[MongoDB] Merged ${snippetCount} persisted snippets.`);
+
+    const dbLikes = await ProjectLikeModel.find().lean();
+    const dbLikeKeys = new Set();
+    for (const row of dbLikes) {
+      if (!row?.projectId || !row?.sessionId) continue;
+      dbLikeKeys.add(`${row.projectId}::${row.sessionId}`);
+      let voters = projectLikeVoters.get(row.projectId);
+      if (!voters) {
+        voters = new Set();
+        projectLikeVoters.set(row.projectId, voters);
+      }
+      voters.add(row.sessionId);
+    }
+    const memOnlyLikes = [];
+    for (const [projectId, voters] of projectLikeVoters.entries()) {
+      for (const sid of voters) {
+        if (!dbLikeKeys.has(`${projectId}::${sid}`)) {
+          memOnlyLikes.push({ projectId, sessionId: sid, ts: Date.now() });
+        }
+      }
+      projectLikes.set(projectId, voters.size);
+    }
+    if (memOnlyLikes.length > 0) {
+      await Promise.all(
+        memOnlyLikes.map((doc) =>
+          ProjectLikeModel.updateOne(
+            { projectId: doc.projectId, sessionId: doc.sessionId },
+            { $setOnInsert: doc },
+            { upsert: true }
+          ).catch((err) => console.error("[DB] Failed to backfill project like:", err.message))
+        )
+      );
+    }
+    if (dbLikes.length > 0) console.log(`[MongoDB] Merged ${dbLikes.length} project likes.`);
+
+    const dbFeedback = await ProjectFeedbackModel.find().sort({ ts: -1 }).limit(500).lean();
+    const mergedFeedback = await mergeAndPersistCollection(dbFeedback, projectFeedbackList, ProjectFeedbackModel);
+    if (mergedFeedback.length > 0) {
+      mergedFeedback.sort((a, b) => (b.ts || 0) - (a.ts || 0));
+      projectFeedbackList = mergedFeedback.slice(0, 500);
+      console.log(`[MongoDB] Merged ${projectFeedbackList.length} project feedback entries.`);
+    }
+
+    const dbReactions = await UpdateReactionModel.find().lean();
+    const dbReactionKeys = new Set();
+    for (const row of dbReactions) {
+      if (!row?.updateId || !row?.sessionId || !["heart", "fire", "rocket", "party"].includes(row.type)) continue;
+      dbReactionKeys.add(`${row.updateId}::${row.sessionId}`);
+      let voters = updateReactionVoters.get(row.updateId);
+      if (!voters) {
+        voters = new Map();
+        updateReactionVoters.set(row.updateId, voters);
+      }
+      voters.set(row.sessionId, row.type);
+    }
+    const memOnlyReactions = [];
+    for (const [updateId, voters] of updateReactionVoters.entries()) {
+      const counts = { heart: 0, fire: 0, rocket: 0, party: 0, total: 0 };
+      for (const [sid, type] of voters.entries()) {
+        if (counts[type] !== undefined) {
+          counts[type] += 1;
+          counts.total += 1;
+        }
+        if (!dbReactionKeys.has(`${updateId}::${sid}`)) {
+          memOnlyReactions.push({ updateId, sessionId: sid, type, ts: Date.now() });
+        }
+      }
+      updateReactions.set(updateId, counts);
+    }
+    if (memOnlyReactions.length > 0) {
+      await Promise.all(
+        memOnlyReactions.map((doc) =>
+          UpdateReactionModel.updateOne(
+            { updateId: doc.updateId, sessionId: doc.sessionId },
+            { $setOnInsert: doc },
+            { upsert: true }
+          ).catch((err) => console.error("[DB] Failed to backfill update reaction:", err.message))
+        )
+      );
+    }
+    if (dbReactions.length > 0) console.log(`[MongoDB] Merged ${dbReactions.length} update reactions.`);
+
+    const dbPins = await UpdatePinModel.find().lean();
+    const dbPinKeys = new Set();
+    for (const row of dbPins) {
+      if (!row?.updateId) continue;
+      dbPinKeys.add(row.updateId);
+      persistedUpdatePins.set(row.updateId, Boolean(row.pinned));
+    }
+    const memOnlyPins = [];
+    for (const [updateId, pinned] of persistedUpdatePins.entries()) {
+      if (!dbPinKeys.has(updateId)) {
+        memOnlyPins.push({ updateId, pinned: Boolean(pinned), ts: Date.now() });
+      }
+    }
+    if (memOnlyPins.length > 0) {
+      await Promise.all(
+        memOnlyPins.map((doc) =>
+          UpdatePinModel.updateOne(
+            { updateId: doc.updateId },
+            { $setOnInsert: doc },
+            { upsert: true }
+          ).catch((err) => console.error("[DB] Failed to backfill update pin:", err.message))
+        )
+      );
+    }
+    for (const item of liveUpdates) {
+      if (persistedUpdatePins.has(item.id)) {
+        item.pinned = Boolean(persistedUpdatePins.get(item.id));
+      }
+    }
+    if (dbPins.length > 0) console.log(`[MongoDB] Merged ${dbPins.length} persisted update pins.`);
   } catch (err) {
     console.error("[MongoDB] Error hydrating cache from database:", err.message);
   }
