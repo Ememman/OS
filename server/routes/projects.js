@@ -6,12 +6,105 @@ import { validate, schemas } from "../lib/validate.js";
 
 export function createProjectsRouter({ io, store, sessionMgr, adminAuth, limiters }) {
   const router = Router();
-  const { state, addActivity } = store;
+  const { state, addActivity, recordProjectView } = store;
   const { getVerifiedSessionFromReq } = sessionMgr;
   const { requireAdmin } = adminAuth;
   const { strictSubmissionLimiter } = limiters;
 
+  function getAvailabilityPayload() {
+    const rawJson = (process.env.AVAILABILITY_JSON || "").trim();
+    if (rawJson) {
+      try {
+        const parsed = JSON.parse(rawJson);
+        if (parsed && typeof parsed === "object") {
+          return {
+            ok: true,
+            available: parsed.available !== false,
+            status: String(parsed.status || "open"),
+            label: String(parsed.label || "Available for Full-Stack & Frontend Roles"),
+            responseTime: String(parsed.responseTime || "Usually replies within 24h"),
+            location: String(parsed.location || "Manila, PH (Remote Friendly)"),
+            turnstileSiteKey: (process.env.TURNSTILE_SITE_KEY || "").trim(),
+          };
+        }
+      } catch {}
+    }
+    const status = (process.env.AVAILABILITY_STATUS || "open").trim().toLowerCase();
+    return {
+      ok: true,
+      available: status !== "unavailable" && status !== "closed",
+      status,
+      label: (process.env.AVAILABILITY_LABEL || "Available for Full-Stack & Frontend Roles").trim(),
+      responseTime: (process.env.AVAILABILITY_RESPONSE_TIME || "Usually replies within 24h").trim(),
+      location: (process.env.AVAILABILITY_LOCATION || "Manila, PH (Remote Friendly)").trim(),
+      turnstileSiteKey: (process.env.TURNSTILE_SITE_KEY || "").trim(),
+    };
+  }
+
+  function dispatchContactNotifications(inquiry) {
+    const resendKey = (process.env.RESEND_API_KEY || "").trim();
+    const notifyEmail = (process.env.CONTACT_NOTIFY_EMAIL || "").trim();
+    const fromEmail = (process.env.RESEND_FROM_EMAIL || "Portfolio OS <onboarding@resend.dev>").trim();
+    if (resendKey && notifyEmail) {
+      fetch("https://api.resend.com/emails", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${resendKey}`,
+        },
+        body: JSON.stringify({
+          from: fromEmail,
+          to: [notifyEmail],
+          reply_to: inquiry.email,
+          subject: `[Portfolio OS] ${inquiry.subject}`,
+          text: `New inquiry from ${inquiry.name} <${inquiry.email}>\n\nSubject: ${inquiry.subject}\n\n${inquiry.message}`,
+        }),
+        signal: AbortSignal.timeout(6000),
+      }).catch((err) => console.error("[Contact Resend Notify Error]:", err.message));
+    }
+
+    const discordWebhook = (process.env.DISCORD_WEBHOOK_URL || "").trim();
+    if (discordWebhook && /^https:\/\/(discord\.com|discordapp\.com)\/api\/webhooks\//i.test(discordWebhook)) {
+      fetch(discordWebhook, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          content: `**New Portfolio OS Inquiry**\n**From:** ${inquiry.name} (${inquiry.email})\n**Subject:** ${inquiry.subject}\n>>> ${inquiry.message.slice(0, 600)}`,
+        }),
+        signal: AbortSignal.timeout(6000),
+      }).catch((err) => console.error("[Contact Discord Webhook Error]:", err.message));
+    }
+
+    const tgToken = (process.env.TELEGRAM_BOT_TOKEN || "").trim();
+    const tgChatId = (process.env.TELEGRAM_CHAT_ID || "").trim();
+    if (tgToken && tgChatId) {
+      fetch(`https://api.telegram.org/bot${encodeURIComponent(tgToken)}/sendMessage`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          chat_id: tgChatId,
+          text: `New Portfolio OS Inquiry\nFrom: ${inquiry.name} (${inquiry.email})\nSubject: ${inquiry.subject}\n\n${inquiry.message.slice(0, 600)}`,
+        }),
+        signal: AbortSignal.timeout(6000),
+      }).catch((err) => console.error("[Contact Telegram Notify Error]:", err.message));
+    }
+  }
+
+  router.get("/api/availability", (req, res) => {
+    res.json(getAvailabilityPayload());
+  });
+
   router.get("/api/projects", (req, res) => res.json(state.projects));
+
+  router.post("/api/projects/:id/view", (req, res) => {
+    const { id } = req.params;
+    if (!isSafeResourceId(id) || !state.projects.some((item) => item.id === id)) {
+      return res.status(404).json({ ok: false, error: "Project not found" });
+    }
+    const verified = getVerifiedSessionFromReq(req);
+    recordProjectView(id, verified?.sessionId || "");
+    res.json({ ok: true, id });
+  });
 
   router.get("/api/projects/likes", (req, res) => {
     const out = Object.create(null);
@@ -152,17 +245,68 @@ export function createProjectsRouter({ io, store, sessionMgr, adminAuth, limiter
   );
 
   router.get("/api/contact/inquiries", requireAdmin, (req, res) => {
-    res.json({ count: state.contactInquiries.length, inquiries: state.contactInquiries.slice(0, 20) });
+    res.json({ count: state.contactInquiries.length, inquiries: state.contactInquiries.slice(0, 50) });
   });
+
+  router.patch(
+    "/api/contact/inquiries/:id/status",
+    requireAdmin,
+    validate({ body: schemas.inquiryStatusBody }),
+    (req, res) => {
+      const { id } = req.params;
+      const target = state.contactInquiries.find((i) => i.id === id);
+      if (!target) {
+        return res.status(404).json({ ok: false, error: "Inquiry not found" });
+      }
+      target.status = req.validated.body.status;
+      if (isDbConnected) {
+        ContactInquiryModel.updateOne({ id }, { $set: { status: target.status } }).catch((err) =>
+          console.error("[DB] Failed to update inquiry status:", err.message)
+        );
+      }
+      res.json({ ok: true, inquiry: target });
+    }
+  );
 
   router.post(
     "/api/contact",
     strictSubmissionLimiter,
     validate({ body: schemas.contactBody }),
-    (req, res) => {
-      const { name, email, subject, message } = req.body || {};
-      const errors = [];
+    async (req, res) => {
+      const { name, email, subject, message, turnstileToken, website, company_url } = req.body || {};
 
+      if ((typeof website === "string" && website.trim()) || (typeof company_url === "string" && company_url.trim())) {
+        return res.status(201).json({
+          ok: true,
+          message: "Thank you! Your message has been received.",
+        });
+      }
+
+      const turnstileSecret = (process.env.TURNSTILE_SECRET_KEY || "").trim();
+      if (turnstileSecret) {
+        if (!turnstileToken || typeof turnstileToken !== "string") {
+          return res.status(400).json({ ok: false, error: "Please complete the human verification challenge." });
+        }
+        try {
+          const verifyRes = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", {
+            method: "POST",
+            headers: { "Content-Type": "application/x-www-form-urlencoded" },
+            body: new URLSearchParams({
+              secret: turnstileSecret,
+              response: turnstileToken.trim(),
+            }),
+            signal: AbortSignal.timeout(8000),
+          });
+          const verifyData = await verifyRes.json().catch(() => ({ success: false }));
+          if (!verifyData?.success) {
+            return res.status(400).json({ ok: false, error: "Turnstile verification failed. Please retry." });
+          }
+        } catch {
+          return res.status(503).json({ ok: false, error: "Unable to verify human challenge right now." });
+        }
+      }
+
+      const errors = [];
       const cleanName = sanitizePlain(name, 60);
       const cleanEmail = sanitizePlain(email, 100);
       const cleanSubject = sanitizePlain(subject || "General Inquiry", 120);
@@ -182,6 +326,7 @@ export function createProjectsRouter({ io, store, sessionMgr, adminAuth, limiter
         email: cleanEmail,
         subject: cleanSubject,
         message: cleanMsg,
+        status: "new",
         ts: Date.now(),
       };
 
@@ -193,8 +338,10 @@ export function createProjectsRouter({ io, store, sessionMgr, adminAuth, limiter
           console.error("[DB] Failed to save contact inquiry:", err.message)
         );
       }
+      dispatchContactNotifications(inquiry);
       res.status(201).json({
         ok: true,
+        id: inquiry.id,
         message: `Thank you, ${cleanName}! Your message was successfully recorded. James will get back to ${cleanEmail} soon.`,
       });
     }

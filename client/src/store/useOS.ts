@@ -260,6 +260,7 @@ export const DEFAULT_DOCK_APPS = [
   "files",
   "settings",
   "resume",
+  "contact",
 ];
 
 export const APPS: Record<string, AppMetadata> = {
@@ -279,6 +280,7 @@ export const APPS: Record<string, AppMetadata> = {
   files: { title: "Files", w: 780, h: 540 },
   settings: { title: "Settings", w: 780, h: 560 },
   resume: { title: "Resume", w: 820, h: 740 },
+  contact: { title: "Contact / Hire Me", w: 720, h: 620 },
   "pdf-viewer": { title: "MendozaJamesEmmanuelCV.pdf", w: 840, h: 760 },
 };
 
@@ -288,6 +290,9 @@ const APP_URL_ALIASES: Record<string, string> = {
   finder: "files",
   file: "files",
   chat: "chats",
+  hire: "contact",
+  "hire-me": "contact",
+  email: "contact",
   game: "games",
   note: "notes",
   calc: "calculator",

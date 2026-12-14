@@ -17,6 +17,7 @@ import {
   GIconSettings,
   GIconFileText,
   GIconSafari,
+  GIconMail,
 } from "../components/icons/GravityIcons";
 
 export interface DesktopAppItem {
@@ -74,6 +75,7 @@ export const APP_REGISTRY: Record<string, AppDefinition> = {
   settings: { label: "Settings", icon: GIconSettings, color: "#8892A6", desc: "System preferences & theme" },
   "pdf-viewer": { label: "PDF Viewer", icon: GIconFileText, color: "#f43f5e", desc: "PDF Document Reader" },
   browser: { label: "Safari", icon: GIconSafari, color: "#0091ff", desc: "Web Browser & Search" },
+  contact: { label: "Contact", icon: GIconMail, color: "#10b981", desc: "Hire Me & Direct Inquiry Inbox" },
 };
 
 export const DEFAULT_DESKTOP_ITEMS: DesktopItem[] = [

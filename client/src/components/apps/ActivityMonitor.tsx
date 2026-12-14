@@ -1095,7 +1095,7 @@ export default function ActivityMonitor() {
   const isWin = osMode === "win";
 
   const [activeTab, setActiveTab] = useState<
-    "processes" | "apis" | "performance" | "network" | "logs" | "storage" | "specs" | "benchmark"
+    "processes" | "apis" | "performance" | "network" | "logs" | "storage" | "specs" | "benchmark" | "analytics"
   >("processes");
 
   const [sysInfo, setSysInfo] = useState<SystemInfoData | null>(null);
@@ -1149,6 +1149,13 @@ export default function ActivityMonitor() {
   const [benchmarkResult, setBenchmarkResult] = useState<any | null>(null);
   const [runningBenchmark, setRunningBenchmark] = useState(false);
   const [memoryFallbackMode, setMemoryFallbackMode] = useState(false);
+  const [visitorAnalytics, setVisitorAnalytics] = useState<{
+    persisted: boolean;
+    today: { date: string; uniqueSessions: number; totalRequests: number };
+    latency: { p50Ms: number; p95Ms: number; sampleCount: number };
+    topProjects: { id: string; title: string; category: string; views: number; likes: number }[];
+    dailyHistory: { date: string; uniqueSessions: number; totalRequests: number; latencyP50Ms: number; latencyP95Ms: number }[];
+  } | null>(null);
 
   const [logLevelFilter, setLogLevelFilter] = useState<string>("all");
   const [logSearchQuery, setLogSearchQuery] = useState("");
@@ -1156,7 +1163,7 @@ export default function ActivityMonitor() {
 
   const fetchDiagnostics = async () => {
     try {
-      const [infoRes, metricsRes, procRes, storageRes, logsRes, netRes, apiRes, healthRes] = await Promise.all([
+      const [infoRes, metricsRes, procRes, storageRes, logsRes, netRes, apiRes, healthRes, analyticsRes] = await Promise.all([
         fetch(`${API_URL}/api/system/info`),
         fetch(`${API_URL}/api/system/metrics`),
         sessionFetch(`${API_URL}/api/system/processes`).catch(() => null),
@@ -1164,8 +1171,14 @@ export default function ActivityMonitor() {
         fetch(`${API_URL}/api/system/logs`).catch(() => null),
         fetch(`${API_URL}/api/system/network`).catch(() => null),
         fetch(`${API_URL}/api`).catch(() => null),
-        fetch(`${API_URL}/api/health`).catch(() => null)
+        fetch(`${API_URL}/api/health`).catch(() => null),
+        sessionFetch(`${API_URL}/api/analytics/visitors`).catch(() => null)
       ]);
+
+      if (analyticsRes && analyticsRes.ok) {
+        const aData = await analyticsRes.json().catch(() => null);
+        if (aData?.ok) setVisitorAnalytics(aData);
+      }
 
       if (healthRes && healthRes.ok) {
         const headerFallback = healthRes.headers.get("X-Persistence") === "memory";
@@ -1781,6 +1794,18 @@ export default function ActivityMonitor() {
           >
             <GIconThunderbolt size={12} className="text-amber-400 shrink-0" />
             <span>Benchmark</span>
+          </button>
+
+          <button
+            onClick={() => setActiveTab("analytics")}
+            className={`px-2.5 py-1 rounded-lg transition-all font-medium whitespace-nowrap shrink-0 cursor-pointer flex items-center gap-1.5 text-xs ${
+              activeTab === "analytics"
+                ? "bg-accent text-white shadow-md shadow-accent/20"
+                : "text-white/60 hover:text-white hover:bg-white/10"
+            }`}
+          >
+            <GIconActivity size={12} className="text-emerald-400 shrink-0" />
+            <span>Analytics</span>
           </button>
         </div>
 
@@ -3171,6 +3196,96 @@ export default function ActivityMonitor() {
                   </div>
                 </div>
               )}
+            </div>
+          </div>
+        )}
+
+        {activeTab === "analytics" && (
+          <div className="space-y-4">
+            <div className="flex items-center justify-between flex-wrap gap-2">
+              <div>
+                <h3 className="font-display text-sm font-semibold text-white/95">
+                  Visitor Analytics &amp; API Latency
+                </h3>
+                <p className="text-[11px] text-white/45">
+                  Privacy-preserving aggregates keyed by anonymous sessionId only (zero raw IPs stored).
+                </p>
+              </div>
+              <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-white/5 border border-white/10 text-white/60">
+                {visitorAnalytics?.persisted ? "Persisted in MongoDB" : "In-Memory Daily Aggregate"}
+              </span>
+            </div>
+
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+              <div className="p-3 rounded-xl border border-white/10 bg-white/[0.03]">
+                <div className="text-[10px] text-white/40 uppercase font-mono">Unique Sessions Today</div>
+                <div className="text-lg font-bold text-emerald-400 mt-0.5">
+                  {visitorAnalytics?.today.uniqueSessions ?? 0}
+                </div>
+                <div className="text-[10px] text-white/40">{visitorAnalytics?.today.date || "Today"}</div>
+              </div>
+
+              <div className="p-3 rounded-xl border border-white/10 bg-white/[0.03]">
+                <div className="text-[10px] text-white/40 uppercase font-mono">API Requests Today</div>
+                <div className="text-lg font-bold text-sky-400 mt-0.5">
+                  {visitorAnalytics?.today.totalRequests ?? 0}
+                </div>
+                <div className="text-[10px] text-white/40">All /api routes</div>
+              </div>
+
+              <div className="p-3 rounded-xl border border-white/10 bg-white/[0.03]">
+                <div className="text-[10px] text-white/40 uppercase font-mono">API Latency p50</div>
+                <div className="text-lg font-bold text-cyan-400 mt-0.5">
+                  {visitorAnalytics?.latency.p50Ms ?? 0} ms
+                </div>
+                <div className="text-[10px] text-white/40">{visitorAnalytics?.latency.sampleCount ?? 0} samples</div>
+              </div>
+
+              <div className="p-3 rounded-xl border border-white/10 bg-white/[0.03]">
+                <div className="text-[10px] text-white/40 uppercase font-mono">API Latency p95</div>
+                <div className="text-lg font-bold text-amber-400 mt-0.5">
+                  {visitorAnalytics?.latency.p95Ms ?? 0} ms
+                </div>
+                <div className="text-[10px] text-white/40">95th percentile</div>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+              <div className="p-4 rounded-xl border border-white/10 bg-white/[0.02] space-y-2.5">
+                <h4 className="text-xs font-semibold text-white/85">Top Projects</h4>
+                <div className="space-y-2">
+                  {(visitorAnalytics?.topProjects || []).map((p) => (
+                    <div key={p.id} className="flex items-center justify-between gap-2 p-2 rounded-lg bg-black/25 border border-white/5 text-xs">
+                      <div className="min-w-0">
+                        <div className="text-white/90 font-medium truncate">{p.title}</div>
+                        <div className="text-[10px] text-white/40">{p.category}</div>
+                      </div>
+                      <div className="flex items-center gap-2 shrink-0 font-mono text-[11px]">
+                        <span className="text-sky-300">{p.views} views</span>
+                        <span className="text-rose-300">♥ {p.likes}</span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              <div className="p-4 rounded-xl border border-white/10 bg-white/[0.02] space-y-2.5">
+                <h4 className="text-xs font-semibold text-white/85">Daily Session Aggregates</h4>
+                <div className="space-y-1.5">
+                  {(visitorAnalytics?.dailyHistory || []).length === 0 ? (
+                    <p className="text-xs text-white/45 py-4 text-center">No daily aggregates recorded yet.</p>
+                  ) : (
+                    (visitorAnalytics?.dailyHistory || []).map((day) => (
+                      <div key={day.date} className="flex items-center justify-between gap-2 p-2 rounded-lg bg-black/25 border border-white/5 text-[11px] font-mono">
+                        <span className="text-white/80">{day.date}</span>
+                        <span className="text-emerald-300">{day.uniqueSessions} sessions</span>
+                        <span className="text-white/55">{day.totalRequests} reqs</span>
+                        <span className="text-amber-300">p95 {day.latencyP95Ms}ms</span>
+                      </div>
+                    ))
+                  )}
+                </div>
+              </div>
             </div>
           </div>
         )}

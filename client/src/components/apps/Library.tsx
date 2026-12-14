@@ -102,6 +102,13 @@ export default function Library() {
   const [search, setSearch] = useState("");
   const [active, setActive] = useState<ProjectItem | null>(null);
   const [modalTab, setModalTab] = useState<"overview" | "highlights" | "stack" | "reviews">("overview");
+
+  useEffect(() => {
+    if (!active?.id) return;
+    sessionFetch(`${API_URL}/api/projects/${encodeURIComponent(active.id)}/view`, {
+      method: "POST",
+    }).catch(() => {});
+  }, [active?.id]);
   const [reviews, setReviews] = useState<FeedbackItem[]>([]);
   const [reviewAuthor, setReviewAuthor] = useState("");
   const [reviewRole, setReviewRole] = useState("Developer");

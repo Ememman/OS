@@ -47,6 +47,7 @@ export function createSystemRouter({ io, store, sessionMgr, adminAuth, limiters,
     getNotesForSession,
     getSnippetsForSession,
     getFilesForSession,
+    getVisitorAnalyticsSummary,
   } = store;
   const { issueSessionToken, getVerifiedSessionFromReq } = sessionMgr;
   const { requireAdmin } = adminAuth;
@@ -768,6 +769,10 @@ export function createSystemRouter({ io, store, sessionMgr, adminAuth, limiters,
       heapUsedMb: Math.round((mem.heapUsed / 1024 / 1024) * 10) / 10,
       timestamp: Date.now(),
     });
+  });
+
+  router.get("/api/analytics/visitors", (req, res) => {
+    res.json(getVisitorAnalyticsSummary());
   });
 
   router.get(["/api", "/api/spec"], (req, res) => {

@@ -2,7 +2,7 @@ import { customAlphabet } from "nanoid";
 import { isDbConnected, ChatModel } from "../db.js";
 import { sanitizePlain } from "../lib/sanitize.js";
 import { normalizeClientIp } from "../lib/limits.js";
-import { MAX_HISTORY, isRemovedChatText, toPublicChatMessage } from "../lib/state.js";
+import { MAX_HISTORY, ALLOWED_CHAT_CHANNELS, isRemovedChatText, toPublicChatMessage } from "../lib/state.js";
 
 const ADJECTIVES = ["Swift", "Quiet", "Amber", "Cosmic", "Lucky", "Nimble", "Gentle", "Bright", "Wandering", "Velvet"];
 const ANIMALS = ["Falcon", "Otter", "Lynx", "Comet", "Heron", "Fox", "Whale", "Sparrow", "Marlin", "Wren"];
@@ -31,7 +31,7 @@ const EMOJI_MAP = {
   "🎉": "zap",
 };
 
-export function registerChatSocket({ io, store, sessionMgr }) {
+export function registerChatSocket({ io, store, sessionMgr, adminAuth }) {
   const {
     state,
     addActivity,
@@ -41,6 +41,7 @@ export function registerChatSocket({ io, store, sessionMgr }) {
     markChatMessageRemoved,
   } = store;
   const { issueSessionToken, verifySessionToken, isReservedDisplayName } = sessionMgr;
+  const { verifyOwnerToken } = adminAuth;
 
   const socketFloodTracker = new Map();
   const socketsPerIp = new Map();
@@ -89,6 +90,9 @@ export function registerChatSocket({ io, store, sessionMgr }) {
       socket.data.sessionToken = fresh.token;
       socket.data.sessionIssued = true;
     }
+
+    const ownerToken = typeof socket.handshake?.auth?.ownerToken === "string" ? socket.handshake.auth.ownerToken : "";
+    socket.data.isOwner = Boolean(ownerToken && verifyOwnerToken(ownerToken));
     next();
   });
 
@@ -97,12 +101,17 @@ export function registerChatSocket({ io, store, sessionMgr }) {
 
     const sessionId = socket.data.sessionId;
     const sessionToken = socket.data.sessionToken;
+    const isOwner = Boolean(socket.data.isOwner);
     socket.join(`s:${sessionId}`);
     const auth = socket.handshake?.auth || {};
     const rawIncomingName = sanitizePlain(auth.name || "", 20);
-    const incomingName = rawIncomingName && !isReservedDisplayName(rawIncomingName) ? rawIncomingName : "";
+    const incomingName =
+      rawIncomingName && (isOwner || !isReservedDisplayName(rawIncomingName)) ? rawIncomingName : "";
 
     let guestName = incomingName;
+    if (!guestName && isOwner) {
+      guestName = "James (Owner)";
+    }
     if (!guestName && state.knownSessions.has(sessionId)) {
       guestName = state.knownSessions.get(sessionId).name;
     }
@@ -119,6 +128,7 @@ export function registerChatSocket({ io, store, sessionMgr }) {
       id: socket.id,
       sessionId,
       name: guestName,
+      isOwner,
       joinedAt: socket.data.joinedAt,
       lastActive: Date.now(),
     });
@@ -129,6 +139,8 @@ export function registerChatSocket({ io, store, sessionMgr }) {
       sessionId,
       token: sessionToken,
       name: guestName,
+      isOwner,
+      channels: Array.from(ALLOWED_CHAT_CHANNELS),
       history: state.chatHistory.map(toPublicChatMessage),
       pinned: state.pinnedChatMessages.map(toPublicChatMessage),
       online: getRealOnlineCount(),
@@ -193,7 +205,7 @@ export function registerChatSocket({ io, store, sessionMgr }) {
         if (typeof ack === "function") ack({ ok: false, error: "Display name cannot be empty." });
         return;
       }
-      if (isReservedDisplayName(clean)) {
+      if (!socket.data.isOwner && isReservedDisplayName(clean)) {
         const msg = "That display name is reserved. Please choose another name.";
         socket.emit("chat:rename_rejected", { error: msg, name: socket.data.name });
         if (typeof ack === "function") ack({ ok: false, error: msg });
@@ -229,6 +241,8 @@ export function registerChatSocket({ io, store, sessionMgr }) {
       const isObj = typeof data === "object" && data !== null;
       const rawText = isObj ? data.text : data;
       const replyTo = isObj ? data.replyTo : null;
+      const rawChannel = isObj && typeof data.channel === "string" ? data.channel.trim().toLowerCase() : "general";
+      const channel = ALLOWED_CHAT_CHANNELS.has(rawChannel) ? rawChannel : "general";
 
       const clean = sanitizePlain(rawText, 500);
       if (!clean) {
@@ -266,6 +280,8 @@ export function registerChatSocket({ io, store, sessionMgr }) {
         name: authorName,
         text: clean,
         ts: Date.now(),
+        channel,
+        isOwner: Boolean(socket.data.isOwner),
         reactions: {},
         userReactions: {},
         replyTo:
@@ -374,7 +390,7 @@ export function registerChatSocket({ io, store, sessionMgr }) {
         return;
       }
       const callerSessionId = socket.data.sessionId;
-      if (!target.sessionId || target.sessionId !== callerSessionId) {
+      if (!socket.data.isOwner && (!target.sessionId || target.sessionId !== callerSessionId)) {
         if (typeof ack === "function") ack({ ok: false, error: "You can only remove your own messages." });
         return;
       }

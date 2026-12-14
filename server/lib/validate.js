@@ -85,6 +85,21 @@ export const schemas = {
     email: z.string().email("Please enter a valid email address (e.g. name@domain.com).").max(120),
     subject: z.string().max(120).optional(),
     message: z.string().min(5, "Message body must be at least 5 characters long.").max(1500),
+    turnstileToken: z.string().max(2048).optional(),
+    website: z.string().max(200).optional(),
+    company_url: z.string().max(200).optional(),
+  }),
+
+  inquiryStatusBody: z.object({
+    status: z.enum(["new", "read", "replied"]),
+  }),
+
+  adminLoginBody: z.object({
+    apiKey: z.string().min(1, "Admin key is required").max(256),
+  }),
+
+  assistantBody: z.object({
+    message: z.string().trim().min(1, "Question is required.").max(300, "Question cannot exceed 300 characters."),
   }),
 
   diagnosticsQuery: z.object({

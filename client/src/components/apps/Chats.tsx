@@ -30,6 +30,15 @@ import { useOutsideClick } from "../../lib/useOutsideClick";
 import { useIsMobile } from "../../lib/useMediaQuery";
 import { soundFx } from "../../lib/soundFx";
 import { API_URL } from "../../lib/config";
+import SafeChatMarkdown from "./SafeChatMarkdown";
+
+const CHAT_CHANNELS = [
+  { id: "general", label: "#general", desc: "Open lobby & introductions" },
+  { id: "projects", label: "#projects", desc: "Discuss portfolio apps & architecture" },
+  { id: "feedback", label: "#feedback", desc: "Feature ideas & bug reports" },
+] as const;
+
+type ChatChannelId = (typeof CHAT_CHANNELS)[number]["id"];
 
 const BG_OPTIONS = [
   {
@@ -359,6 +368,7 @@ export default function Chats() {
 
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
+  const [activeChannel, setActiveChannel] = useState<ChatChannelId>("general");
   const [replyTarget, setReplyTarget] = useState<{ id: string; name: string; text: string } | null>(null);
 
   const [activeReactionMenu, setActiveReactionMenu] = useState<string | null>(null);
@@ -416,14 +426,15 @@ export default function Chats() {
       return true;
     });
 
-    if (!searchQuery.trim()) return unique;
+    const inChannel = unique.filter((m) => (m.channel || "general") === activeChannel);
+    if (!searchQuery.trim()) return inChannel;
     const q = searchQuery.toLowerCase();
-    return unique.filter(
+    return inChannel.filter(
       (m) =>
         (!m.removed && m.text && m.text.toLowerCase().includes(q)) ||
         (m.name && m.name.toLowerCase().includes(q))
     );
-  }, [messages, searchQuery]);
+  }, [messages, searchQuery, activeChannel]);
 
   const initialLastReadTsRef = useRef<number>(getLastReadChatTs());
   const [showNewDivider, setShowNewDivider] = useState(true);
@@ -1044,6 +1055,7 @@ export default function Chats() {
       name: currentName,
       text: t,
       ts: Date.now(),
+      channel: activeChannel,
       pending: true,
       reactions: {},
       replyTo: replyTarget || undefined
@@ -1053,6 +1065,7 @@ export default function Chats() {
     const payload = {
       text: t,
       tempId,
+      channel: activeChannel,
       replyTo: replyTarget || undefined
     };
     setReplyTarget(null);
@@ -1329,6 +1342,33 @@ export default function Chats() {
         </div>
       )}
 
+      <div className="flex items-center gap-1.5 px-3 sm:px-4 py-1.5 border-b border-white/10 bg-black/20 overflow-x-auto no-scrollbar shrink-0">
+        {CHAT_CHANNELS.map((ch) => {
+          const count = messages.filter((m) => (m.channel || "general") === ch.id && !m.removed).length;
+          const active = activeChannel === ch.id;
+          return (
+            <button
+              key={ch.id}
+              type="button"
+              onClick={() => setActiveChannel(ch.id)}
+              title={ch.desc}
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-medium whitespace-nowrap transition cursor-pointer border ${
+                active
+                  ? "bg-accent/20 text-accent border-accent/35"
+                  : "bg-white/[0.03] text-white/60 border-white/5 hover:bg-white/10 hover:text-white"
+              }`}
+            >
+              <span>{ch.label}</span>
+              {count > 0 && (
+                <span className="text-[9px] font-mono px-1.5 py-0.2 rounded-full bg-white/10 text-white/70">
+                  {count}
+                </span>
+              )}
+            </button>
+          );
+        })}
+      </div>
+
       <div
         ref={listRef}
         role="log"
@@ -1462,6 +1502,11 @@ export default function Chats() {
                     <span className="font-semibold text-[var(--chat-text)]/90" title={m.name}>
                       {isSelf ? "You" : formatUsername(m.name)}
                     </span>
+                    {m.isOwner && (
+                      <span className="px-1.5 py-0.2 rounded bg-amber-500/20 text-amber-300 border border-amber-400/35 text-[9px] font-mono font-bold uppercase tracking-wider">
+                        Owner
+                      </span>
+                    )}
                     <time
                       className="font-normal opacity-65 text-[10px]"
                       dateTime={new Date(m.ts).toISOString()}
@@ -1744,7 +1789,7 @@ export default function Chats() {
                         style={{ fontSize: `${15 * textScale}px`, touchAction: "manipulation" }}
                         title="Hold on mobile or double-click to react"
                       >
-                        {m.text}
+                        <SafeChatMarkdown text={m.text} />
                       </div>
                     </div>
                   )}

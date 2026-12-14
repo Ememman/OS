@@ -28,6 +28,8 @@ import {
 import { soundFx } from "../../lib/soundFx";
 import { getAssetUrl } from "../../lib/assets";
 import { API_URL } from "../../lib/config";
+import { encodeWorkspaceShareCode, parseAndValidateWorkspaceImport } from "../../lib/workspaceShare";
+import OwnerConsoleSection from "./OwnerConsoleSection";
 import { useIsMobile } from "../../lib/useMediaQuery";
 import { useDesktopStore } from "../../store/useDesktopStore";
 import LiveShowWallpaper from "../LiveShowWallpaper";
@@ -190,6 +192,22 @@ export default function Settings() {
   const [customHex, setCustomHex] = useState("");
   const [activeCategory, setActiveCategory] = useState("all");
   const [memoryFallbackMode, setMemoryFallbackMode] = useState(false);
+  const [ownerModeUnlocked, setOwnerModeUnlocked] = useState(false);
+  const [versionTapCount, setVersionTapCount] = useState(0);
+  const [shareCodeInput, setShareCodeInput] = useState("");
+  const [generatedShareCode, setGeneratedShareCode] = useState("");
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.altKey && e.shiftKey && e.key.toLowerCase() === "o") {
+        e.preventDefault();
+        setOwnerModeUnlocked(true);
+        setActiveCategory("owner");
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -349,6 +367,24 @@ export default function Settings() {
                   </button>
                 );
               })}
+              {ownerModeUnlocked && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundFx.playClick();
+                    setActiveCategory("owner");
+                    if (isNarrow) setMobileSidebar(false);
+                  }}
+                  className={`w-full flex items-center gap-2 text-left text-xs px-2.5 py-2 rounded-xl transition cursor-pointer ${
+                    activeCategory === "owner"
+                      ? "bg-amber-500/20 text-amber-300 font-semibold border border-amber-400/35"
+                      : "hover:bg-white/8 text-amber-300/75 hover:text-amber-200"
+                  }`}
+                >
+                  <GIconSparkles size={14} className="text-amber-400 shrink-0" />
+                  <span className="truncate">Owner Console</span>
+                </button>
+              )}
             </div>
           </div>
 
@@ -412,10 +448,23 @@ export default function Settings() {
               <span className="truncate">demo mode — data may reset</span>
             </div>
           )}
-          <div className="flex items-center justify-between px-1 text-[10px] text-white/40 font-mono">
+          <button
+            type="button"
+            onClick={() => {
+              const next = versionTapCount + 1;
+              setVersionTapCount(next);
+              if (next >= 5 && !ownerModeUnlocked) {
+                setOwnerModeUnlocked(true);
+                setActiveCategory("owner");
+                notify("Owner Mode Unlocked", "Hidden Owner Console added to Settings.", "info", 2400);
+              }
+            }}
+            className="w-full flex items-center justify-between px-1 text-[10px] text-white/40 hover:text-white/60 font-mono cursor-pointer"
+            title="Portfolio OS Build"
+          >
             <span>Portfolio OS</span>
             <span>v2.0</span>
-          </div>
+          </button>
           <div className="flex items-center gap-1.5 px-1 text-[10px] text-white/30 truncate">
             <span
               className="w-2 h-2 rounded-full shrink-0"
@@ -1749,48 +1798,52 @@ export default function Settings() {
         </section>
       )}
 
-      {matchesFilter("backup", ["storage", "backup", "export", "restore", "json", "import"]) && (
+      {matchesFilter("backup", ["storage", "backup", "export", "restore", "json", "import", "share", "code"]) && (
         <section className="space-y-3">
-          <GroupHeader icon={GIconHardDrive} label="Storage & Backup" />
+          <GroupHeader icon={GIconHardDrive} label="Workspace Export / Import" />
           <p className="text-[10px] sm:text-[11px] text-white/40 leading-relaxed">
-            Export or restore your notes, custom files, and appearance configurations to a JSON file.
+            Export or import your theme, wallpaper, layout, and notes via Zod-validated JSON or a short share code.
           </p>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
             <button
+              type="button"
               onClick={() => {
                 const backup = {
-                  notes: localStorage.getItem("os_notes_data"),
-                  customFiles: localStorage.getItem("os_custom_files"),
-                  calcHistory: localStorage.getItem("os_calc_history"),
-                  accent: localStorage.getItem("os_accent"),
-                  themeMode: localStorage.getItem("os_theme_mode"),
-                  wallpaper: localStorage.getItem("os_wallpaper"),
-                  osMode: localStorage.getItem("os_mode"),
-                  dockPosition: localStorage.getItem("os_dock_position"),
-                  particles: localStorage.getItem("os_particles"),
-                  exportedAt: new Date().toISOString()
+                  version: 1 as const,
+                  notes: localStorage.getItem("os_notes_data") || undefined,
+                  customFiles: localStorage.getItem("os_custom_files") || undefined,
+                  calcHistory: localStorage.getItem("os_calc_history") || undefined,
+                  accent,
+                  themeMode,
+                  wallpaper,
+                  osMode,
+                  dockPosition,
+                  glassAlpha,
+                  compact,
+                  reduceMotion,
+                  exportedAt: new Date().toISOString(),
                 };
                 const blob = new Blob([JSON.stringify(backup, null, 2)], { type: "application/json" });
                 const url = URL.createObjectURL(blob);
                 const a = document.createElement("a");
                 a.href = url;
-                a.download = `portfolio-os-backup-${new Date().toISOString().slice(0, 10)}.json`;
+                a.download = `portfolio-os-workspace-${new Date().toISOString().slice(0, 10)}.json`;
                 document.body.appendChild(a);
                 a.click();
                 document.body.removeChild(a);
                 URL.revokeObjectURL(url);
                 soundFx.playNotification();
-                notify("Backup Exported", "System settings saved to JSON file.", "update", 3000);
+                notify("Workspace Exported", "Validated workspace snapshot saved to JSON.", "update", 3000);
               }}
               className="flex items-center justify-center gap-2 w-full text-xs sm:text-sm px-4 py-2.5 rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 active:scale-95 text-white/85 transition-all cursor-pointer"
             >
               <GIconDownload size={14} className="text-accent" />
-              <span>Export System Backup (JSON)</span>
+              <span>Export Workspace (JSON)</span>
             </button>
 
             <label className="flex items-center justify-center gap-2 w-full text-xs sm:text-sm px-4 py-2.5 rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 active:scale-95 text-white/85 transition-all cursor-pointer">
               <GIconUpload size={14} className="text-accent" />
-              <span>Restore Backup (JSON)</span>
+              <span>Import Workspace (JSON)</span>
               <input
                 type="file"
                 accept=".json,application/json"
@@ -1800,27 +1853,110 @@ export default function Settings() {
                   if (!file) return;
                   const reader = new FileReader();
                   reader.onload = (event) => {
-                    try {
-                      const data = JSON.parse(event.target?.result as string);
-                      if (data.notes) localStorage.setItem("os_notes_data", data.notes);
-                      if (data.customFiles) localStorage.setItem("os_custom_files", data.customFiles);
-                      if (data.calcHistory) localStorage.setItem("os_calc_history", data.calcHistory);
-                      if (data.accent) setAccent(data.accent);
-                      if (data.themeMode) setThemeMode(data.themeMode);
-                      if (data.wallpaper) setWallpaper(data.wallpaper);
-                      if (data.osMode) setOsMode(data.osMode);
-                      if (data.dockPosition) setDockPosition(data.dockPosition);
-                      soundFx.playNotification();
-                      notify("Backup Restored", "Configuration successfully imported.", "success", 3500);
-                    } catch {
-                      notify("Restore Failed", "Invalid backup JSON file.", "delete", 3500);
+                    const parsed = parseAndValidateWorkspaceImport(String(event.target?.result || ""));
+                    if (!parsed.ok || !parsed.data) {
+                      notify("Import Rejected", parsed.error || "Invalid workspace payload.", "delete", 3800);
+                      return;
                     }
+                    const d = parsed.data;
+                    if (typeof d.notes === "string") localStorage.setItem("os_notes_data", d.notes);
+                    else if (Array.isArray(d.notes)) localStorage.setItem("os_notes_data", JSON.stringify(d.notes));
+                    if (d.customFiles) localStorage.setItem("os_custom_files", d.customFiles);
+                    if (d.calcHistory) localStorage.setItem("os_calc_history", d.calcHistory);
+                    if (d.accent) setAccent(d.accent);
+                    if (d.themeMode) setThemeMode(d.themeMode);
+                    if (d.wallpaper) setWallpaper(d.wallpaper);
+                    if (d.osMode) setOsMode(d.osMode);
+                    if (d.dockPosition) setDockPosition(d.dockPosition);
+                    if (typeof d.glassAlpha === "number") setGlassAlpha(d.glassAlpha);
+                    soundFx.playNotification();
+                    notify("Workspace Imported", "Zod-validated workspace restored cleanly.", "success", 3500);
                   };
                   reader.readAsText(file);
                 }}
               />
             </label>
           </div>
+
+          <div className="p-3.5 rounded-xl border border-white/10 bg-white/[0.03] space-y-2.5">
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <span className="text-xs font-semibold text-white/80">Short Share Code</span>
+              <button
+                type="button"
+                onClick={async () => {
+                  const code = encodeWorkspaceShareCode({
+                    version: 1,
+                    themeMode,
+                    accent,
+                    wallpaper,
+                    osMode,
+                    dockPosition,
+                    glassAlpha,
+                    compact,
+                    reduceMotion,
+                    notes: localStorage.getItem("os_notes_data") || undefined,
+                  });
+                  setGeneratedShareCode(code);
+                  try {
+                    await navigator.clipboard.writeText(code);
+                    notify("Share Code Copied", "Paste this POS1 code into any browser to replicate your setup.", "success", 2800);
+                  } catch {}
+                }}
+                className="px-3 py-1 rounded-lg bg-accent/20 hover:bg-accent/30 text-accent text-[11px] font-semibold border border-accent/30 cursor-pointer"
+              >
+                Generate &amp; Copy Share Code
+              </button>
+            </div>
+
+            {generatedShareCode && (
+              <div className="p-2 rounded-lg bg-black/40 border border-white/10 font-mono text-[10px] text-white/75 break-all max-h-16 overflow-y-auto thin-scroll">
+                {generatedShareCode}
+              </div>
+            )}
+
+            <div className="flex gap-2">
+              <input
+                type="text"
+                value={shareCodeInput}
+                onChange={(e) => setShareCodeInput(e.target.value)}
+                placeholder="Paste POS1:... share code or raw JSON..."
+                className="flex-1 px-3 py-1.5 rounded-lg bg-black/30 border border-white/10 text-xs text-white placeholder-white/35 outline-none focus:border-accent"
+              />
+              <button
+                type="button"
+                disabled={!shareCodeInput.trim()}
+                onClick={() => {
+                  const parsed = parseAndValidateWorkspaceImport(shareCodeInput);
+                  if (!parsed.ok || !parsed.data) {
+                    notify("Invalid Share Code", parsed.error || "Invalid share code.", "delete", 3500);
+                    return;
+                  }
+                  const d = parsed.data;
+                  if (typeof d.notes === "string") localStorage.setItem("os_notes_data", d.notes);
+                  else if (Array.isArray(d.notes)) localStorage.setItem("os_notes_data", JSON.stringify(d.notes));
+                  if (d.accent) setAccent(d.accent);
+                  if (d.themeMode) setThemeMode(d.themeMode);
+                  if (d.wallpaper) setWallpaper(d.wallpaper);
+                  if (d.osMode) setOsMode(d.osMode);
+                  if (d.dockPosition) setDockPosition(d.dockPosition);
+                  if (typeof d.glassAlpha === "number") setGlassAlpha(d.glassAlpha);
+                  setShareCodeInput("");
+                  soundFx.playNotification();
+                  notify("Workspace Applied", "Validated share code imported successfully.", "success", 3000);
+                }}
+                className="px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 disabled:opacity-40 text-xs font-semibold text-white cursor-pointer"
+              >
+                Apply
+              </button>
+            </div>
+          </div>
+        </section>
+      )}
+
+      {ownerModeUnlocked && (activeCategory === "owner" || activeCategory === "all") && (
+        <section className="space-y-3">
+          <GroupHeader icon={GIconSparkles} label="Owner Console" />
+          <OwnerConsoleSection />
         </section>
       )}
 
