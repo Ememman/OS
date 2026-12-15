@@ -262,6 +262,27 @@ function getPageNumbers(current: number, total: number): (number | "ellipsis")[]
   return pages;
 }
 
+function isAutomatedBotPr(pr: any): boolean {
+  if (!pr || typeof pr !== "object") return false;
+  const login = String(pr.user?.login || pr.author || "").trim().toLowerCase();
+  const userType = String(pr.user?.type || "").trim().toLowerCase();
+  const branch = String(pr.head?.ref || pr.branch || "").trim().toLowerCase();
+  if (userType === "bot") return true;
+  if (
+    login === "dependabot[bot]" ||
+    login === "dependabot" ||
+    login === "renovate[bot]" ||
+    login === "renovate" ||
+    login.endsWith("[bot]")
+  ) {
+    return true;
+  }
+  if (branch.startsWith("dependabot/") || branch.startsWith("renovate/")) {
+    return true;
+  }
+  return false;
+}
+
 function parseGithubPR(pr: any): UpdateItem {
   const prNumber = pr.number;
   const id = `pr-${prNumber}`;
@@ -429,6 +450,7 @@ export default function Updates() {
           serverCount = serverList.length;
           if (serverList.length > 20) mergedMap.clear();
           serverList.forEach((u: any) => {
+            if (isAutomatedBotPr(u)) return;
             if (u.prNumber) {
               const { category, priority } = classifyGithubPR(
                 u.title || "",
@@ -468,6 +490,7 @@ export default function Updates() {
         const page1Pulls = await ghPage1Res.json();
         if (Array.isArray(page1Pulls) && page1Pulls.length > 0) {
           page1Pulls.forEach((pr: any) => {
+            if (isAutomatedBotPr(pr)) return;
             const existing = mergedMap.get(`pr-${pr.number}`);
             const parsed = parseGithubPR(pr);
             mergedMap.set(parsed.id, { ...parsed, pinned: existing?.pinned || false });
@@ -481,7 +504,9 @@ export default function Updates() {
       }
 
       const publishSnapshot = (complete: boolean) => {
-        const list = Array.from(mergedMap.values()).filter((u) => typeof u.prNumber === "number");
+        const list = Array.from(mergedMap.values()).filter(
+          (u) => typeof u.prNumber === "number" && !isAutomatedBotPr(u)
+        );
         const maxPr = list.reduce((m, u) => Math.max(m, u.prNumber || 0), resolvedTotal);
         const openCnt = list.filter((u) => u.status === "open").length;
         const mergedCnt = list.filter((u) => u.status === "merged").length;
@@ -519,6 +544,7 @@ export default function Updates() {
               break;
             }
             pagePulls.forEach((pr: any) => {
+              if (isAutomatedBotPr(pr)) return;
               const existing = mergedMap.get(`pr-${pr.number}`);
               const parsed = parseGithubPR(pr);
               mergedMap.set(parsed.id, { ...parsed, pinned: existing?.pinned || false });
