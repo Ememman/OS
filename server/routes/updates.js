@@ -15,6 +15,21 @@ export function buildGithubHeaders() {
   return headers;
 }
 
+export function isAutomatedBotPr(pr) {
+  if (!pr || typeof pr !== "object") return false;
+  const login = String(pr.user?.login || pr.author || "").trim().toLowerCase();
+  const userType = String(pr.user?.type || "").trim().toLowerCase();
+  const branch = String(pr.head?.ref || pr.branch || "").trim().toLowerCase();
+  if (userType === "bot") return true;
+  if (login === "dependabot[bot]" || login === "dependabot" || login === "renovate[bot]" || login === "renovate" || login.endsWith("[bot]")) {
+    return true;
+  }
+  if (branch.startsWith("dependabot/") || branch.startsWith("renovate/")) {
+    return true;
+  }
+  return false;
+}
+
 export function normalizeGithubPrItem(pr, existingPinned = false) {
   const prNumber = pr.number;
   const id = `pr-${prNumber}`;
@@ -200,6 +215,7 @@ export function createUpdatesRouter({ io, store, sessionMgr, adminAuth, limiters
         }
 
         for (const pr of fetchedPulls) {
+          if (isAutomatedBotPr(pr)) continue;
           const id = `pr-${pr.number}`;
           const existingIdx = state.liveUpdates.findIndex((u) => u.id === id);
           const existingPinned = state.persistedUpdatePins.has(id)
