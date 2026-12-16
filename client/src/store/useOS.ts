@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import { soundFx } from "../lib/soundFx";
+import { type CursorStyle } from "../lib/customCursor";
 import type {
   AccentColor,
   AppMetadata,
@@ -106,6 +107,8 @@ interface OSState {
   setGlassAlpha: (value: number) => void;
   themeMode: ThemeMode;
   setThemeMode: (mode: ThemeMode) => void;
+  cursorStyle: CursorStyle;
+  setCursorStyle: (style: CursorStyle) => void;
   harmonizedPalette: HarmonizedPalette;
   accents: AccentColor[];
   wallpapers: WallpaperOption[];
@@ -442,6 +445,16 @@ const createInitialDeepLinkWindows = (): WindowState[] => {
 export const useOS = create<OSState>((set, get) => ({
   windows: createInitialDeepLinkWindows(),
   themeMode: savedThemeMode,
+  cursorStyle:
+    typeof window !== "undefined"
+      ? ((localStorage.getItem("os_cursor_style") as CursorStyle) || "code")
+      : "code",
+  setCursorStyle: (style: CursorStyle) => {
+    try {
+      localStorage.setItem("os_cursor_style", style);
+    } catch {}
+    set({ cursorStyle: style });
+  },
   harmonizedPalette: initialPalette,
   accent: savedAccent,
   wallpaper: localStorage.getItem("os_wallpaper") || "bg1",
@@ -804,7 +817,7 @@ export const useOS = create<OSState>((set, get) => ({
   togglePowerDialog: () => set((s) => ({ powerDialogOpen: !s.powerDialogOpen })),
 
   resetDefaults: () => {
-    ["os_accent", "os_theme_mode", "os_wallpaper", "os_motion", "os_photo", "os_weather_loc", "os_chat_sound", "os_reminders_items", "os_reminders_done", "os_compact", "os_dock_position", "os_chat_bg", "os_glass_alpha", "os_widgets", "os_chat_text_scale", "os_night_shift", "os_window_indicators", "os_dock_apps_order", "os_persist_dock_order", "os_liveshow_enabled", "os_liveshow_timeout", "os_live_wallpaper_scene", "os_live_wallpaper_autocycle", "os_lockscreen_liveshow", "os_show_desktop_apps", "os_show_header_buttons", "os_show_dock", "os_desktop_icon_size", "os_auto_arrange_icons"].forEach((k) =>
+    ["os_accent", "os_theme_mode", "os_cursor_style", "os_wallpaper", "os_motion", "os_photo", "os_weather_loc", "os_chat_sound", "os_reminders_items", "os_reminders_done", "os_compact", "os_dock_position", "os_chat_bg", "os_glass_alpha", "os_widgets", "os_chat_text_scale", "os_night_shift", "os_window_indicators", "os_dock_apps_order", "os_persist_dock_order", "os_liveshow_enabled", "os_liveshow_timeout", "os_live_wallpaper_scene", "os_live_wallpaper_autocycle", "os_lockscreen_liveshow", "os_show_desktop_apps", "os_show_header_buttons", "os_show_dock", "os_desktop_icon_size", "os_auto_arrange_icons"].forEach((k) =>
       localStorage.removeItem(k)
     );
     try {
