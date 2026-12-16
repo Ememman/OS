@@ -2,6 +2,7 @@ import { useEffect, useState, Suspense } from "react";
 import { WindowAppSkeleton } from "./components/common/Skeletons";
 import { useOS, resolveAppFromQuery, APPS } from "./store/useOS";
 import { applyHarmonizedPaletteToDoc } from "./lib/colorHarmonizer";
+import { applyCustomCursorToDoc } from "./lib/customCursor";
 import { consumePendingReopenApp, lazyWithRetry } from "./lib/chunkRecovery";
 import { useIsMobile, useIsTablet } from "./lib/useMediaQuery";
 import Wallpaper from "./components/Wallpaper";
@@ -103,6 +104,7 @@ export default function App() {
     osChosen,
     osMode,
     themeMode,
+    cursorStyle,
     dockPosition,
     glassAlpha,
     widgetsVisible,
@@ -164,6 +166,10 @@ export default function App() {
   useEffect(() => {
     applyHarmonizedPaletteToDoc(harmonizedPalette, themeMode);
   }, [harmonizedPalette, themeMode]);
+
+  useEffect(() => {
+    applyCustomCursorToDoc(cursorStyle, harmonizedPalette?.hex || "#3b82f6");
+  }, [cursorStyle, harmonizedPalette?.hex]);
 
   useEffect(() => {
     document.documentElement.style.setProperty("--glass-alpha", String(glassAlpha));

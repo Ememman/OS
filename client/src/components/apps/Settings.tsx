@@ -37,6 +37,7 @@ import OwnerConsoleSection from "./OwnerConsoleSection";
 import { isOwnerAuthenticated, subscribeOwnerAuth } from "../../lib/ownerAuth";
 import { useIsMobile } from "../../lib/useMediaQuery";
 import { useDesktopStore } from "../../store/useDesktopStore";
+import { CURSOR_STYLES, type CursorStyle } from "../../lib/customCursor";
 import LiveShowWallpaper from "../LiveShowWallpaper";
 import { DARK_NATURE_SCENES } from "../../data/darkNatureScenes";
 
@@ -187,6 +188,8 @@ export default function Settings() {
     setOwnerModeUnlocked,
     settingsCategory,
     setSettingsCategory,
+    cursorStyle,
+    setCursorStyle,
   } = useOS();
 
   const isMobile = useIsMobile();
@@ -869,6 +872,112 @@ export default function Settings() {
           </div>
         </div>
       </section>
+      )}
+
+      {!isMobile && matchesFilter("appearance", ["cursor", "pointer", "mouse", "reticle", "prism", "icon"]) && (
+        <section className="space-y-3">
+          <GroupHeader
+            icon={GIconSliders}
+            label="System Cursor"
+            rightElement={
+              <span className="text-[10px] font-mono text-accent capitalize">
+                {CURSOR_STYLES.find((c) => c.id === cursorStyle)?.label || cursorStyle}
+              </span>
+            }
+          />
+          <p className="text-[10px] sm:text-[11px] text-white/40 leading-relaxed">
+            Choose a minimalist vector icon cursor that adapts to your active accent color with zero frame lag.
+          </p>
+
+          <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+            {CURSOR_STYLES.map((item) => {
+              const active = cursorStyle === item.id;
+              const accentColor = harmonizedPalette?.hex || "#3b82f6";
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => {
+                    soundFx.playClick();
+                    setCursorStyle(item.id as CursorStyle);
+                  }}
+                  className={`flex flex-col items-center gap-1.5 p-2.5 rounded-xl border transition cursor-pointer text-center min-w-0 ${
+                    active
+                      ? "border-accent/55 bg-accent/15 text-white ring-1 ring-accent/35 shadow-sm"
+                      : "border-white/10 bg-white/5 text-white/65 hover:text-white hover:bg-white/10"
+                  }`}
+                >
+                  <div className="w-9 h-9 rounded-lg bg-black/40 border border-white/10 flex items-center justify-center shrink-0">
+                    {item.id === "code" && (
+                      <svg width="22" height="22" viewBox="0 0 28 28" fill="none">
+                        <path
+                          d="M10 9.5 L5.5 14 L10 18.5 M18 9.5 L22.5 14 L18 18.5"
+                          stroke={active ? accentColor : "#f8fafc"}
+                          strokeWidth="1.9"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                        />
+                        <circle cx="14" cy="14" r="1.9" fill={active ? "#ffffff" : accentColor} />
+                      </svg>
+                    )}
+                    {item.id === "prism" && (
+                      <svg width="22" height="22" viewBox="0 0 28 28" fill="none">
+                        <path
+                          d="M6.5 5.5 L21.5 13 L14.2 15.2 L11.5 22 Z"
+                          fill={active ? accentColor : "rgba(255,255,255,0.12)"}
+                          stroke="#f8fafc"
+                          strokeWidth="1.65"
+                          strokeLinejoin="round"
+                        />
+                        <circle cx="12.2" cy="12.6" r="1.4" fill={active ? "#ffffff" : accentColor} />
+                      </svg>
+                    )}
+                    {item.id === "diamond" && (
+                      <svg width="22" height="22" viewBox="0 0 28 28" fill="none">
+                        <path
+                          d="M14 5.5 L22 14 L14 22.5 L6 14 Z"
+                          fill={active ? `${accentColor}33` : "none"}
+                          stroke={active ? accentColor : "#f8fafc"}
+                          strokeWidth="1.75"
+                          strokeLinejoin="round"
+                        />
+                        <circle cx="14" cy="14" r="1.8" fill={active ? "#ffffff" : accentColor} />
+                      </svg>
+                    )}
+                    {item.id === "ring" && (
+                      <svg width="22" height="22" viewBox="0 0 28 28" fill="none">
+                        <circle
+                          cx="14"
+                          cy="14"
+                          r="7.8"
+                          fill={active ? `${accentColor}26` : "none"}
+                          stroke={active ? accentColor : "#f8fafc"}
+                          strokeWidth="1.75"
+                        />
+                        <circle cx="14" cy="14" r="1.9" fill={active ? "#ffffff" : accentColor} />
+                      </svg>
+                    )}
+                    {item.id === "system" && (
+                      <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+                        <path
+                          d="M6 4 L17 14.5 L12.2 15 L14.5 20 L12.2 21 L9.9 16 L6 19 Z"
+                          fill="#f8fafc"
+                          stroke="#090d16"
+                          strokeWidth="1"
+                          strokeLinejoin="round"
+                        />
+                      </svg>
+                    )}
+                  </div>
+                  <div className="min-w-0 w-full">
+                    <div className="text-[11px] font-semibold truncate">{item.label}</div>
+                    <div className="text-[9px] text-white/40 truncate leading-tight mt-0.5">{item.desc}</div>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        </section>
       )}
 
       {!isMobile && osMode === "mac" && matchesFilter("appearance", ["dock position", "dock", "bottom", "left", "right"]) && (

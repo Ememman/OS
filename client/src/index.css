@@ -801,3 +801,38 @@ select option:checked {
   }
 }
 
+@media (pointer: fine) {
+  :root:not([data-cursor="system"]) html,
+  :root:not([data-cursor="system"]),
+  :root:not([data-cursor="system"]) body {
+    cursor: var(--os-cursor-default), auto;
+  }
+
+  :root:not([data-cursor="system"]) a[href],
+  :root:not([data-cursor="system"]) button:not(:disabled),
+  :root:not([data-cursor="system"]) [role="button"],
+  :root:not([data-cursor="system"]) label[for],
+  :root:not([data-cursor="system"]) summary,
+  :root:not([data-cursor="system"]) select,
+  :root:not([data-cursor="system"]) .cursor-pointer {
+    cursor: var(--os-cursor-pointer), pointer;
+  }
+
+  :root:not([data-cursor="system"]) input[type="text"],
+  :root:not([data-cursor="system"]) input[type="email"],
+  :root:not([data-cursor="system"]) input[type="password"],
+  :root:not([data-cursor="system"]) input[type="search"],
+  :root:not([data-cursor="system"]) input[type="url"],
+  :root:not([data-cursor="system"]) input[type="number"],
+  :root:not([data-cursor="system"]) textarea,
+  :root:not([data-cursor="system"]) [contenteditable="true"] {
+    cursor: text;
+  }
+
+  :root:not([data-cursor="system"]) button:disabled,
+  :root:not([data-cursor="system"]) .cursor-not-allowed {
+    cursor: not-allowed;
+  }
+}
+
+
