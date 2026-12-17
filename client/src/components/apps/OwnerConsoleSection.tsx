@@ -27,6 +27,13 @@ import {
   GIconTag,
 } from "../icons/GravityIcons";
 import CustomDropdown, { type DropdownOption } from "../ui/CustomDropdown";
+import {
+  ConfettiBurst,
+  CraftCheckbox,
+  ErrorShake,
+  NumberPopIn,
+  TextStateSwap,
+} from "../ui/CraftMotion";
 
 const UPDATE_CATEGORY_OPTIONS: DropdownOption<string>[] = [
   { value: "feature", label: "Feature", icon: GIconTag },
@@ -69,6 +76,8 @@ export default function OwnerConsoleSection() {
   const [apiKeyInput, setApiKeyInput] = useState("");
   const [loggingIn, setLoggingIn] = useState(false);
   const [authError, setAuthError] = useState("");
+  const [authShakeKey, setAuthShakeKey] = useState(0);
+  const [publishConfettiKey, setPublishConfettiKey] = useState(0);
   const [tab, setTab] = useState<"inquiries" | "chat" | "guestbook" | "updates">("updates");
   const [searchQuery, setSearchQuery] = useState("");
   const [inquiryStatusFilter, setInquiryStatusFilter] = useState<"all" | "new" | "read" | "replied">("all");
@@ -159,6 +168,7 @@ export default function OwnerConsoleSection() {
       const res = await loginAsOwner(apiKeyInput.trim());
       if (!res.ok) {
         setAuthError(res.error || "Invalid admin key.");
+        setAuthShakeKey((k) => k + 1);
         return;
       }
       setApiKeyInput("");
@@ -220,6 +230,7 @@ export default function OwnerConsoleSection() {
         setNewUpdateBody("");
         setNewUpdatePinned(false);
         setShowNewUpdateForm(false);
+        setPublishConfettiKey((k) => k + 1);
         notify("Update Published", "New update is live across the OS.", "success", 2500);
         await loadOverview();
       } else {
@@ -352,14 +363,18 @@ export default function OwnerConsoleSection() {
           className="w-full px-3 py-2.5 rounded-xl bg-black/40 border border-white/15 text-xs text-white placeholder-white/35 outline-none focus:border-amber-400/60"
         />
 
-        {authError && <p className="text-xs text-rose-300">{authError}</p>}
+        {authError && (
+          <ErrorShake shakeKey={authShakeKey}>
+            <p className="text-xs text-rose-300">{authError}</p>
+          </ErrorShake>
+        )}
 
         <button
           type="submit"
           disabled={loggingIn || !apiKeyInput.trim()}
           className="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 disabled:opacity-50 text-slate-950 font-semibold text-xs transition cursor-pointer"
         >
-          {loggingIn ? "Verifying..." : "Authenticate as ADMIN_001"}
+          <TextStateSwap text={loggingIn ? "Verifying..." : "Authenticate as ADMIN_001"} />
         </button>
       </form>
     );
@@ -370,7 +385,8 @@ export default function OwnerConsoleSection() {
     : "12h";
 
   return (
-    <div className="space-y-3.5 p-4 rounded-2xl border border-emerald-400/25 bg-emerald-500/[0.03]">
+    <div className="relative space-y-3.5 p-4 rounded-2xl border border-emerald-400/25 bg-emerald-500/[0.03]">
+      <ConfettiBurst triggerKey={publishConfettiKey} count={20} spread={90} />
       <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-white/10">
         <div className="flex flex-wrap items-center gap-1.5">
           <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-amber-500/20 text-amber-200 border border-amber-400/35">
@@ -421,7 +437,7 @@ export default function OwnerConsoleSection() {
         >
           <div className="text-[10px] font-mono uppercase text-white/45">All Updates</div>
           <div className="text-base font-bold text-white flex items-baseline gap-1.5 mt-0.5">
-            <span>{overview.stats.totalUpdates}</span>
+            <NumberPopIn value={overview.stats.totalUpdates} />
             <span className="text-[10px] font-mono text-amber-300 font-normal">
               {overview.stats.pinnedUpdates} pinned
             </span>
@@ -437,7 +453,7 @@ export default function OwnerConsoleSection() {
         >
           <div className="text-[10px] font-mono uppercase text-white/45">Inquiries</div>
           <div className="text-base font-bold text-white flex items-baseline gap-1.5 mt-0.5">
-            <span>{overview.stats.totalInquiries}</span>
+            <NumberPopIn value={overview.stats.totalInquiries} />
             {overview.stats.newInquiries > 0 && (
               <span className="text-[10px] font-mono text-emerald-300 font-normal">
                 {overview.stats.newInquiries} new
@@ -455,7 +471,7 @@ export default function OwnerConsoleSection() {
         >
           <div className="text-[10px] font-mono uppercase text-white/45">Chat History</div>
           <div className="text-base font-bold text-white flex items-baseline gap-1.5 mt-0.5">
-            <span>{overview.stats.totalChat}</span>
+            <NumberPopIn value={overview.stats.totalChat} />
             <span className="text-[10px] font-mono text-sky-300 font-normal">
               {overview.stats.onlineUsers} online
             </span>
@@ -470,7 +486,9 @@ export default function OwnerConsoleSection() {
           }`}
         >
           <div className="text-[10px] font-mono uppercase text-white/45">Guestbook</div>
-          <div className="text-base font-bold text-white mt-0.5">{overview.stats.totalGuestbook}</div>
+          <div className="text-base font-bold text-white mt-0.5">
+            <NumberPopIn value={overview.stats.totalGuestbook} />
+          </div>
         </button>
       </div>
 
@@ -584,21 +602,18 @@ export default function OwnerConsoleSection() {
                 className="w-full px-2.5 py-1.5 rounded-lg bg-black/40 border border-white/15 text-xs text-white placeholder-white/35 outline-none focus:border-accent resize-none"
               />
               <div className="flex items-center justify-between gap-2">
-                <label className="inline-flex items-center gap-1.5 text-[11px] text-white/75 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={newUpdatePinned}
-                    onChange={(e) => setNewUpdatePinned(e.target.checked)}
-                    className="rounded border-white/20"
-                  />
-                  <span>Pin to top</span>
-                </label>
+                <CraftCheckbox
+                  checked={newUpdatePinned}
+                  onChange={setNewUpdatePinned}
+                  label="Pin to top"
+                  labelClassName="text-[11px] text-white/80 font-medium"
+                />
                 <button
                   type="submit"
                   disabled={creatingUpdate}
                   className="px-3 py-1 rounded-lg bg-accent hover:brightness-110 disabled:opacity-50 text-white text-xs font-semibold cursor-pointer"
                 >
-                  {creatingUpdate ? "Publishing..." : "Publish Update"}
+                  <TextStateSwap text={creatingUpdate ? "Publishing..." : "Publish Update"} />
                 </button>
               </div>
             </form>

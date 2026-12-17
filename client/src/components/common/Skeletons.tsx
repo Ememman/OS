@@ -3,12 +3,15 @@ import Skeleton, { SkeletonTheme } from "react-loading-skeleton";
 export function GlassSkeletonTheme({ children }: { children: React.ReactNode }) {
   return (
     <SkeletonTheme
-      baseColor="rgba(255, 255, 255, 0.07)"
+      baseColor="rgba(255, 255, 255, 0.06)"
       highlightColor="rgba(255, 255, 255, 0.16)"
       borderRadius={10}
-      duration={1.5}
+      duration={1.6}
     >
-      {children}
+      <div className="relative overflow-hidden">
+        <div className="craft-organic-shimmer pointer-events-none absolute inset-0 opacity-35 rounded-2xl" aria-hidden="true" />
+        <div className="relative z-10">{children}</div>
+      </div>
     </SkeletonTheme>
   );
 }

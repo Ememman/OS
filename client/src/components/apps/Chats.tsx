@@ -38,6 +38,7 @@ import { useIsMobile } from "../../lib/useMediaQuery";
 import { soundFx } from "../../lib/soundFx";
 import { API_URL } from "../../lib/config";
 import SafeChatMarkdown from "./SafeChatMarkdown";
+import { AvatarGroupHover, IconSwap, NumberPopIn } from "../ui/CraftMotion";
 
 const CHAT_CHANNELS = [
   { id: "general", label: "#general", desc: "Open lobby & introductions" },
@@ -1322,7 +1323,25 @@ export default function Chats() {
           </span>
         </div>
 
-        <div className="flex items-center gap-1">
+        <div className="flex items-center gap-1.5">
+          {activeUsers.length > 0 && (
+            <div className="hidden sm:flex items-center mr-0.5">
+              <AvatarGroupHover
+                maxVisible={4}
+                onClick={() => {
+                  setShowUsersModal(!showUsersModal);
+                  touchChatActivity();
+                }}
+                items={activeUsers.map((u, i) => ({
+                  id: u.sessionId || `${u.name || "guest"}-${i}`,
+                  name: formatUsername(u.name),
+                  color: nameColor(u.name || "Guest"),
+                  badge: u.isOwner ? "Admin" : undefined,
+                }))}
+              />
+            </div>
+          )}
+
           <div className="relative">
             <button
               onClick={() => {
@@ -1334,7 +1353,7 @@ export default function Chats() {
               aria-label="View active guests"
             >
               <GIconPersons size={13} className={connected ? "text-accent" : "text-amber-400"} aria-hidden="true" />
-              <span className="font-semibold">{connected ? Math.max(1, online, activeUsers.length) : 1}</span>
+              <NumberPopIn value={connected ? Math.max(1, online, activeUsers.length) : 1} className="font-semibold" />
             </button>
 
             <AnimatePresence>
@@ -1434,7 +1453,9 @@ export default function Chats() {
             title={chatSound ? "Mute chat sounds" : "Enable chat sounds"}
             className="chat-icon-button"
           >
-            {chatSound ? <GIconVolume size={14} /> : <GIconVolumeMute size={14} />}
+            <IconSwap iconKey={chatSound}>
+              {chatSound ? <GIconVolume size={14} /> : <GIconVolumeMute size={14} />}
+            </IconSwap>
           </button>
 
           <div className="relative">

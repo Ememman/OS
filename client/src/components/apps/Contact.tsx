@@ -15,6 +15,16 @@ import {
   GIconBriefcase,
   GIconExternalLink,
 } from "../icons/GravityIcons";
+import {
+  ConfettiBurst,
+  CraftCheckbox,
+  ErrorShake,
+  IconSwap,
+  ShimmerText,
+  SuccessCheck,
+  TextReveal,
+  TextStateSwap,
+} from "../ui/CraftMotion";
 
 const COLLABORATION_AREAS = [
   "Web Apps & Dashboards",
@@ -73,11 +83,14 @@ export default function Contact() {
   const [email, setEmail] = useState("");
   const [subject, setSubject] = useState(SUBJECT_PRESETS[0]);
   const [message, setMessage] = useState("");
+  const [urgentInquiry, setUrgentInquiry] = useState(false);
   const [honeypot, setHoneypot] = useState("");
   const [turnstileToken, setTurnstileToken] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
+  const [errorShakeKey, setErrorShakeKey] = useState(0);
   const [sentConfirmation, setSentConfirmation] = useState("");
+  const [confettiKey, setConfettiKey] = useState(0);
   const [copiedEmail, setCopiedEmail] = useState(false);
 
   const turnstileRef = useRef<HTMLDivElement>(null);
@@ -147,20 +160,25 @@ export default function Contact() {
     e.preventDefault();
     setErrorMsg("");
 
+    const triggerError = (msg: string) => {
+      setErrorMsg(msg);
+      setErrorShakeKey((k) => k + 1);
+    };
+
     if (name.trim().length < 2) {
-      setErrorMsg("Please enter your name (at least 2 characters).");
+      triggerError("Please enter your name (at least 2 characters).");
       return;
     }
     if (!email.includes("@")) {
-      setErrorMsg("Please enter a valid email address.");
+      triggerError("Please enter a valid email address.");
       return;
     }
     if (message.trim().length < 5) {
-      setErrorMsg("Please write a short message (at least 5 characters).");
+      triggerError("Please write a short message (at least 5 characters).");
       return;
     }
     if (availability.turnstileSiteKey && !turnstileToken) {
-      setErrorMsg("Please complete the human verification challenge first.");
+      triggerError("Please complete the human verification challenge first.");
       return;
     }
 
@@ -172,7 +190,7 @@ export default function Contact() {
         body: JSON.stringify({
           name: name.trim(),
           email: email.trim(),
-          subject: subject.trim() || "General Inquiry",
+          subject: `${urgentInquiry ? "[Priority] " : ""}${subject.trim() || "General Inquiry"}`.slice(0, 120),
           message: message.trim(),
           website: honeypot,
           turnstileToken: turnstileToken || undefined,
@@ -184,17 +202,18 @@ export default function Contact() {
           Array.isArray(data?.details) && data.details.length > 0
             ? data.details.join(" ")
             : data?.error || "Could not send message right now.";
-        setErrorMsg(msg);
+        triggerError(msg);
         return;
       }
       setSentConfirmation(data?.message || "Your message has been sent!");
+      setConfettiKey((k) => k + 1);
       setName("");
       setEmail("");
       setMessage("");
       setTurnstileToken("");
       notify("Inquiry Sent", "Thanks for reaching out — James will respond soon.", "success", 3200);
     } catch {
-      setErrorMsg("Network error while sending inquiry. Please try again.");
+      triggerError("Network error while sending inquiry. Please try again.");
     } finally {
       setSubmitting(false);
     }
@@ -202,11 +221,14 @@ export default function Contact() {
 
   const renderInquiryPanel = () =>
     sentConfirmation ? (
-      <div className="p-6 sm:p-8 rounded-2xl border border-accent/35 bg-accent/10 text-center space-y-3.5 h-full flex flex-col items-center justify-center">
+      <div className="relative overflow-hidden p-6 sm:p-8 rounded-2xl border border-accent/35 bg-accent/10 text-center space-y-3.5 h-full flex flex-col items-center justify-center">
+        <ConfettiBurst triggerKey={confettiKey} count={22} spread={95} />
         <div className="w-12 h-12 rounded-full bg-accent/20 border border-accent/40 flex items-center justify-center mx-auto text-accent">
-          <GIconCheck size={22} />
+          <SuccessCheck size={24} />
         </div>
-        <h2 className="text-base sm:text-lg font-semibold text-white">Message Received!</h2>
+        <h2 className="text-base sm:text-lg font-semibold text-white">
+          <TextReveal>Message Received!</TextReveal>
+        </h2>
         <p className="text-xs sm:text-sm text-white/75 max-w-md mx-auto break-words">{sentConfirmation}</p>
         <button
           type="button"
@@ -319,12 +341,20 @@ export default function Contact() {
         {availability.turnstileSiteKey && <div ref={turnstileRef} className="pt-1 overflow-x-auto" />}
 
         {errorMsg && (
-          <div className="p-2.5 rounded-xl bg-rose-500/10 border border-rose-500/30 text-xs text-rose-300 break-words">
-            {errorMsg}
-          </div>
+          <ErrorShake shakeKey={errorShakeKey}>
+            <div className="p-2.5 rounded-xl bg-rose-500/10 border border-rose-500/30 text-xs text-rose-300 break-words">
+              {errorMsg}
+            </div>
+          </ErrorShake>
         )}
 
-        <div className={`flex pt-1 ${isCompact ? "justify-stretch" : "justify-end"}`}>
+        <div className={`flex pt-1 gap-3 ${isCompact ? "flex-col items-stretch" : "items-center justify-between"}`}>
+          <CraftCheckbox
+            checked={urgentInquiry}
+            onChange={setUrgentInquiry}
+            label="Time-sensitive / priority inquiry"
+            labelClassName="text-xs text-white/70 group-hover:text-white transition-colors"
+          />
           <button
             type="submit"
             disabled={submitting}
@@ -333,7 +363,7 @@ export default function Contact() {
             }`}
           >
             <GIconPaperPlane size={14} />
-            <span>{submitting ? "Sending..." : "Send Inquiry"}</span>
+            <TextStateSwap text={submitting ? "Sending..." : "Send Inquiry"} />
           </button>
         </div>
       </form>
@@ -358,7 +388,9 @@ export default function Contact() {
             </div>
             <div className="min-w-0">
               <h1 className={`font-display font-bold tracking-tight truncate ${isCompact ? "text-base" : isWide ? "text-2xl" : "text-lg sm:text-xl"}`}>
-                Contact &amp; Hire Me
+                <TextReveal>
+                  <ShimmerText>Contact &amp; Hire Me</ShimmerText>
+                </TextReveal>
               </h1>
               <p className="text-[11px] sm:text-xs text-white/55 break-words">
                 Direct inbox to James Emmanuel Mendoza · {availability.location}
@@ -434,15 +466,19 @@ export default function Contact() {
                   <div className="flex items-center gap-2.5 min-w-0 flex-1">
                     <GIconMail size={16} className="text-accent shrink-0" />
                     <div className="min-w-0 flex-1">
-                      <div className="text-[10px] uppercase tracking-wider text-white/40 font-mono">Email</div>
+                      <div className="text-[10px] uppercase tracking-wider text-white/40 font-mono">
+                        <TextStateSwap text={copiedEmail ? "Copied to Clipboard" : "Email"} />
+                      </div>
                       <div className="text-xs text-white/90 truncate">mendozajamesemmanuel@gmail.com</div>
                     </div>
                   </div>
-                  {copiedEmail ? (
-                    <GIconCheck size={14} className="text-emerald-400 shrink-0" />
-                  ) : (
-                    <GIconCopy size={14} className="text-white/50 shrink-0" />
-                  )}
+                  <IconSwap iconKey={copiedEmail} className="shrink-0">
+                    {copiedEmail ? (
+                      <GIconCheck size={14} className="text-emerald-400" />
+                    ) : (
+                      <GIconCopy size={14} className="text-white/50" />
+                    )}
+                  </IconSwap>
                 </button>
 
                 <div className="grid grid-cols-2 gap-2.5">
