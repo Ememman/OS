@@ -15,7 +15,6 @@ import {
   GIconNotes,
   GIconCalculator,
   GIconPlus,
-  GIconSearch,
   GIconTrash,
   GIconClose,
   GIconDownload,
@@ -30,6 +29,7 @@ import {
   GIconSliders,
 } from "../icons/GravityIcons";
 import CustomDropdown, { type DropdownOption } from "../ui/CustomDropdown";
+import { DissolveClearInput, GooeyPlusMenu } from "../ui/CraftMotion";
 import { fileTree, type FolderNode, type FileItem } from "../../data/files";
 import { useOS } from "../../store/useOS";
 import { soundFx } from "../../lib/soundFx";
@@ -990,25 +990,12 @@ export default function Files() {
           </div>
 
           <div className="flex items-center gap-1.5 shrink-0">
-            <div className="flex items-center h-8 bg-white/5 border border-white/10 rounded-xl px-2.5 gap-1.5 transition-all focus-within:border-accent focus-within:ring-1 focus-within:ring-accent">
-              <GIconSearch size={13} className="text-white/40 shrink-0" />
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Filter..."
-                className="bg-transparent text-xs text-white placeholder:text-white/35 outline-none w-14 xs:w-20 sm:w-28 focus:w-20 xs:focus:w-24 sm:focus:w-32 transition-all"
-              />
-              {searchQuery && (
-                <button
-                  onClick={() => setSearchQuery("")}
-                  className="text-white/40 hover:text-white cursor-pointer"
-                  title="Clear filter"
-                >
-                  <GIconClose size={11} />
-                </button>
-              )}
-            </div>
+            <DissolveClearInput
+              value={searchQuery}
+              onChange={setSearchQuery}
+              placeholder="Filter..."
+              className="w-28 sm:w-40"
+            />
 
             {containerWidth >= 460 && (
               <CustomDropdown<FileSortMode>
@@ -1577,6 +1564,43 @@ export default function Files() {
           </div>
         </div>
       )}
+      <div className="absolute bottom-4 right-4 z-30">
+        <GooeyPlusMenu
+          direction="up"
+          actions={[
+            {
+              id: "new-file",
+              label: "Create New File",
+              icon: <GIconFileText size={14} />,
+              onClick: () => {
+                if (systemSounds) soundFx.playClick();
+                setCreatingFile(true);
+              },
+              colorClass: "bg-sky-500 text-white",
+            },
+            {
+              id: "upload-file",
+              label: "Upload From Device",
+              icon: <GIconUpload size={14} />,
+              onClick: () => {
+                if (systemSounds) soundFx.playClick();
+                fileInputRef.current?.click();
+              },
+              colorClass: "bg-emerald-500 text-white",
+            },
+            {
+              id: "sync-cloud",
+              label: "Sync Cloud Drive",
+              icon: <GIconRotateRight size={14} />,
+              onClick: () => {
+                if (systemSounds) soundFx.playClick();
+                fetchCloudFiles();
+              },
+              colorClass: "bg-violet-500 text-white",
+            },
+          ]}
+        />
+      </div>
     </div>
   );
 }

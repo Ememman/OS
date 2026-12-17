@@ -18,7 +18,7 @@ export default function NoteWidget() {
         </span>
       </div>
       <p className="text-[12px] text-black/85 leading-relaxed">
-        Open to freelance and full-time work — mobile, web, or backend. Ping me through Chats or the resume link.
+        Open to freelance and part-time work — mobile, web, or backend. Ping me through Contact or the resume link.
       </p>
     </button>
   );
