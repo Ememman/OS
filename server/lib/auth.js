@@ -5,6 +5,7 @@ const OWNER_TOKEN_TTL_MS = 12 * 60 * 60 * 1000;
 export function createAdminAuth({
   getAdminKey = () => (process.env.ADMIN_API_KEY || "").trim(),
   signingSecret = (process.env.SESSION_SECRET || "").trim() || crypto.randomBytes(32).toString("hex"),
+  securityLog = null,
 } = {}) {
   function signOwnerPayload(payloadB64) {
     return crypto
@@ -94,6 +95,11 @@ export function createAdminAuth({
       return false;
     }
     if (!isAdminRequest(req)) {
+      securityLog?.recordFromReq(req, {
+        event: "admin_unauthorized",
+        severity: "warn",
+        detail: "Rejected unauthorized request to admin-protected endpoint.",
+      });
       res.status(401).json({ ok: false, error: "Unauthorized" });
       return false;
     }

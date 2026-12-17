@@ -33,7 +33,7 @@ const EMOJI_MAP = {
   "🎉": "zap",
 };
 
-export function registerChatSocket({ io, store, sessionMgr, adminAuth }) {
+export function registerChatSocket({ io, store, sessionMgr, adminAuth, securityLog = null }) {
   const {
     state,
     addActivity,
@@ -75,6 +75,13 @@ export function registerChatSocket({ io, store, sessionMgr, adminAuth }) {
     const normIp = normalizeClientIp(rawIp);
     const currentCount = socketsPerIp.get(normIp) || 0;
     if (currentCount >= MAX_SOCKETS_PER_IP) {
+      securityLog?.record({
+        event: "rate_limit_exceeded",
+        severity: "warn",
+        ip: normIp,
+        path: "/socket.io",
+        detail: "Rejected Socket.IO connection exceeding concurrent per-IP limit.",
+      });
       return next(new Error("Too many concurrent connections from this IP."));
     }
     socketsPerIp.set(normIp, currentCount + 1);
@@ -94,7 +101,17 @@ export function registerChatSocket({ io, store, sessionMgr, adminAuth }) {
     }
 
     const ownerToken = typeof socket.handshake?.auth?.ownerToken === "string" ? socket.handshake.auth.ownerToken : "";
-    socket.data.isOwner = Boolean(ownerToken && verifyOwnerToken(ownerToken));
+    const validOwner = Boolean(ownerToken && verifyOwnerToken(ownerToken));
+    if (ownerToken && !validOwner) {
+      securityLog?.record({
+        event: "socket_auth_error",
+        severity: "warn",
+        ip: normIp,
+        path: "/socket.io",
+        detail: "Rejected invalid or expired ownerToken on Socket.IO handshake.",
+      });
+    }
+    socket.data.isOwner = validOwner;
     next();
   });
 
@@ -160,6 +177,7 @@ export function registerChatSocket({ io, store, sessionMgr, adminAuth }) {
     });
 
     socket.on("chat:join", (payload) => {
+      if (!allowSocketEvent(socket.id, "join", 800)) return;
       pruneExpiredSessions();
 
       const sId = socket.data.sessionId;
@@ -277,10 +295,11 @@ export function registerChatSocket({ io, store, sessionMgr, adminAuth }) {
         user.lastActive = Date.now();
       }
 
-      const repliedTarget =
-        replyTo && typeof replyTo === "object" && replyTo.id
-          ? state.chatHistory.find((m) => m.id === replyTo.id)
-          : null;
+      const safeReplyId =
+        replyTo && typeof replyTo === "object" && typeof replyTo.id === "string" && /^[A-Za-z0-9_.-]{1,64}$/.test(replyTo.id)
+          ? replyTo.id
+          : "";
+      const repliedTarget = safeReplyId ? state.chatHistory.find((m) => m.id === safeReplyId) : null;
       const isRepliedRemoved = Boolean(
         replyTo &&
           (replyTo.removed ||
@@ -300,9 +319,9 @@ export function registerChatSocket({ io, store, sessionMgr, adminAuth }) {
         reactions: {},
         userReactions: {},
         replyTo:
-          replyTo && typeof replyTo === "object"
+          replyTo && typeof replyTo === "object" && safeReplyId
             ? {
-                id: replyTo.id,
+                id: safeReplyId,
                 name: sanitizePlain(replyTo.name, 30),
                 text: isRepliedRemoved ? "Removed message" : sanitizePlain(replyTo.text, 100),
                 removed: isRepliedRemoved,
@@ -406,6 +425,13 @@ export function registerChatSocket({ io, store, sessionMgr, adminAuth }) {
       }
       const callerSessionId = socket.data.sessionId;
       if (!socket.data.isOwner && (!target.sessionId || target.sessionId !== callerSessionId)) {
+        securityLog?.record({
+          event: "socket_unauthorized_delete",
+          severity: "warn",
+          ip: socket.data.clientIp,
+          path: "/socket.io:chat:delete",
+          detail: "Blocked attempt to delete another session's chat message.",
+        });
         if (typeof ack === "function") ack({ ok: false, error: "You can only remove your own messages." });
         return;
       }

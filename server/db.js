@@ -173,6 +173,20 @@ const UpdatePinSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
+const CustomUpdateSchema = new mongoose.Schema(
+  {
+    id: { type: String, required: true, unique: true, index: true },
+    date: { type: String, required: true },
+    tag: { type: String, default: "feature" },
+    category: { type: String, default: "feature" },
+    title: { type: String, required: true },
+    body: { type: String, required: true },
+    pinned: { type: Boolean, default: false },
+    ts: { type: Number, default: () => Date.now(), index: true },
+  },
+  { timestamps: true }
+);
+
 const DailyAnalyticsSchema = new mongoose.Schema(
   {
     date: { type: String, required: true, unique: true, index: true },
@@ -197,6 +211,7 @@ export const ProjectLikeModel = mongoose.model("ProjectLike", ProjectLikeSchema)
 export const ProjectFeedbackModel = mongoose.model("ProjectFeedback", ProjectFeedbackSchema);
 export const UpdateReactionModel = mongoose.model("UpdateReaction", UpdateReactionSchema);
 export const UpdatePinModel = mongoose.model("UpdatePin", UpdatePinSchema);
+export const CustomUpdateModel = mongoose.model("CustomUpdate", CustomUpdateSchema);
 export const DailyAnalyticsModel = mongoose.model("DailyAnalytics", DailyAnalyticsSchema);
 
 const connectedListeners = [];
@@ -226,6 +241,7 @@ mongoose.connection.on("error", (err) => {
 });
 
 let retryTimer = null;
+let connectAttempts = 0;
 
 export async function connectDB() {
   const uri = (process.env.MONGODB_URI || "").trim();
@@ -249,17 +265,22 @@ export async function connectDB() {
       socketTimeoutMS: 45000,
     });
 
+    connectAttempts = 0;
     isDbConnected = true;
     console.log("[MongoDB] Successfully connected to MongoDB Atlas (portfolio_os)!");
     return true;
   } catch (err) {
+    connectAttempts++;
+    const baseDelayMs = Math.min(60000, 5000 * Math.pow(2, Math.min(connectAttempts - 1, 4)));
+    const jitterMs = Math.round(baseDelayMs * (0.8 + Math.random() * 0.4));
     console.error("[MongoDB] Connection failed:", err.message);
-    console.log("[MongoDB] Falling back to in-memory storage. Will retry connection in 15 seconds...");
+    console.log(`[MongoDB] Falling back to in-memory storage. Retrying in ${Math.round(jitterMs / 1000)}s (attempt ${connectAttempts})...`);
     isDbConnected = false;
 
     retryTimer = setTimeout(() => {
       connectDB().catch(() => {});
-    }, 15000);
+    }, jitterMs);
+    retryTimer.unref?.();
 
     return false;
   }

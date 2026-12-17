@@ -73,7 +73,7 @@ export async function fetchWithRetry(url, options = {}, retries = 1) {
   }
 }
 
-export function createRateLimitManager({ getVerifiedSessionFromReq }) {
+export function createRateLimitManager({ getVerifiedSessionFromReq, securityLog = null }) {
   const rateLimitBuckets = new Map();
 
   function checkRateLimitKey(key, windowMs, max) {
@@ -107,6 +107,12 @@ export function createRateLimitManager({ getVerifiedSessionFromReq }) {
       const routeKey = `${bucketScope}:${req.baseUrl || req.path}`;
       const ipResult = checkRateLimitKey(`ip:${routeKey}:${ip}`, options.windowMs, options.max);
       if (!ipResult.allowed) {
+        securityLog?.recordFromReq(req, {
+          event: "rate_limit_exceeded",
+          severity: bucketScope === "admin-login" ? "high" : "warn",
+          detail: `IP rate limit triggered for scope ${bucketScope}`,
+          meta: { scope: bucketScope, retryAfterSeconds: ipResult.retryAfterSeconds },
+        });
         res.setHeader("Retry-After", ipResult.retryAfterSeconds);
         return res.status(429).json({
           ok: false,
@@ -114,16 +120,24 @@ export function createRateLimitManager({ getVerifiedSessionFromReq }) {
           retryAfterSeconds: ipResult.retryAfterSeconds,
         });
       }
-      const verified = getVerifiedSessionFromReq(req);
-      if (verified?.sessionId) {
-        const sessResult = checkRateLimitKey(`sid:${routeKey}:${verified.sessionId}`, options.windowMs, options.max);
-        if (!sessResult.allowed) {
-          res.setHeader("Retry-After", sessResult.retryAfterSeconds);
-          return res.status(429).json({
-            ok: false,
-            error: options.message,
-            retryAfterSeconds: sessResult.retryAfterSeconds,
-          });
+      if (!options.ipOnly) {
+        const verified = getVerifiedSessionFromReq(req);
+        if (verified?.sessionId) {
+          const sessResult = checkRateLimitKey(`sid:${routeKey}:${verified.sessionId}`, options.windowMs, options.max);
+          if (!sessResult.allowed) {
+            securityLog?.recordFromReq(req, {
+              event: "rate_limit_exceeded",
+              severity: "warn",
+              detail: `Session rate limit triggered for scope ${bucketScope}`,
+              meta: { scope: bucketScope, retryAfterSeconds: sessResult.retryAfterSeconds },
+            });
+            res.setHeader("Retry-After", sessResult.retryAfterSeconds);
+            return res.status(429).json({
+              ok: false,
+              error: options.message,
+              retryAfterSeconds: sessResult.retryAfterSeconds,
+            });
+          }
         }
       }
       next();

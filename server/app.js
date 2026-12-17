@@ -10,6 +10,7 @@ import { isDbConnected } from "./db.js";
 import { createSessionManager } from "./lib/session.js";
 import { createAdminAuth } from "./lib/auth.js";
 import { createRateLimitManager } from "./lib/limits.js";
+import { createSecurityLogger } from "./lib/securityLog.js";
 import { createServerState } from "./lib/state.js";
 import { createUpdatesRouter } from "./routes/updates.js";
 import { createProjectsRouter } from "./routes/projects.js";
@@ -24,12 +25,14 @@ import { registerChatSocket } from "./sockets/chat.js";
 dns.setDefaultResultOrder("ipv4first");
 
 export function buildCorsOptions() {
+  const isProd = process.env.NODE_ENV === "production";
+  const localhostOriginRe = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i;
   const extraAllowedOrigins = [
     ...String(process.env.CLIENT_URL || "").split(","),
     ...String(process.env.VERCEL_ALLOWED_ORIGINS || "").split(","),
   ]
     .map((s) => s.trim().replace(/\/$/, ""))
-    .filter(Boolean);
+    .filter((origin) => Boolean(origin) && (!isProd || !localhostOriginRe.test(origin)));
 
   const vercelProjectSlug = String(process.env.VERCEL_PROJECT_SLUG || "").trim().toLowerCase();
   const vercelTeamSlug = String(process.env.VERCEL_TEAM_SLUG || "").trim().toLowerCase();
@@ -54,7 +57,9 @@ export function buildCorsOptions() {
     if (!origin) return true;
     const normalized = String(origin).replace(/\/$/, "");
     if (allowedExactOrigins.has(normalized)) return true;
-    if (/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(normalized)) return true;
+    if (process.env.NODE_ENV !== "production" && /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(normalized)) {
+      return true;
+    }
     if (/^https:\/\/[a-z0-9-]*os[a-z0-9-]*\.mendozajamesemmanuel\.workers\.dev$/i.test(normalized)) return true;
     if (vercelPreviewRe && vercelPreviewRe.test(normalized)) return true;
     return false;
@@ -66,8 +71,8 @@ export function buildCorsOptions() {
       return callback(null, false);
     },
     methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-    allowedHeaders: ["Content-Type", "Authorization", "x-client-id", "x-admin-key", "x-owner-token"],
-    exposedHeaders: ["X-Persistence", "X-Stale", "X-Total-Count", "X-Merged-Count", "X-Open-Count"],
+    allowedHeaders: ["Content-Type", "Authorization", "x-admin-key", "x-owner-token", "X-Request-Id"],
+    exposedHeaders: ["X-Persistence", "X-Stale", "X-Total-Count", "X-Merged-Count", "X-Open-Count", "X-Request-Id"],
   };
 }
 
@@ -105,6 +110,10 @@ export function createApp(options = {}) {
   });
 
   app.use((req, res, next) => {
+    const incomingId = String(req.headers["x-request-id"] || "").trim();
+    const requestId = /^[A-Za-z0-9_-]{8,64}$/.test(incomingId) ? incomingId : crypto.randomUUID();
+    req.requestId = requestId;
+    res.setHeader("X-Request-Id", requestId);
     res.setHeader("Permissions-Policy", "camera=(), microphone=(), geolocation=(), payment=()");
     const isDocsRoute =
       req.path === "/docs" ||
@@ -136,10 +145,12 @@ export function createApp(options = {}) {
     maxHttpBufferSize: 16 * 1024,
   });
 
+  const securityLog = createSecurityLogger();
   const sessionMgr = createSessionManager({ secret: sessionSecret });
-  const adminAuth = createAdminAuth({ getAdminKey, signingSecret: sessionSecret });
+  const adminAuth = createAdminAuth({ getAdminKey, signingSecret: sessionSecret, securityLog });
   const rateLimitMgr = createRateLimitManager({
     getVerifiedSessionFromReq: sessionMgr.getVerifiedSessionFromReq,
+    securityLog,
   });
   const store = createServerState({ io, port });
 
@@ -221,15 +232,29 @@ export function createApp(options = {}) {
       max: 6,
       message: "Benchmark rate limit reached. Please wait a minute.",
     }),
+    adminLoginLimiter: rateLimitMgr.createRateLimiter({
+      scope: "admin-login",
+      windowMs: 15 * 60 * 1000,
+      max: options.adminLoginRateLimitMax ?? 5,
+      ipOnly: true,
+      message: "Too many admin login attempts. Please wait 15 minutes before trying again.",
+    }),
+    sessionMintLimiter: rateLimitMgr.createRateLimiter({
+      scope: "session-mint",
+      windowMs: 10 * 60 * 1000,
+      max: options.sessionMintRateLimitMax ?? 15,
+      ipOnly: true,
+      message: "Session creation limit reached. Please reuse your existing session token.",
+    }),
   };
 
   app.use("/api", limiters.generalLimiter);
 
-  const updatesBundle = createUpdatesRouter({ io, store, sessionMgr, adminAuth, limiters });
+  const updatesBundle = createUpdatesRouter({ io, store, sessionMgr, adminAuth, limiters, securityLog });
   app.use(updatesBundle.router);
-  app.use(createProjectsRouter({ io, store, sessionMgr, adminAuth, limiters }));
-  app.use(createWorkspaceRouter({ io, store, sessionMgr, limiters }));
-  app.use(createSocialRouter({ io, store, sessionMgr, adminAuth, limiters }));
+  app.use(createProjectsRouter({ io, store, sessionMgr, adminAuth, limiters, securityLog }));
+  app.use(createWorkspaceRouter({ io, store, sessionMgr, limiters, securityLog }));
+  app.use(createSocialRouter({ io, store, sessionMgr, adminAuth, limiters, securityLog }));
   app.use(
     createSystemRouter({
       io,
@@ -238,21 +263,23 @@ export function createApp(options = {}) {
       adminAuth,
       limiters,
       port,
+      securityLog,
       githubStatsFetcher: options.githubStatsFetcher,
     })
   );
-  app.use(createTerminalRouter({ io, store, sessionMgr, adminAuth, rateLimitMgr, port }));
+  app.use(createTerminalRouter({ io, store, sessionMgr, adminAuth, rateLimitMgr, port, securityLog }));
   app.use(
     createAdminRouter({
       store,
       adminAuth,
       limiters,
+      securityLog,
       syncGithubUpdates: updatesBundle.syncGithubUpdates,
     })
   );
   app.use(createAssistantRouter({ sessionMgr, rateLimitMgr, assistantProvider: options.assistantProvider }));
 
-  registerChatSocket({ io, store, sessionMgr, adminAuth });
+  registerChatSocket({ io, store, sessionMgr, adminAuth, securityLog });
 
   app.use("/api", (req, res) => {
     res.status(404).json({
