@@ -127,24 +127,28 @@ export default function CustomDropdown<T extends string = string>({
       <AnimatePresence>
         {isOpen && (
           <motion.div
-            initial={{ opacity: 0, scale: 0.95, y: -4 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.95, y: -4 }}
-            transition={{ type: "spring", stiffness: 500, damping: 30 }}
+            initial={{ opacity: 0, scaleY: 0.78, scaleX: 0.94, y: -8, filter: "blur(6px)" }}
+            animate={{ opacity: 1, scaleY: 1, scaleX: 1, y: 0, filter: "blur(0px)" }}
+            exit={{ opacity: 0, scaleY: 0.82, scaleX: 0.95, y: -6, filter: "blur(4px)" }}
+            transition={{ type: "spring", stiffness: 480, damping: 28, mass: 0.7 }}
+            style={{ transformOrigin: align === "right" ? "top right" : "top left" }}
             className={`absolute top-full z-[300] mt-1.5 ${menuMinW} w-max max-w-[calc(100vw-32px)] sm:max-w-[280px] max-h-60 overflow-y-auto thin-scroll p-1 rounded-xl bg-[#0b101c]/95 border border-white/15 shadow-[0_18px_42px_rgba(0,0,0,0.75)] backdrop-blur-2xl ring-1 ring-white/10 space-y-0.5 ${
               align === "right" ? "right-0" : "left-0"
             } ${menuClassName}`}
           >
-            {options.map((opt) => {
+            {options.map((opt, idx) => {
               const isSelected = opt.value === value;
               const Icon = opt.icon;
 
               return (
-                <button
+                <motion.button
                   key={opt.value}
                   type="button"
+                  initial={{ opacity: 0, y: -4 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.16, delay: Math.min(idx * 0.025, 0.12) }}
                   onClick={() => handleSelect(opt.value)}
-                  className={`w-full flex items-center justify-between ${itemPadding} transition cursor-pointer select-none text-left ${
+                  className={`relative w-full flex items-center justify-between ${itemPadding} transition cursor-pointer select-none text-left ${
                     isSelected
                       ? "bg-accent/20 text-white font-semibold border border-accent/40 shadow-xs"
                       : "text-white/75 hover:text-white hover:bg-white/10 border border-transparent"
@@ -167,7 +171,7 @@ export default function CustomDropdown<T extends string = string>({
                   {isSelected && (
                     <GIconCheck size={12} className="text-accent shrink-0 ml-2" />
                   )}
-                </button>
+                </motion.button>
               );
             })}
           </motion.div>

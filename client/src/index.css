@@ -835,4 +835,56 @@ select option:checked {
   }
 }
 
+@keyframes craftShimmerSweep {
+  0% {
+    background-position: -180% 0;
+  }
+  100% {
+    background-position: 180% 0;
+  }
+}
+
+@keyframes craftOrganicWave {
+  0% {
+    background-position: 0% 50%, 100% 50%;
+  }
+  50% {
+    background-position: 100% 50%, 0% 50%;
+  }
+  100% {
+    background-position: 0% 50%, 100% 50%;
+  }
+}
+
+.craft-shimmer-text {
+  background-image: linear-gradient(
+    110deg,
+    rgba(255, 255, 255, 0.72) 25%,
+    rgba(255, 255, 255, 1) 48%,
+    rgba(var(--accent), 0.95) 54%,
+    rgba(255, 255, 255, 0.72) 75%
+  );
+  background-size: 240% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: craftShimmerSweep 3.8s linear infinite;
+}
+
+.craft-organic-shimmer {
+  background-image:
+    radial-gradient(ellipse 80% 120% at 30% 50%, rgba(255, 255, 255, 0.14), transparent 65%),
+    linear-gradient(115deg, rgba(255, 255, 255, 0.04) 15%, rgba(var(--accent), 0.14) 50%, rgba(255, 255, 255, 0.05) 85%);
+  background-size: 200% 200%, 240% 100%;
+  animation: craftOrganicWave 2.6s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .craft-shimmer-text,
+  .craft-organic-shimmer {
+    animation: none;
+  }
+}
+
+
 

@@ -10,6 +10,7 @@ import {
   GIconWrench,
 } from "./icons/GravityIcons";
 import type { ToastVariant, SystemNotification } from "../types/os";
+import { SuccessCheck } from "./ui/CraftMotion";
 
 const VARIANT_CONFIG: Record<
   ToastVariant,
@@ -95,10 +96,10 @@ function ToastCard({
   return (
     <motion.div
       layout
-      initial={{ opacity: 0, y: -16, scale: 0.92 }}
-      animate={{ opacity: 1, y: 0, scale: 1 }}
-      exit={{ opacity: 0, x: 24, scale: 0.9, transition: { duration: 0.18 } }}
-      transition={{ type: "spring", stiffness: 400, damping: 28 }}
+      initial={{ opacity: 0, y: -18, scale: 0.88, filter: "blur(6px)" }}
+      animate={{ opacity: 1, y: 0, scale: 1, filter: "blur(0px)" }}
+      exit={{ opacity: 0, x: 32, scale: 0.88, filter: "blur(6px)", transition: { duration: 0.2, ease: "easeIn" } }}
+      transition={{ type: "spring", stiffness: 430, damping: 28, mass: 0.75 }}
       onClick={() => onDismiss(item.id)}
       className={`pointer-events-auto relative max-w-sm w-full glass rounded-2xl border ${cfg.border} shadow-2xl p-3 sm:p-3.5 flex flex-col gap-2 cursor-pointer hover:border-white/40 transition-colors select-none overflow-hidden group`}
     >
@@ -107,7 +108,7 @@ function ToastCard({
           className={`w-7 h-7 rounded-xl flex items-center justify-center shrink-0 border border-white/10 ${cfg.badgeBg}`}
           style={{ color: cfg.accentColor }}
         >
-          <Icon size={14} />
+          {variant === "success" ? <SuccessCheck size={16} /> : <Icon size={14} />}
         </div>
 
         <div className="flex-1 min-w-0 pr-1">

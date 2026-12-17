@@ -2,9 +2,19 @@ import { useEffect, useState, useMemo } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { ProjectCardsSkeleton } from "../common/Skeletons";
 import {
+  Tilt3DCard,
+  NumberPopIn,
+  CardStackHover,
+  DissolveClearInput,
+  SkeletonReveal,
+  TextReveal,
+  ShimmerText,
+  CraftLikeButton,
+  LearnMoreButton,
+} from "../ui/CraftMotion";
+import {
   GIconExternalLink,
   GIconGithub,
-  GIconSearch,
   GIconHeart,
   GIconStar,
   GIconClose,
@@ -405,7 +415,9 @@ export default function Library() {
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <h2 className="font-display text-lg sm:text-xl font-bold tracking-tight">
-              Engineering Library & Projects
+              <TextReveal>
+                <ShimmerText>Engineering Library &amp; Projects</ShimmerText>
+              </TextReveal>
             </h2>
             <p className="text-xs text-white/50">
               Shipped production apps, enterprise dashboards, and technical architecture.
@@ -413,24 +425,21 @@ export default function Library() {
           </div>
 
           <div className="flex items-center gap-2">
-            <span className="text-[11px] text-white/40 flex items-center gap-1 bg-white/5 border border-white/10 px-2.5 py-1 rounded-xl">
+            <span className="text-[11px] text-white/45 flex items-center gap-1.5 bg-white/5 border border-white/10 px-2.5 py-1 rounded-xl">
               <GIconHeart size={12} className="text-rose-400" />
-              <span>{totalLikes} Endorsements</span>
+              <NumberPopIn value={totalLikes} className="font-mono text-white/90 font-semibold" />
+              <span>Endorsements</span>
             </span>
           </div>
         </div>
 
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pt-1">
-          <div className="focus-stroke flex items-center gap-2 bg-white/5 border border-white/10 rounded-xl px-3 py-1.5 w-full sm:w-64 transition-all focus-within:border-[#0091ff] focus-within:ring-2 focus-within:ring-[#0091ff]/40 focus-within:shadow-[0_0_14px_rgba(0,145,255,0.28)]">
-            <GIconSearch size={14} className="text-white/40 shrink-0" />
-            <input
-              type="text"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search by title, React, Expo, Mongo..."
-              className="bg-transparent outline-none text-xs text-white placeholder:text-white/35 w-full"
-            />
-          </div>
+          <DissolveClearInput
+            value={search}
+            onChange={setSearch}
+            placeholder="Search by title, React, Expo, Mongo..."
+            className="w-full sm:w-64 h-8.5"
+          />
 
           <div className="flex gap-1.5 overflow-x-auto no-scrollbar py-0.5 max-w-full pr-4 sm:pr-0">
             {categories.map((c) => {
@@ -466,139 +475,169 @@ export default function Library() {
       </div>
 
       <div className="flex-1 overflow-auto thin-scroll p-3.5 sm:p-5">
-        {loading && projects.length === 0 ? (
-          <ProjectCardsSkeleton count={6} />
-        ) : shown.length === 0 ? (
-          <div className="text-center py-16 text-white/40">
-            <p className="font-medium text-sm">No projects match "{search}"</p>
-            <p className="text-xs text-white/30 mt-1">Try searching for "React Native", "Expo", or "MongoDB".</p>
-          </div>
-        ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 sm:gap-4">
-            {shown.map((p) => {
-              const projectLikeCount = likes[p.id] || 0;
-              const coverSrc = getProjectCover(p);
-              const pCats = getProjectCategories(p);
-
-              return (
-                <motion.div
-                  layout
-                  key={p.id}
-                  whileHover={{ y: -5, scale: 1.015 }}
-                  whileTap={{ scale: 0.985 }}
-                  transition={{ type: "spring", stiffness: 400, damping: 25 }}
-                  onClick={() => {
-                    setActive(p);
-                    setModalTab("overview");
-                    if (systemSounds) soundFx.playClick();
-                  }}
-                  className="rounded-2xl overflow-hidden border border-white/10 bg-white/5 hover:border-accent/60 transition-colors group cursor-pointer flex flex-col justify-between hover:shadow-xl hover:shadow-black/40"
-                >
-                  <div className="relative h-36 overflow-hidden bg-gradient-to-br from-slate-900 to-indigo-950">
-                    {coverSrc ? (
-                      <img
-                        src={coverSrc}
-                        alt={p.title}
-                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                        onError={(e) => {
-                          e.currentTarget.style.display = "none";
-                        }}
-                      />
-                    ) : (
-                      <div className="w-full h-full flex flex-col items-center justify-center p-3 bg-gradient-to-br from-[#0a0e17] via-[#0d121f] to-[#111827] relative overflow-hidden group-hover:brightness-110 transition-all">
-                        <div className="absolute inset-0 opacity-15 bg-[radial-gradient(#38bdf8_1px,transparent_1px)] [background-size:12px_12px]" />
-                        <div className="relative z-10 flex flex-col items-center text-center space-y-1">
-                          <div className="flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/30 text-amber-300 text-[10px] font-medium">
-                            <span>Currently in Development</span>
-                          </div>
-                          <span className="text-[10px] text-white/40 font-mono tracking-tight">
-                            Preview asset being finalized
-                          </span>
-                        </div>
-                      </div>
-                    )}
-                    <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/25 to-transparent pointer-events-none" />
-                    
-                    <div className="absolute top-2.5 left-2.5 flex flex-wrap gap-1 z-10 max-w-[70%]">
-                      {pCats.map((cat) => {
-                        const isFullStack = cat.toLowerCase().includes("full-stack");
-                        return (
-                          <span
-                            key={cat}
-                            className={`px-2 py-0.5 rounded-lg text-[10px] font-semibold backdrop-blur-md border ${
-                              isFullStack
-                                ? "bg-accent/40 border-accent/60 text-white shadow-sm shadow-accent/25"
-                                : "bg-black/65 border-white/20 text-white/90"
-                            }`}
-                          >
-                            {cat}
-                          </span>
-                        );
-                      })}
+        <SkeletonReveal
+          loading={loading && projects.length === 0}
+          skeleton={<ProjectCardsSkeleton count={6} />}
+        >
+          {shown.length === 0 ? (
+            <div className="text-center py-16 text-white/40">
+              <p className="font-medium text-sm">No projects match "{search}"</p>
+              <p className="text-xs text-white/30 mt-1">Try searching for "React Native", "Expo", or "MongoDB".</p>
+            </div>
+          ) : (
+            <div className="space-y-4">
+              {filter === "All" && !search.trim() && shown.length >= 3 && (
+                <div className="hidden sm:flex items-center justify-between gap-4 px-4 py-2.5 rounded-2xl border border-white/10 bg-white/[0.025]">
+                  <div className="space-y-0.5 max-w-[200px]">
+                    <div className="text-[10px] font-mono uppercase tracking-wider text-accent font-semibold">
+                      Featured Stack
                     </div>
-
-                    <button
-                      onClick={(e) => handleLike(p.id, e)}
-                      title={userLikes[p.id] ? "Click to remove heart reaction" : "Star this project"}
-                      aria-label={userLikes[p.id] ? "Remove heart reaction" : "Star this project"}
-                      className={`absolute top-2.5 right-2.5 flex items-center gap-1.5 px-2.5 py-1 rounded-full backdrop-blur-md border transition text-[11px] cursor-pointer z-10 ${
-                        userLikes[p.id]
-                          ? "bg-rose-500/35 border-rose-400/60 text-rose-200 shadow-md shadow-rose-500/25"
-                          : "bg-black/60 border-white/15 hover:border-rose-400/50 hover:bg-rose-500/20 text-white"
-                      }`}
-                    >
-                      <GIconHeart
-                        size={12}
-                        className={
-                          userLikes[p.id]
-                            ? "text-rose-400 fill-rose-400 scale-110"
-                            : "text-rose-400 group-hover:scale-110 transition-transform"
-                        }
-                      />
-                      <span className="font-semibold text-[10px]">{projectLikeCount}</span>
-                    </button>
-
-                    <div className="absolute bottom-2 left-3 right-3 z-10">
-                      <div className="text-sm font-bold text-white group-hover:text-accent transition-colors">
-                        {p.title}
-                      </div>
-                      <div className="text-[10px] text-white/60">{p.year}</div>
-                    </div>
-                  </div>
-
-                  <div className="p-3.5 flex flex-col justify-between flex-1 space-y-2.5">
-                    <p className="text-xs text-white/70 line-clamp-2 leading-relaxed">
-                      {p.summary}
+                    <div className="text-xs font-semibold text-white/90">Hover to fan highlights</div>
+                    <p className="text-[10px] text-white/45 leading-snug">
+                      Click any card to inspect architecture &amp; live demo.
                     </p>
-
-                    <div className="flex flex-wrap gap-1.5 pt-0.5">
-                      {p.stack.slice(0, 4).map((s) => (
-                        <span
-                          key={s}
-                          className="text-[10px] px-2 py-0.5 rounded-md bg-white/8 text-white/70 border border-white/5"
-                        >
-                          {s}
-                        </span>
-                      ))}
-                      {p.stack.length > 4 && (
-                        <span className="text-[10px] px-1.5 py-0.5 rounded-md text-white/40">
-                          +{p.stack.length - 4} more
-                        </span>
-                      )}
-                    </div>
-
-                    <div className="flex items-center justify-between border-t border-white/5 pt-2 mt-auto text-[11px] text-white/45">
-                      <span className="group-hover:text-accent font-medium transition-colors">
-                        Inspect Project →
-                      </span>
-                      <span className="font-mono text-[10px] text-white/35">Interactive Overview</span>
-                    </div>
                   </div>
-                </motion.div>
-              );
-            })}
-          </div>
-        )}
+                  <div className="flex-1 min-w-0">
+                    <CardStackHover
+                      items={shown.slice(0, 3).map((fp) => ({
+                        id: fp.id,
+                        title: fp.title,
+                        subtitle: String(fp.year),
+                        image: getProjectCover(fp) || undefined,
+                        tag: getProjectCategories(fp)[0],
+                        onClick: () => {
+                          setActive(fp);
+                          setModalTab("overview");
+                          if (systemSounds) soundFx.playClick();
+                        },
+                      }))}
+                    />
+                  </div>
+                </div>
+              )}
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 sm:gap-4">
+                {shown.map((p) => {
+                  const projectLikeCount = likes[p.id] || 0;
+                  const coverSrc = getProjectCover(p);
+                  const pCats = getProjectCategories(p);
+
+                  return (
+                    <Tilt3DCard key={p.id} maxTilt={6}>
+                      <motion.div
+                        layout
+                        whileTap={{ scale: 0.985 }}
+                        transition={{ type: "spring", stiffness: 400, damping: 25 }}
+                        onClick={() => {
+                          setActive(p);
+                          setModalTab("overview");
+                          if (systemSounds) soundFx.playClick();
+                        }}
+                        className="h-full rounded-2xl overflow-hidden border border-white/10 bg-white/5 hover:border-accent/60 transition-colors group cursor-pointer flex flex-col justify-between hover:shadow-xl hover:shadow-black/40"
+                      >
+                        <div className="relative h-36 overflow-hidden bg-gradient-to-br from-slate-900 to-indigo-950">
+                          {coverSrc ? (
+                            <img
+                              src={coverSrc}
+                              alt={p.title}
+                              className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                              onError={(e) => {
+                                e.currentTarget.style.display = "none";
+                              }}
+                            />
+                          ) : (
+                            <div className="w-full h-full flex flex-col items-center justify-center p-3 bg-gradient-to-br from-[#0a0e17] via-[#0d121f] to-[#111827] relative overflow-hidden group-hover:brightness-110 transition-all">
+                              <div className="absolute inset-0 opacity-15 bg-[radial-gradient(#38bdf8_1px,transparent_1px)] [background-size:12px_12px]" />
+                              <div className="relative z-10 flex flex-col items-center text-center space-y-1">
+                                <div className="flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/30 text-amber-300 text-[10px] font-medium">
+                                  <span>Currently in Development</span>
+                                </div>
+                                <span className="text-[10px] text-white/40 font-mono tracking-tight">
+                                  Preview asset being finalized
+                                </span>
+                              </div>
+                            </div>
+                          )}
+                          <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/25 to-transparent pointer-events-none" />
+
+                          <div className="absolute top-2.5 left-2.5 flex flex-wrap gap-1 z-10 max-w-[70%]">
+                            {pCats.map((cat) => {
+                              const isFullStack = cat.toLowerCase().includes("full-stack");
+                              return (
+                                <span
+                                  key={cat}
+                                  className={`px-2 py-0.5 rounded-lg text-[10px] font-semibold backdrop-blur-md border ${
+                                    isFullStack
+                                      ? "bg-accent/40 border-accent/60 text-white shadow-sm shadow-accent/25"
+                                      : "bg-black/65 border-white/20 text-white/90"
+                                  }`}
+                                >
+                                  {cat}
+                                </span>
+                              );
+                            })}
+                          </div>
+
+                          <div className="absolute top-2.5 right-2.5 z-10">
+                            <CraftLikeButton
+                              liked={Boolean(userLikes[p.id])}
+                              count={projectLikeCount}
+                              onClick={(e) => handleLike(p.id, e)}
+                              title={userLikes[p.id] ? "Click to remove heart reaction" : "Star this project"}
+                              className="backdrop-blur-md"
+                            />
+                          </div>
+
+                          <div className="absolute bottom-2 left-3 right-3 z-10">
+                            <div className="text-sm font-bold text-white group-hover:text-accent transition-colors">
+                              {p.title}
+                            </div>
+                            <div className="text-[10px] text-white/60">{p.year}</div>
+                          </div>
+                        </div>
+
+                        <div className="p-3.5 flex flex-col justify-between flex-1 space-y-2.5">
+                          <p className="text-xs text-white/70 line-clamp-2 leading-relaxed">
+                            {p.summary}
+                          </p>
+
+                          <div className="flex flex-wrap gap-1.5 pt-0.5">
+                            {p.stack.slice(0, 4).map((s) => (
+                              <span
+                                key={s}
+                                className="text-[10px] px-2 py-0.5 rounded-md bg-white/8 text-white/70 border border-white/5"
+                              >
+                                {s}
+                              </span>
+                            ))}
+                            {p.stack.length > 4 && (
+                              <span className="text-[10px] px-1.5 py-0.5 rounded-md text-white/40">
+                                +{p.stack.length - 4} more
+                              </span>
+                            )}
+                          </div>
+
+                          <div className="flex items-center justify-between border-t border-white/5 pt-2 mt-auto text-[11px] text-white/45">
+                            <LearnMoreButton
+                              label="Inspect Project"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setActive(p);
+                                setModalTab("overview");
+                                if (systemSounds) soundFx.playClick();
+                              }}
+                            />
+                            <span className="font-mono text-[10px] text-white/35">Interactive Overview</span>
+                          </div>
+                        </div>
+                      </motion.div>
+                    </Tilt3DCard>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+        </SkeletonReveal>
       </div>
 
       <AnimatePresence>
