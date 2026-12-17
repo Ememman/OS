@@ -4,7 +4,7 @@ import { isDbConnected, ProjectLikeModel, ProjectFeedbackModel, ContactInquiryMo
 import { isSafeResourceId, sanitizePlain, isValidEmail } from "../lib/sanitize.js";
 import { validate, schemas } from "../lib/validate.js";
 
-export function createProjectsRouter({ io, store, sessionMgr, adminAuth, limiters }) {
+export function createProjectsRouter({ io, store, sessionMgr, adminAuth, limiters, securityLog = null }) {
   const router = Router();
   const { state, addActivity, recordProjectView } = store;
   const { getVerifiedSessionFromReq } = sessionMgr;
@@ -264,6 +264,11 @@ export function createProjectsRouter({ io, store, sessionMgr, adminAuth, limiter
           console.error("[DB] Failed to update inquiry status:", err.message)
         );
       }
+      securityLog?.recordFromReq(req, {
+        event: "admin_action",
+        severity: "info",
+        detail: `Admin updated inquiry ${id} status to ${target.status}.`,
+      });
       res.json({ ok: true, inquiry: target });
     }
   );
@@ -320,6 +325,19 @@ export function createProjectsRouter({ io, store, sessionMgr, adminAuth, limiter
         return res.status(400).json({ ok: false, error: "Validation Error", details: errors });
       }
 
+      const requireDbForCritical = process.env.REQUIRE_DB_FOR_CRITICAL_WRITES === "true";
+      if (requireDbForCritical && !isDbConnected) {
+        securityLog?.recordFromReq(req, {
+          event: "db_outage_reject",
+          severity: "high",
+          detail: "Rejected critical contact inquiry write while MongoDB persistence is disconnected.",
+        });
+        return res.status(503).json({
+          ok: false,
+          error: "Database persistence is temporarily unavailable. Please try again shortly.",
+        });
+      }
+
       const inquiry = {
         id: `inq-${crypto.randomUUID()}`,
         name: cleanName,
@@ -342,6 +360,7 @@ export function createProjectsRouter({ io, store, sessionMgr, adminAuth, limiter
       res.status(201).json({
         ok: true,
         id: inquiry.id,
+        persisted: isDbConnected,
         message: `Thank you, ${cleanName}! Your message was successfully recorded. James will get back to ${cleanEmail} soon.`,
       });
     }

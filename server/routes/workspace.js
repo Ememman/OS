@@ -34,7 +34,57 @@ function sanitizeNotePayload(raw) {
   };
 }
 
-export function createWorkspaceRouter({ io, store, sessionMgr, limiters }) {
+const ALLOWED_VIRTUAL_FILE_TYPES = new Set(["text", "markdown", "json", "code", "csv", "yaml"]);
+const BLOCKED_FILE_EXTENSIONS = new Set([
+  ".exe",
+  ".sh",
+  ".bat",
+  ".cmd",
+  ".ps1",
+  ".dll",
+  ".msi",
+  ".vbs",
+  ".scr",
+  ".com",
+  ".pif",
+  ".html",
+  ".htm",
+  ".svg",
+]);
+
+function validateVirtualFilename(rawName) {
+  const clean = sanitizePlain(String(rawName || ""), 60);
+  if (!clean) return { error: "Filename is required" };
+  if (clean.includes("..") || clean.includes("/") || clean.includes("\\") || clean.startsWith(".")) {
+    return { error: "Filename contains disallowed path characters." };
+  }
+  if (!/^[A-Za-z0-9 _.-]{1,60}$/.test(clean)) {
+    return { error: "Filename may only contain letters, numbers, spaces, dots, hyphens, and underscores." };
+  }
+  const dotIdx = clean.lastIndexOf(".");
+  if (dotIdx > 0) {
+    const ext = clean.slice(dotIdx).toLowerCase();
+    if (BLOCKED_FILE_EXTENSIONS.has(ext)) {
+      return { error: `File extension ${ext} is not permitted for security reasons.` };
+    }
+  }
+  return { name: clean };
+}
+
+function normalizeVirtualPath(rawPath) {
+  const raw = sanitizePlain(String(rawPath || "/"), 120);
+  if (!raw || raw === "/") return { path: "/" };
+  if (raw.includes("..") || raw.includes("\\")) {
+    return { error: "Path traversal segments are not allowed." };
+  }
+  const normalized = `/${raw.replace(/^\/+|\/+$/g, "")}`;
+  if (!/^\/[A-Za-z0-9 _./-]{1,118}$/.test(normalized) || normalized.includes("//")) {
+    return { error: "Invalid virtual folder path." };
+  }
+  return { path: normalized };
+}
+
+export function createWorkspaceRouter({ io, store, sessionMgr, limiters, securityLog }) {
   const router = Router();
   const { state, getNotesForSession, getSnippetsForSession, getFilesForSession } = store;
   const { getVerifiedSessionFromReq } = sessionMgr;
@@ -336,16 +386,34 @@ export function createWorkspaceRouter({ io, store, sessionMgr, limiters }) {
         return res.status(401).json({ ok: false, error: "Valid session token required." });
       }
       const { id, name, path: filePath, content, type } = req.body || {};
-      const cleanName = sanitizePlain(name, 60);
-      if (!cleanName) return res.status(400).json({ ok: false, error: "Filename is required" });
+      const nameCheck = validateVirtualFilename(name);
+      if (nameCheck.error) {
+        securityLog?.recordFromReq(req, {
+          event: "invalid_file_upload",
+          severity: "warn",
+          detail: nameCheck.error,
+        });
+        return res.status(400).json({ ok: false, error: nameCheck.error });
+      }
+      const cleanName = nameCheck.name;
 
       const rawContent = typeof content === "string" ? content : "";
       const contentBytes = Buffer.byteLength(rawContent, "utf8");
       if (contentBytes > MAX_FILE_BYTES) {
         return res.status(400).json({ ok: false, error: "File size cannot exceed 100 KB." });
       }
-      const cleanPath = sanitizePlain(filePath || "/", 120) || "/";
-      const fileType = String(type || "text").trim().toLowerCase().slice(0, 24);
+      const pathCheck = normalizeVirtualPath(filePath);
+      if (pathCheck.error) {
+        securityLog?.recordFromReq(req, {
+          event: "path_traversal_attempt",
+          severity: "warn",
+          detail: pathCheck.error,
+        });
+        return res.status(400).json({ ok: false, error: pathCheck.error });
+      }
+      const cleanPath = pathCheck.path;
+      const rawType = String(type || "text").trim().toLowerCase().slice(0, 24);
+      const fileType = ALLOWED_VIRTUAL_FILE_TYPES.has(rawType) ? rawType : "text";
 
       const sid = verified.sessionId;
       const fileId = id && isSafeResourceId(String(id)) ? String(id) : `file-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;

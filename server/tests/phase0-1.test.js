@@ -307,7 +307,7 @@ test("Phase 0: /api/search does not crash, terminal ps/top/kill/motd/guestbook/u
     const body = await res.json();
     assert.equal(body.ok, true);
     if (command === "motd") {
-      assert.match(body.output, /17 Built-in Desktop Modules/);
+      assert.match(body.output, /18 Built-in Desktop Modules/);
     }
     if (command === "updates") {
       assert.doesNotMatch(body.output, /☕/);

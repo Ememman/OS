@@ -1,11 +1,10 @@
 import os from "node:os";
-import fs from "node:fs";
-import path from "node:path";
 import { Router } from "express";
 import { Scalar } from "@scalar/express-api-reference";
 import { buildOpenApiSpec } from "../data/openapi.js";
 import { isDbConnected } from "../db.js";
 import { KNOWN_VIRTUAL_PIDS } from "../lib/state.js";
+import { MAX_TOTAL_FILE_BYTES_PER_SESSION } from "../lib/limits.js";
 import { validate, schemas } from "../lib/validate.js";
 import { buildGithubHeaders } from "./updates.js";
 
@@ -36,7 +35,7 @@ const LANGUAGE_COLORS = {
 
 const GITHUB_STATS_TTL_MS = 60 * 60 * 1000;
 
-export function createSystemRouter({ io, store, sessionMgr, adminAuth, limiters, port, githubStatsFetcher }) {
+export function createSystemRouter({ io, store, sessionMgr, adminAuth, limiters, port, securityLog, githubStatsFetcher }) {
   const router = Router();
   const {
     state,
@@ -51,7 +50,7 @@ export function createSystemRouter({ io, store, sessionMgr, adminAuth, limiters,
   } = store;
   const { issueSessionToken, getVerifiedSessionFromReq } = sessionMgr;
   const { requireAdmin } = adminAuth;
-  const { benchmarkLimiter } = limiters;
+  const { benchmarkLimiter, sessionMintLimiter } = limiters;
 
   const weatherCache = new Map();
   const MAX_WEATHER_CACHE = 200;
@@ -175,18 +174,39 @@ export function createSystemRouter({ io, store, sessionMgr, adminAuth, limiters,
     })
   );
 
-  router.post("/api/session", (req, res) => {
+  router.post("/api/session", (req, res, next) => {
     const existing = getVerifiedSessionFromReq(req);
     if (existing) {
       const authHeader = String(req.headers.authorization || "").trim();
       const token = authHeader.replace(/^Session\s+/i, "").trim();
       return res.json({ ok: true, sessionId: existing.sessionId, token });
     }
+    if (typeof sessionMintLimiter === "function") {
+      return sessionMintLimiter(req, res, () => {
+        const issued = issueSessionToken();
+        return res.status(201).json({ ok: true, sessionId: issued.sessionId, token: issued.token });
+      });
+    }
     const issued = issueSessionToken();
     return res.status(201).json({ ok: true, sessionId: issued.sessionId, token: issued.token });
   });
 
   router.get("/api/activity/feed", (req, res) => res.json(state.activityFeed));
+
+  router.get("/api/ready", (req, res) => {
+    res.set("Cache-Control", "no-store");
+    const dbConfigured = Boolean((process.env.MONGODB_URI || "").trim());
+    const degradedInProd = process.env.NODE_ENV === "production" && dbConfigured && !isDbConnected;
+    const statusCode = degradedInProd ? 503 : 200;
+    res.status(statusCode).json({
+      ok: !degradedInProd,
+      ready: !degradedInProd,
+      persistence: isDbConnected ? "mongodb" : "memory-fallback",
+      databaseConfigured: dbConfigured,
+      databaseConnected: isDbConnected,
+      timestamp: Date.now(),
+    });
+  });
 
   router.get("/api/health", (req, res) => {
     res.set("Cache-Control", "no-store");
@@ -386,11 +406,14 @@ export function createSystemRouter({ io, store, sessionMgr, adminAuth, limiters,
     const interfaces = os.networkInterfaces();
     const ifaceList = [];
 
-    for (const [name, addrs] of Object.entries(interfaces)) {
+    let extIdx = 0;
+    let loIdx = 0;
+    for (const addrs of Object.values(interfaces)) {
       if (!addrs) continue;
       for (const addr of addrs) {
+        const anonymizedName = addr.internal ? `lo${loIdx++}` : `net${extIdx++}`;
         ifaceList.push({
-          name,
+          name: anonymizedName,
           family: addr.family,
           internal: Boolean(addr.internal),
           type: addr.internal ? "loopback" : "external",
@@ -445,9 +468,14 @@ export function createSystemRouter({ io, store, sessionMgr, adminAuth, limiters,
       ts: Date.now(),
       level: "info",
       module: "Kernel",
-      message: "System event logs buffer cleared by administrator.",
+      message: "System event logs buffer cleared.",
     };
     state.systemLogs.push(resetLog);
+    securityLog?.recordFromReq(req, {
+      event: "admin_action",
+      severity: "info",
+      detail: "Admin cleared system event logs buffer.",
+    });
     io.emit("system:logs_cleared");
     io.emit("system:log", resetLog);
     res.json({ ok: true, message: "System logs buffer cleared successfully." });
@@ -500,39 +528,33 @@ export function createSystemRouter({ io, store, sessionMgr, adminAuth, limiters,
     res.json({ ok: true, pid });
   });
 
-  router.get("/api/system/storage", async (req, res) => {
-    try {
-      const rootPath = path.parse(process.cwd()).root || process.cwd();
-      const stats = await fs.promises.statfs(rootPath);
-      const totalBytes = Number(stats.blocks) * Number(stats.bsize);
-      const freeBytes = Number(stats.bavail) * Number(stats.bsize);
-      const usedBytes = Math.max(0, totalBytes - freeBytes);
+  router.get("/api/system/storage", (req, res) => {
+    const verified = getVerifiedSessionFromReq(req);
+    const sid = verified?.sessionId || "";
+    const files = getFilesForSession(sid);
+    const usedBytes = files.reduce((acc, f) => acc + (Number(f.size) || Buffer.byteLength(f.content || "", "utf8")), 0);
+    const quotaBytes = MAX_TOTAL_FILE_BYTES_PER_SESSION;
+    const freeBytes = Math.max(0, quotaBytes - usedBytes);
+    const usedKb = Math.round((usedBytes / 1024) * 10) / 10;
+    const freeKb = Math.round((freeBytes / 1024) * 10) / 10;
+    const totalKb = Math.round((quotaBytes / 1024) * 10) / 10;
+    const percentUsed = quotaBytes > 0 ? Math.min(100, Math.round((usedBytes / quotaBytes) * 1000) / 10) : 0;
 
-      const totalGb = Math.round((totalBytes / (1024 * 1024 * 1024)) * 10) / 10;
-      const freeGb = Math.round((freeBytes / (1024 * 1024 * 1024)) * 10) / 10;
-      const usedGb = Math.round((usedBytes / (1024 * 1024 * 1024)) * 10) / 10;
-      const percentUsed = totalBytes > 0 ? Math.round((usedBytes / totalBytes) * 1000) / 10 : 0;
-
-      res.json({
-        storageType: "Primary System Volume",
-        mountPoint: "/",
-        fileSystemType: process.platform === "win32" ? "NTFS / ReFS" : "APFS / ext4",
-        totalGb,
-        usedGb,
-        freeGb,
-        percentUsed,
-        blockSize: stats.bsize,
-        totalBlocks: stats.blocks,
-        freeBlocks: stats.bavail,
-        partitions: [
-          { name: "Used Disk Space", sizeGb: usedGb, color: "#38bdf8", desc: "Occupied volume sectors" },
-          { name: "Available Free Space", sizeGb: freeGb, color: "rgba(255, 255, 255, 0.2)", desc: "Unallocated sector space ready for writes" },
-        ],
-      });
-    } catch (err) {
-      console.error("[Storage Telemetry Error]:", err);
-      res.status(500).json({ ok: false, error: "Unable to query storage telemetry." });
-    }
+    res.json({
+      storageType: "Virtual Cloud Drive",
+      virtual: true,
+      mountPoint: "/",
+      fileSystemType: "PortfolioFS (Scoped Session Quota)",
+      totalKb,
+      usedKb,
+      freeKb,
+      percentUsed,
+      fileCount: files.length,
+      partitions: [
+        { name: "Used Cloud Space", sizeKb: usedKb, color: "#38bdf8", desc: "Session files & documents" },
+        { name: "Available Quota", sizeKb: freeKb, color: "rgba(255, 255, 255, 0.2)", desc: "Remaining per-session allocation" },
+      ],
+    });
   });
 
   router.get("/api/calc/constants", (req, res) => {
