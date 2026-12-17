@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { isDbConnected, UpdateReactionModel, UpdatePinModel } from "../db.js";
+import { isDbConnected, UpdateReactionModel, UpdatePinModel, CustomUpdateModel } from "../db.js";
 import { isSafeResourceId, sanitizePlain } from "../lib/sanitize.js";
 import { validate, schemas } from "../lib/validate.js";
 
@@ -125,7 +125,7 @@ export function normalizeGithubPrItem(pr, existingPinned = false) {
   };
 }
 
-export function createUpdatesRouter({ io, store, sessionMgr, adminAuth, limiters }) {
+export function createUpdatesRouter({ io, store, sessionMgr, adminAuth, limiters, securityLog = null }) {
   const router = Router();
   const { state, addActivity } = store;
   const { getVerifiedSessionFromReq } = sessionMgr;
@@ -375,14 +375,25 @@ export function createUpdatesRouter({ io, store, sessionMgr, adminAuth, limiters
         title: cleanTitle,
         body: cleanBody,
         pinned: Boolean(pinned),
+        ts: Date.now(),
       };
 
       state.liveUpdates.unshift(newUpdate);
       state.updateReactions.set(newUpdate.id, { heart: 1, fire: 0, rocket: 0, party: 0, total: 1 });
+      if (isDbConnected) {
+        CustomUpdateModel.create(newUpdate).catch((err) =>
+          console.error("[DB] Failed to save custom update:", err.message)
+        );
+      }
+      securityLog?.recordFromReq(req, {
+        event: "admin_action",
+        severity: "info",
+        detail: `Admin published custom update ${newUpdate.id}.`,
+      });
 
       io.emit("update:new", newUpdate);
       addActivity("update", `New update published: "${newUpdate.title}"`);
-      res.status(201).json(newUpdate);
+      res.status(201).json({ ...newUpdate, persisted: isDbConnected });
     }
   );
 
@@ -511,7 +522,17 @@ export function createUpdatesRouter({ io, store, sessionMgr, adminAuth, limiters
         UpdatePinModel.deleteOne({ updateId: id }).catch((err) =>
           console.error("[DB] Failed to delete update pin:", err.message)
         );
+        if (id.startsWith("u-")) {
+          CustomUpdateModel.deleteOne({ id }).catch((err) =>
+            console.error("[DB] Failed to delete custom update:", err.message)
+          );
+        }
       }
+      securityLog?.recordFromReq(req, {
+        event: "admin_action",
+        severity: "info",
+        detail: `Admin deleted update ${id}.`,
+      });
       io.emit("update:deleted", { id });
       addActivity("update", `Update entry "${deleted.title}" was removed`);
       return res.json({ ok: true, id });

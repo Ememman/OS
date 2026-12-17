@@ -19,6 +19,7 @@ import {
   ProjectFeedbackModel,
   UpdateReactionModel,
   UpdatePinModel,
+  CustomUpdateModel,
   DailyAnalyticsModel,
 } from "../db.js";
 import { decodeLegacyHtmlEntities } from "./sanitize.js";
@@ -967,6 +968,15 @@ export function createServerState({ io, port }) {
             ).catch((err) => console.error("[DB] Failed to backfill update reaction:", err.message))
           )
         );
+      }
+
+      const dbCustomUpdates = await CustomUpdateModel.find().sort({ ts: -1 }).limit(100).lean();
+      const memCustomUpdates = state.liveUpdates.filter((u) => typeof u.id === "string" && u.id.startsWith("u-"));
+      const mergedCustomUpdates = await mergeAndPersistCollection(dbCustomUpdates, memCustomUpdates, CustomUpdateModel);
+      for (const cu of mergedCustomUpdates) {
+        if (!state.liveUpdates.some((existing) => existing.id === cu.id)) {
+          state.liveUpdates.unshift(cu);
+        }
       }
 
       const dbPins = await UpdatePinModel.find().lean();

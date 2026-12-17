@@ -21,11 +21,12 @@ const DEV_JOKES = [
   "To understand recursion, you must first understand recursion.",
 ];
 
-export function createTerminalRouter({ io, store, sessionMgr, adminAuth, rateLimitMgr, port }) {
+const SHELL_METACHAR_RE = /(?:&&|\|\||;|`|\$\(|\|)/;
+
+export function createTerminalRouter({ io, store, sessionMgr, adminAuth, rateLimitMgr, port, securityLog }) {
   const router = Router();
   const {
     state,
-    logSystem,
     getProcessList,
     setSessionProcessOverride,
     runCachedBenchmark,
@@ -43,6 +44,18 @@ export function createTerminalRouter({ io, store, sessionMgr, adminAuth, rateLim
     const trimmed = String(command || "").trim();
     const [cmd, ...args] = trimmed.split(/\s+/);
     const lower = (cmd || "").toLowerCase();
+
+    if (lower !== "calc" && lower !== "echo" && SHELL_METACHAR_RE.test(trimmed)) {
+      securityLog?.recordFromReq(req, {
+        event: "injection_attempt",
+        severity: "warn",
+        detail: `Rejected shell metacharacters in terminal command '${lower}'.`,
+      });
+      return res.status(400).json({
+        ok: false,
+        error: "Shell chaining and command substitution metacharacters are not permitted.",
+      });
+    }
 
     switch (lower) {
       case "sysinfo":
@@ -67,7 +80,8 @@ export function createTerminalRouter({ io, store, sessionMgr, adminAuth, rateLim
       }
 
       case "ping": {
-        const host = args[0] || `localhost:${port}`;
+        const rawHost = sanitizeText(args[0] || "", 64);
+        const host = /^[A-Za-z0-9.:-]{1,64}$/.test(rawHost) ? rawHost : `localhost:${port}`;
         return res.json({
           ok: true,
           output: `PING ${host}: 64 bytes from server, seq=1 time=0.42ms, TTL=64 (status 200 OK)`,
@@ -175,7 +189,11 @@ export function createTerminalRouter({ io, store, sessionMgr, adminAuth, rateLim
           setSessionProcessOverride(sid, pidToKill, { status: "stopped", cpu: 0 });
           io.to(`s:${sid}`).emit("system:process_updated", { ...targetProc, status: "stopped", cpu: 0 });
         }
-        logSystem("warn", "Terminal", `Admin stopped virtual process ${targetProc.name} (PID: ${pidToKill}) via terminal.`);
+        securityLog?.recordFromReq(req, {
+          event: "admin_action",
+          severity: "info",
+          detail: `Admin stopped virtual process ${targetProc.name} (PID: ${pidToKill}) via terminal.`,
+        });
         return res.json({
           ok: true,
           output: `[SIGTERM] Process ${targetProc.name} (PID ${pidToKill}) terminated successfully.`,
@@ -233,9 +251,14 @@ export function createTerminalRouter({ io, store, sessionMgr, adminAuth, rateLim
           ts: Date.now(),
           level: "info",
           module: "Terminal",
-          message: "System event logs buffer cleared via terminal command.",
+          message: "System event logs buffer cleared.",
         };
         state.systemLogs.push(resetLog);
+        securityLog?.recordFromReq(req, {
+          event: "admin_action",
+          severity: "info",
+          detail: "Admin cleared system logs via terminal command.",
+        });
         io.emit("system:logs_cleared");
         io.emit("system:log", resetLog);
         return res.json({ ok: true, output: "System logs buffer cleared." });
@@ -255,7 +278,8 @@ export function createTerminalRouter({ io, store, sessionMgr, adminAuth, rateLim
       }
 
       case "curl": {
-        const target = args[0] || "/api/health";
+        const rawTarget = sanitizeText(args[0] || "/api/health", 120);
+        const target = /^[A-Za-z0-9/_.:?=&-]{1,120}$/.test(rawTarget) ? rawTarget : "/api/health";
         if (target.includes("health")) {
           return res.json({
             ok: true,
@@ -471,7 +495,7 @@ export function createTerminalRouter({ io, store, sessionMgr, adminAuth, rateLim
             "║        Welcome to Portfolio OS — Developer Edition           ║",
             "╚══════════════════════════════════════════════════════════════╝",
             `• System Status:       Online & Healthy (${io.engine.clientsCount} connected clients)`,
-            `• Active Applications: 17 Built-in Desktop Modules`,
+            `• Active Applications: 18 Built-in Desktop Modules`,
             `• Latest Update:       Arcade Leaderboard & Cloud Virtual Drive`,
             `• Developer Tip:       Press ⌘K or Ctrl+K anywhere to open Spotlight Search!`,
           ].join("\n"),

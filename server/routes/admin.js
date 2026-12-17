@@ -4,15 +4,15 @@ import { validate, schemas } from "../lib/validate.js";
 
 const ADMIN_DISPLAY_NAME = "ADMIN_001";
 
-export function createAdminRouter({ store, adminAuth, limiters, syncGithubUpdates }) {
+export function createAdminRouter({ store, adminAuth, limiters, syncGithubUpdates, securityLog }) {
   const router = Router();
   const { state, getRealOnlineCount } = store;
   const { verifyRawAdminKey, issueOwnerToken, requireAdmin } = adminAuth;
-  const { strictSubmissionLimiter } = limiters;
+  const { adminLoginLimiter, strictSubmissionLimiter } = limiters;
 
   router.post(
     "/api/admin/login",
-    strictSubmissionLimiter,
+    adminLoginLimiter || strictSubmissionLimiter,
     validate({ body: schemas.adminLoginBody }),
     (req, res) => {
       const provided = String(req.body?.apiKey || "").trim();
@@ -21,10 +21,20 @@ export function createAdminRouter({ store, adminAuth, limiters, syncGithubUpdate
         return res.status(503).json({ ok: false, error: "Admin API is not configured on this server." });
       }
       if (!verifyRawAdminKey(provided)) {
+        securityLog?.recordFromReq(req, {
+          event: "auth_failed",
+          severity: "high",
+          detail: "Invalid ADMIN_API_KEY submitted to /api/admin/login.",
+        });
         return res.status(401).json({ ok: false, error: "Invalid admin API key." });
       }
 
       const issued = issueOwnerToken();
+      securityLog?.recordFromReq(req, {
+        event: "admin_login_success",
+        severity: "info",
+        detail: `Issued 12h owner token for ${ADMIN_DISPLAY_NAME}.`,
+      });
       return res.json({
         ok: true,
         role: "owner",
@@ -35,6 +45,15 @@ export function createAdminRouter({ store, adminAuth, limiters, syncGithubUpdate
       });
     }
   );
+
+  router.get("/api/admin/security-logs", requireAdmin, (req, res) => {
+    const limit = Math.max(1, Math.min(250, Number(req.query.limit) || 100));
+    res.json({
+      ok: true,
+      count: securityLog ? securityLog.list(limit).length : 0,
+      events: securityLog ? securityLog.list(limit) : [],
+    });
+  });
 
   router.get("/api/admin/verify", requireAdmin, (req, res) => {
     res.json({ ok: true, role: "owner", username: ADMIN_DISPLAY_NAME });
