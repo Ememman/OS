@@ -29,7 +29,7 @@ function ImageScene({ id }: { id: string }) {
           e.currentTarget.style.display = "none";
         }}
       />
-      <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-black/35 to-black/50 sm:bg-black/40 pointer-events-none" />
+      <div className="absolute inset-0 bg-linear-to-t from-black/60 via-black/35 to-black/50 sm:bg-black/40 pointer-events-none" />
     </div>
   );
 }
@@ -103,7 +103,7 @@ function DarkNatureScene() {
         </svg>
       </div>
 
-      <div className="absolute inset-0 bg-gradient-to-t from-[#010402] via-transparent to-[#020804]/60 pointer-events-none" />
+      <div className="absolute inset-0 bg-linear-to-t from-[#010402] via-transparent to-[#020804]/60 pointer-events-none" />
     </div>
   );
 }
@@ -131,13 +131,13 @@ export default function Wallpaper() {
           alt=""
           className="w-full h-full object-cover object-center select-none transform scale-[1.01] transition-transform duration-700"
         />
-        <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-black/35 to-black/50 sm:bg-black/40 pointer-events-none" />
+        <div className="absolute inset-0 bg-linear-to-t from-black/60 via-black/35 to-black/50 sm:bg-black/40 pointer-events-none" />
       </div>
     );
   }
 
   return (
-    <div className="fixed inset-0 w-full h-[100dvh] overflow-hidden select-none pointer-events-none z-0">
+    <div className="fixed inset-0 w-full h-dvh overflow-hidden select-none pointer-events-none z-0">
       {scene}
       <div
         className="absolute inset-0 pointer-events-none"

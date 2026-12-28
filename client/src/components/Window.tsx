@@ -474,7 +474,7 @@ export default function Window({ win, children }) {
       data-window-id={win.id}
       className={`absolute glass shadow-2xl flex flex-col overflow-hidden transition-shadow ${
         isMobile
-          ? "rounded-none border-0 fixed inset-0 w-full h-[100dvh]"
+          ? "rounded-none border-0 fixed inset-0 w-full h-dvh"
           : isWin
             ? "rounded-xl border border-white/15"
             : "rounded-2xl"
@@ -510,7 +510,7 @@ export default function Window({ win, children }) {
                 <AppIcon size={14} />
               </div>
             )}
-            <span className="text-xs text-white/90 font-medium tracking-wide truncate max-w-[calc(100vw-130px)] sm:max-w-[420px]">
+            <span className="text-xs text-white/90 font-medium tracking-wide truncate max-w-[calc(100vw-130px)] sm:max-w-105">
               {displayTitle}
             </span>
           </div>
