@@ -1,0 +1,744 @@
+import { useEffect, useRef, useState } from "react";
+import { useOS } from "../store/useOS";
+import { resolveActiveSeasonalEffect, type ActiveSeasonalEffect } from "../lib/seasonalEffects";
+
+interface Snowflake {
+  x: number;
+  y: number;
+  r: number;
+  speedY: number;
+  driftX: number;
+  swaySpeed: number;
+  swayAmp: number;
+  swayPhase: number;
+  baseAlpha: number;
+  alpha: number;
+  erased: boolean;
+  tint: "white" | "ice";
+}
+
+interface SnowDust {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  r: number;
+  life: number;
+  maxLife: number;
+}
+
+interface FireworkRocket {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  targetY: number;
+  color: string;
+  trail: Array<{ x: number; y: number }>;
+  style: "chrysanthemum" | "double-ring" | "willow";
+}
+
+interface FireworkSpark {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  r: number;
+  color: string;
+  alpha: number;
+  decay: number;
+  gravity: number;
+  drag: number;
+  twinkle: boolean;
+  prevX: number;
+  prevY: number;
+}
+
+interface BurstFlash {
+  x: number;
+  y: number;
+  r: number;
+  color: string;
+  alpha: number;
+}
+
+interface LanternEmber {
+  x: number;
+  y: number;
+  r: number;
+  speedY: number;
+  swayPhase: number;
+  swaySpeed: number;
+  alpha: number;
+  color: string;
+}
+
+const NEW_YEAR_PALETTE = [
+  "#fde047", // champagne gold
+  "#38bdf8", // electric sky
+  "#f472b6", // festive pink
+  "#a78bfa", // violet
+  "#34d399", // emerald
+  "#fb923c", // warm coral
+  "#ffffff", // crisp white
+];
+
+const CNY_PALETTE = [
+  "#ef4444", // imperial crimson
+  "#dc2626", // auspicious red
+  "#fbbf24", // lucky gold
+  "#fde047", // bright gold
+  "#f97316", // vermilion orange
+  "#fef08a", // warm champagne
+];
+
+const SNOWBANK_STEP = 6;
+const CURSOR_ERASE_RADIUS = 74;
+const BANK_ERASE_RADIUS = 88;
+
+function createSnowflake(width: number, height: number, randomY: boolean, speedScale: number): Snowflake {
+  const depth = Math.random(); // 0 = far, 1 = close
+  const r = 0.8 + depth * 2.1;
+  return {
+    x: Math.random() * width,
+    y: randomY ? Math.random() * height : -10 - Math.random() * 40,
+    r,
+    speedY: (0.45 + depth * 1.15) * speedScale,
+    driftX: (Math.random() - 0.5) * 0.25 * speedScale,
+    swaySpeed: 0.008 + Math.random() * 0.016,
+    swayAmp: 0.25 + depth * 0.55,
+    swayPhase: Math.random() * Math.PI * 2,
+    baseAlpha: 0.35 + depth * 0.55,
+    alpha: 0.35 + depth * 0.55,
+    erased: false,
+    tint: Math.random() > 0.28 ? "white" : "ice",
+  };
+}
+
+function buildTargetSnowbank(count: number): Float32Array {
+  const arr = new Float32Array(count);
+  for (let i = 0; i < count; i++) {
+    const t = i / Math.max(1, count - 1);
+    const wave =
+      Math.sin(t * Math.PI * 5.2 + 0.4) * 4.5 +
+      Math.sin(t * Math.PI * 11.7 + 1.8) * 2.4 +
+      Math.cos(t * Math.PI * 2.3) * 3.2;
+    arr[i] = Math.max(8, 16 + wave);
+  }
+  return arr;
+}
+
+export default function SeasonalEffectsOverlay() {
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const seasonalEffectMode = useOS((s) => s.seasonalEffectMode);
+  const reduceMotion = useOS((s) => s.reduceMotion);
+  const isLiveShowActive = useOS((s) => s.isLiveShowActive);
+  const isSleeping = useOS((s) => s.isSleeping);
+  const isPoweredOff = useOS((s) => s.isPoweredOff);
+
+  const [nowTick, setNowTick] = useState<number>(() => Date.now());
+
+  // Re-evaluate date once per hour in case the session crosses midnight into a holiday
+  useEffect(() => {
+    const id = window.setInterval(() => setNowTick(Date.now()), 3_600_000);
+    return () => window.clearInterval(id);
+  }, []);
+
+  const activeEffect: ActiveSeasonalEffect =
+    isLiveShowActive || isSleeping || isPoweredOff
+      ? null
+      : resolveActiveSeasonalEffect(seasonalEffectMode, new Date(nowTick));
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas || !activeEffect) return;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+
+    let animId = 0;
+    let isHidden = document.hidden;
+    let dpr = Math.min(window.devicePixelRatio || 1, 2);
+    let width = window.innerWidth;
+    let height = window.innerHeight;
+    let isMobile = width < 768;
+
+    const resize = () => {
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      width = window.innerWidth;
+      height = window.innerHeight;
+      isMobile = width < 768;
+      canvas.width = Math.floor(width * dpr);
+      canvas.height = Math.floor(height * dpr);
+      canvas.style.width = `${width}px`;
+      canvas.style.height = `${height}px`;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    };
+    resize();
+
+    const onVisibilityChange = () => {
+      isHidden = document.hidden;
+    };
+    document.addEventListener("visibilitychange", onVisibilityChange);
+
+    // ─── SNOW MODE ───────────────────────────────────────────────────────────
+    if (activeEffect === "snow") {
+      const speedScale = reduceMotion ? 0.25 : isMobile ? 0.78 : 1;
+      const flakeCount = isMobile ? 55 : 135;
+      const flakes: Snowflake[] = Array.from({ length: flakeCount }, () =>
+        createSnowflake(width, height, true, speedScale)
+      );
+      const dust: SnowDust[] = [];
+
+      let bankCols = Math.ceil(width / SNOWBANK_STEP) + 2;
+      let targetBank = buildTargetSnowbank(bankCols);
+      let currentBank = new Float32Array(targetBank);
+      // Start with a soft visible snowbank right away (like Claude's bottom snow drift)
+      for (let i = 0; i < bankCols; i++) {
+        currentBank[i] = targetBank[i] * 0.75;
+      }
+
+      const pointer = { x: -9999, y: -9999, prevX: -9999, prevY: -9999, active: false };
+
+      const onResizeSnow = () => {
+        resize();
+        const nextCols = Math.ceil(width / SNOWBANK_STEP) + 2;
+        const nextTarget = buildTargetSnowbank(nextCols);
+        const nextCurrent = new Float32Array(nextCols);
+        for (let i = 0; i < nextCols; i++) {
+          const oldIdx = Math.min(bankCols - 1, Math.floor((i / nextCols) * bankCols));
+          nextCurrent[i] = Math.min(nextTarget[i], currentBank[oldIdx] ?? nextTarget[i] * 0.7);
+        }
+        bankCols = nextCols;
+        targetBank = nextTarget;
+        currentBank = nextCurrent;
+      };
+
+      const onPointerMove = (e: PointerEvent) => {
+        pointer.prevX = pointer.active ? pointer.x : e.clientX;
+        pointer.prevY = pointer.active ? pointer.y : e.clientY;
+        pointer.x = e.clientX;
+        pointer.y = e.clientY;
+        pointer.active = true;
+      };
+
+      const onPointerLeave = () => {
+        pointer.active = false;
+        pointer.x = -9999;
+        pointer.y = -9999;
+      };
+
+      window.addEventListener("resize", onResizeSnow, { passive: true });
+      window.addEventListener("pointermove", onPointerMove, { passive: true });
+      window.addEventListener("pointerleave", onPointerLeave, { passive: true });
+
+      let frame = 0;
+      const renderSnow = () => {
+        if (isHidden) {
+          animId = requestAnimationFrame(renderSnow);
+          return;
+        }
+
+        frame++;
+        ctx.clearRect(0, 0, width, height);
+
+        // 1. Erase bottom snowbank where cursor points/sweeps
+        if (pointer.active && pointer.y >= height - 110) {
+          const startCol = Math.max(0, Math.floor((pointer.x - BANK_ERASE_RADIUS) / SNOWBANK_STEP));
+          const endCol = Math.min(bankCols - 1, Math.ceil((pointer.x + BANK_ERASE_RADIUS) / SNOWBANK_STEP));
+
+          for (let i = startCol; i <= endCol; i++) {
+            const colX = i * SNOWBANK_STEP;
+            const bankTopY = height - currentBank[i];
+            const dx = colX - pointer.x;
+            const dy = bankTopY - pointer.y;
+            const dist = Math.hypot(dx, dy);
+
+            if (dist < BANK_ERASE_RADIUS && currentBank[i] > 0.25) {
+              const strength = 1 - dist / BANK_ERASE_RADIUS;
+              const removed = Math.min(currentBank[i], strength * strength * 5.8);
+              currentBank[i] = Math.max(0, currentBank[i] - removed);
+
+              // Kick up a few delicate snow-dust particles when wiping snow
+              if (removed > 0.6 && dust.length < 90 && Math.random() < 0.35) {
+                const vxBase = Math.max(-3, Math.min(3, (pointer.x - pointer.prevX) * 0.14));
+                dust.push({
+                  x: colX + (Math.random() - 0.5) * 8,
+                  y: bankTopY + Math.random() * 4,
+                  vx: vxBase + (Math.random() - 0.5) * 1.6,
+                  vy: -0.6 - Math.random() * 1.9,
+                  r: 1 + Math.random() * 1.8,
+                  life: 0,
+                  maxLife: 24 + Math.random() * 20,
+                });
+              }
+            }
+          }
+        }
+
+        // Gently re-accumulate snowbank over time as snow falls
+        if (!reduceMotion && frame % 3 === 0) {
+          for (let i = 0; i < bankCols; i++) {
+            if (currentBank[i] < targetBank[i]) {
+              currentBank[i] = Math.min(targetBank[i], currentBank[i] + 0.025);
+            }
+          }
+        }
+
+        // 2. Update & draw falling snowflakes (erased when cursor points over them)
+        for (let i = 0; i < flakes.length; i++) {
+          const f = flakes[i];
+
+          if (pointer.active && !f.erased) {
+            const dx = f.x - pointer.x;
+            const dy = f.y - pointer.y;
+            const distSq = dx * dx + dy * dy;
+            if (distSq < CURSOR_ERASE_RADIUS * CURSOR_ERASE_RADIUS) {
+              f.erased = true;
+              if (dust.length < 90 && Math.random() < 0.45) {
+                dust.push({
+                  x: f.x,
+                  y: f.y,
+                  vx: (dx / (Math.sqrt(distSq) + 1)) * 0.9 + (Math.random() - 0.5) * 0.7,
+                  vy: -0.4 + (Math.random() - 0.5) * 0.8,
+                  r: Math.max(0.8, f.r * 0.7),
+                  life: 0,
+                  maxLife: 16 + Math.random() * 12,
+                });
+              }
+            }
+          }
+
+          if (f.erased) {
+            f.alpha -= 0.085;
+            f.r *= 0.94;
+            if (f.alpha <= 0.02 || f.r <= 0.25) {
+              flakes[i] = createSnowflake(width, height, false, speedScale);
+              continue;
+            }
+          } else {
+            f.y += f.speedY;
+            f.x += f.driftX + Math.sin(frame * f.swaySpeed + f.swayPhase) * f.swayAmp;
+
+            if (f.x < -12) f.x = width + 10;
+            if (f.x > width + 12) f.x = -10;
+
+            const col = Math.max(0, Math.min(bankCols - 1, Math.round(f.x / SNOWBANK_STEP)));
+            const landingY = height - currentBank[col];
+            if (f.y >= landingY) {
+              // Slightly nourish snowbank where flake lands
+              if (currentBank[col] < targetBank[col]) {
+                currentBank[col] = Math.min(targetBank[col], currentBank[col] + 0.18);
+              }
+              flakes[i] = createSnowflake(width, height, false, speedScale);
+              continue;
+            }
+          }
+
+          if (f.r > 2.0) {
+            const glow = ctx.createRadialGradient(f.x, f.y, 0, f.x, f.y, f.r * 2.4);
+            if (f.tint === "ice") {
+              glow.addColorStop(0, `rgba(224, 242, 254, ${f.alpha})`);
+              glow.addColorStop(1, "rgba(186, 230, 253, 0)");
+            } else {
+              glow.addColorStop(0, `rgba(255, 255, 255, ${f.alpha})`);
+              glow.addColorStop(1, "rgba(255, 255, 255, 0)");
+            }
+            ctx.fillStyle = glow;
+            ctx.beginPath();
+            ctx.arc(f.x, f.y, f.r * 2.4, 0, Math.PI * 2);
+            ctx.fill();
+          }
+
+          ctx.fillStyle =
+            f.tint === "ice"
+              ? `rgba(226, 244, 255, ${f.alpha})`
+              : `rgba(255, 255, 255, ${f.alpha})`;
+          ctx.beginPath();
+          ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // 3. Draw snow-clear dust particles
+        for (let i = dust.length - 1; i >= 0; i--) {
+          const d = dust[i];
+          d.life++;
+          if (d.life >= d.maxLife) {
+            dust.splice(i, 1);
+            continue;
+          }
+          d.x += d.vx;
+          d.y += d.vy;
+          d.vx *= 0.96;
+          d.vy += 0.04;
+          const a = (1 - d.life / d.maxLife) * 0.72;
+          ctx.fillStyle = `rgba(240, 249, 255, ${a})`;
+          ctx.beginPath();
+          ctx.arc(d.x, d.y, d.r * (1 - (d.life / d.maxLife) * 0.5), 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // 4. Draw soft Claude-style bottom snowbank drift
+        ctx.save();
+        ctx.beginPath();
+        ctx.moveTo(0, height);
+        ctx.lineTo(0, height - currentBank[0]);
+        for (let i = 1; i < bankCols - 1; i++) {
+          const xCurr = i * SNOWBANK_STEP;
+          const yCurr = height - currentBank[i];
+          const xNext = (i + 1) * SNOWBANK_STEP;
+          const yNext = height - currentBank[i + 1];
+          const midX = (xCurr + xNext) * 0.5;
+          const midY = (yCurr + yNext) * 0.5;
+          ctx.quadraticCurveTo(xCurr, yCurr, midX, midY);
+        }
+        ctx.lineTo(width, height - currentBank[bankCols - 1]);
+        ctx.lineTo(width, height);
+        ctx.closePath();
+
+        const bankGrad = ctx.createLinearGradient(0, height - 32, 0, height);
+        bankGrad.addColorStop(0, "rgba(255, 255, 255, 0.92)");
+        bankGrad.addColorStop(0.55, "rgba(232, 243, 255, 0.88)");
+        bankGrad.addColorStop(1, "rgba(203, 224, 245, 0.85)");
+        ctx.fillStyle = bankGrad;
+        ctx.shadowColor = "rgba(255, 255, 255, 0.45)";
+        ctx.shadowBlur = 10;
+        ctx.fill();
+        ctx.restore();
+
+        animId = requestAnimationFrame(renderSnow);
+      };
+
+      animId = requestAnimationFrame(renderSnow);
+
+      return () => {
+        cancelAnimationFrame(animId);
+        document.removeEventListener("visibilitychange", onVisibilityChange);
+        window.removeEventListener("resize", onResizeSnow);
+        window.removeEventListener("pointermove", onPointerMove);
+        window.removeEventListener("pointerleave", onPointerLeave);
+      };
+    }
+
+    // ─── FIREWORKS MODES (NEW YEAR & CHINESE NEW YEAR) ───────────────────────
+    const isCNY = activeEffect === "chinese-new-year";
+    const palette = isCNY ? CNY_PALETTE : NEW_YEAR_PALETTE;
+    const rockets: FireworkRocket[] = [];
+    const sparks: FireworkSpark[] = [];
+    const flashes: BurstFlash[] = [];
+
+    const lanternEmbers: LanternEmber[] = isCNY
+      ? Array.from({ length: isMobile ? 16 : 34 }, () => ({
+          x: Math.random() * width,
+          y: Math.random() * height,
+          r: 1.4 + Math.random() * 2.2,
+          speedY: 0.25 + Math.random() * 0.5,
+          swayPhase: Math.random() * Math.PI * 2,
+          swaySpeed: 0.012 + Math.random() * 0.015,
+          alpha: 0.35 + Math.random() * 0.45,
+          color: Math.random() > 0.4 ? "#fbbf24" : "#ef4444",
+        }))
+      : [];
+
+    const pickColor = () => palette[Math.floor(Math.random() * palette.length)];
+
+    const launchRocket = (targetX?: number, targetY?: number) => {
+      const startX = targetX !== undefined ? targetX + (Math.random() - 0.5) * 60 : width * (0.12 + Math.random() * 0.76);
+      const destY = targetY !== undefined ? Math.max(70, Math.min(height * 0.65, targetY)) : height * (0.14 + Math.random() * 0.36);
+      const destX = targetX !== undefined ? targetX : startX + (Math.random() - 0.5) * 140;
+      const flightFrames = 38 + Math.random() * 18;
+      const gravity = 0.08;
+      const vy = (destY - height - 0.5 * gravity * flightFrames * flightFrames) / flightFrames;
+      const vx = (destX - startX) / flightFrames;
+      const styles: FireworkRocket["style"][] = isCNY
+        ? ["willow", "double-ring", "chrysanthemum", "willow"]
+        : ["chrysanthemum", "double-ring", "willow"];
+
+      rockets.push({
+        x: startX,
+        y: height + 4,
+        vx,
+        vy,
+        targetY: destY,
+        color: pickColor(),
+        trail: [],
+        style: styles[Math.floor(Math.random() * styles.length)],
+      });
+    };
+
+    const explodeRocket = (rocket: FireworkRocket) => {
+      const primaryColor = rocket.color;
+      const secondaryColor = isCNY
+        ? primaryColor === "#fbbf24" || primaryColor === "#fde047"
+          ? "#ef4444"
+          : "#fbbf24"
+        : pickColor();
+
+      flashes.push({
+        x: rocket.x,
+        y: rocket.y,
+        r: isMobile ? 48 : 74,
+        color: primaryColor,
+        alpha: 0.42,
+      });
+
+      const baseCount = reduceMotion ? 22 : isMobile ? 42 : 76;
+
+      if (rocket.style === "double-ring") {
+        const outerCount = Math.floor(baseCount * 0.65);
+        const innerCount = Math.floor(baseCount * 0.35);
+        for (let i = 0; i < outerCount; i++) {
+          const angle = (Math.PI * 2 * i) / outerCount + (Math.random() - 0.5) * 0.08;
+          const speed = 3.2 + Math.random() * 2.1;
+          sparks.push({
+            x: rocket.x,
+            y: rocket.y,
+            prevX: rocket.x,
+            prevY: rocket.y,
+            vx: Math.cos(angle) * speed,
+            vy: Math.sin(angle) * speed,
+            r: 1.7 + Math.random() * 1.1,
+            color: primaryColor,
+            alpha: 1,
+            decay: 0.013 + Math.random() * 0.01,
+            gravity: 0.048,
+            drag: 0.968,
+            twinkle: Math.random() < 0.45,
+          });
+        }
+        for (let i = 0; i < innerCount; i++) {
+          const angle = (Math.PI * 2 * i) / innerCount;
+          const speed = 1.6 + Math.random() * 0.9;
+          sparks.push({
+            x: rocket.x,
+            y: rocket.y,
+            prevX: rocket.x,
+            prevY: rocket.y,
+            vx: Math.cos(angle) * speed,
+            vy: Math.sin(angle) * speed,
+            r: 1.5 + Math.random() * 0.8,
+            color: secondaryColor,
+            alpha: 1,
+            decay: 0.015 + Math.random() * 0.01,
+            gravity: 0.042,
+            drag: 0.965,
+            twinkle: true,
+          });
+        }
+      } else if (rocket.style === "willow") {
+        for (let i = 0; i < baseCount; i++) {
+          const angle = Math.random() * Math.PI * 2;
+          const speed = 1.4 + Math.random() * 3.4;
+          sparks.push({
+            x: rocket.x,
+            y: rocket.y,
+            prevX: rocket.x,
+            prevY: rocket.y,
+            vx: Math.cos(angle) * speed,
+            vy: Math.sin(angle) * speed - 0.5,
+            r: 1.5 + Math.random() * 1.1,
+            color: i % 4 === 0 ? secondaryColor : isCNY ? "#fde047" : primaryColor,
+            alpha: 1,
+            decay: 0.009 + Math.random() * 0.008,
+            gravity: 0.072,
+            drag: 0.974,
+            twinkle: Math.random() < 0.65,
+          });
+        }
+      } else {
+        for (let i = 0; i < baseCount; i++) {
+          const angle = Math.random() * Math.PI * 2;
+          const speed = 1.2 + Math.random() * 4.4;
+          sparks.push({
+            x: rocket.x,
+            y: rocket.y,
+            prevX: rocket.x,
+            prevY: rocket.y,
+            vx: Math.cos(angle) * speed,
+            vy: Math.sin(angle) * speed,
+            r: 1.4 + Math.random() * 1.3,
+            color: Math.random() < 0.75 ? primaryColor : secondaryColor,
+            alpha: 1,
+            decay: 0.014 + Math.random() * 0.011,
+            gravity: 0.052,
+            drag: 0.966,
+            twinkle: Math.random() < 0.4,
+          });
+        }
+      }
+    };
+
+    // Launch an initial celebratory burst right away so the user sees it immediately
+    launchRocket();
+    if (!isMobile && !reduceMotion) {
+      window.setTimeout(() => launchRocket(), 420);
+    }
+
+    const onDesktopClick = (e: MouseEvent) => {
+      if (reduceMotion) return;
+      const target = e.target as HTMLElement | null;
+      if (!target) return;
+      if (target.closest("button, a, input, textarea, select, [role='menu'], [role='dialog'], .glass")) {
+        return;
+      }
+      launchRocket(e.clientX, e.clientY);
+    };
+
+    window.addEventListener("resize", resize, { passive: true });
+    window.addEventListener("click", onDesktopClick, { passive: true });
+
+    let frame = 0;
+    let nextLaunchFrame = reduceMotion ? 150 : isMobile ? 75 : 48;
+
+    const renderFireworks = () => {
+      if (isHidden) {
+        animId = requestAnimationFrame(renderFireworks);
+        return;
+      }
+
+      frame++;
+      ctx.clearRect(0, 0, width, height);
+
+      // Periodic launches
+      if (frame >= nextLaunchFrame) {
+        launchRocket();
+        if (!reduceMotion && !isMobile && Math.random() < 0.28) {
+          launchRocket();
+        }
+        nextLaunchFrame =
+          frame + (reduceMotion ? 150 + Math.random() * 80 : isMobile ? 65 + Math.random() * 55 : 42 + Math.random() * 46);
+      }
+
+      // Chinese New Year rising golden/crimson lantern embers
+      if (isCNY && !reduceMotion) {
+        for (let i = 0; i < lanternEmbers.length; i++) {
+          const e = lanternEmbers[i];
+          e.y -= e.speedY;
+          e.x += Math.sin(frame * e.swaySpeed + e.swayPhase) * 0.35;
+          if (e.y < -12) {
+            e.y = height + 12;
+            e.x = Math.random() * width;
+          }
+          const glow = ctx.createRadialGradient(e.x, e.y, 0, e.x, e.y, e.r * 3.5);
+          glow.addColorStop(0, e.color === "#fbbf24" ? `rgba(251, 191, 36, ${e.alpha})` : `rgba(239, 68, 68, ${e.alpha})`);
+          glow.addColorStop(1, "rgba(0, 0, 0, 0)");
+          ctx.fillStyle = glow;
+          ctx.beginPath();
+          ctx.arc(e.x, e.y, e.r * 3.5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      // Update & draw rising rockets
+      for (let i = rockets.length - 1; i >= 0; i--) {
+        const r = rockets[i];
+        r.trail.push({ x: r.x, y: r.y });
+        if (r.trail.length > 9) r.trail.shift();
+
+        r.x += r.vx;
+        r.y += r.vy;
+        r.vy += 0.08;
+
+        for (let t = 0; t < r.trail.length; t++) {
+          const pt = r.trail[t];
+          const ratio = (t + 1) / r.trail.length;
+          ctx.fillStyle = r.color;
+          ctx.globalAlpha = ratio * 0.55;
+          ctx.beginPath();
+          ctx.arc(pt.x, pt.y, 1.1 + ratio * 1.4, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+
+        ctx.fillStyle = "#ffffff";
+        ctx.beginPath();
+        ctx.arc(r.x, r.y, 2.1, 0, Math.PI * 2);
+        ctx.fill();
+
+        if (r.vy >= 0 || r.y <= r.targetY) {
+          explodeRocket(r);
+          rockets.splice(i, 1);
+        }
+      }
+
+      // Draw burst halo flashes
+      for (let i = flashes.length - 1; i >= 0; i--) {
+        const fl = flashes[i];
+        fl.alpha -= 0.032;
+        fl.r += 2.2;
+        if (fl.alpha <= 0) {
+          flashes.splice(i, 1);
+          continue;
+        }
+        const grad = ctx.createRadialGradient(fl.x, fl.y, 0, fl.x, fl.y, fl.r);
+        grad.addColorStop(0, fl.color);
+        grad.addColorStop(1, "rgba(0,0,0,0)");
+        ctx.save();
+        ctx.globalAlpha = fl.alpha;
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(fl.x, fl.y, fl.r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // Update & draw firework sparks
+      for (let i = sparks.length - 1; i >= 0; i--) {
+        const s = sparks[i];
+        s.prevX = s.x;
+        s.prevY = s.y;
+        s.vx *= s.drag;
+        s.vy *= s.drag;
+        s.vy += s.gravity;
+        s.x += s.vx;
+        s.y += s.vy;
+        s.alpha -= s.decay;
+
+        if (s.alpha <= 0.02) {
+          sparks.splice(i, 1);
+          continue;
+        }
+
+        const flicker = s.twinkle && frame % 4 < 2 ? 0.45 : 1;
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, s.alpha * flicker);
+        ctx.strokeStyle = s.color;
+        ctx.lineWidth = s.r;
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.moveTo(s.prevX, s.prevY);
+        ctx.lineTo(s.x, s.y);
+        ctx.stroke();
+
+        ctx.fillStyle = "#ffffff";
+        ctx.globalAlpha = Math.max(0, s.alpha * 0.7 * flicker);
+        ctx.beginPath();
+        ctx.arc(s.x, s.y, Math.max(0.6, s.r * 0.45), 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      animId = requestAnimationFrame(renderFireworks);
+    };
+
+    animId = requestAnimationFrame(renderFireworks);
+
+    return () => {
+      cancelAnimationFrame(animId);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+      window.removeEventListener("resize", resize);
+      window.removeEventListener("click", onDesktopClick);
+    };
+  }, [activeEffect, reduceMotion]);
+
+  if (!activeEffect) return null;
+
+  return (
+    <canvas
+      ref={canvasRef}
+      aria-hidden="true"
+      data-seasonal-effect={activeEffect}
+      className="pointer-events-none fixed inset-0 z-[950]"
+      style={{ touchAction: "none" }}
+    />
+  );
+}
