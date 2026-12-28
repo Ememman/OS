@@ -21,7 +21,23 @@ import {
   GIconThunderbolt,
   GIconRotateLeft,
   GIconTrash,
+  GIconPalette,
 } from "../icons/GravityIcons";
+import {
+  CHAT_THEME_PRESETS,
+  DEFAULT_CUSTOM_CHAT_THEME,
+  getChatThemeDefaultEmoji,
+  loadCustomChatTheme,
+  resolveChatThemeStyle,
+  saveCustomChatTheme,
+  type ChatPatternType,
+  type CustomChatThemeConfig,
+} from "../../lib/chatThemes";
+import {
+  PREMIUM_QUICK_EMOJIS,
+  PremiumEmoji,
+  isPremiumEmojiText,
+} from "../ui/PremiumEmoji";
 import { getSocket, getCachedChatInit } from "../../lib/socket";
 import { getChatSession, touchChatActivity, saveChatName, getLastReadChatTs, setLastReadChatTs } from "../../lib/chatSession";
 import { getStoredSession, saveStoredSession, sessionFetch, useSession } from "../../lib/session";
@@ -48,72 +64,14 @@ const CHAT_CHANNELS = [
 
 type ChatChannelId = (typeof CHAT_CHANNELS)[number]["id"];
 
-const BG_OPTIONS = [
-  {
-    id: "ink",
-    label: "Midnight Dark",
-    desc: "Deep OLED night mode",
-    swatch: "#0d1117",
-    border: "border-slate-700",
-    defaultEmoji: "👍",
-  },
-  {
-    id: "action",
-    label: "Evening Slate",
-    desc: "Manga ink & dark graphite tone",
-    swatch: "#151d28",
-    border: "border-slate-600",
-    defaultEmoji: "🔥",
-  },
-  {
-    id: "halftone",
-    label: "Soft Paper",
-    desc: "Vintage newsprint halftone texture",
-    swatch: "#f4f1ea",
-    border: "border-stone-400/50",
-    defaultEmoji: "☕",
-  },
-  {
-    id: "notebook",
-    label: "Notebook",
-    desc: "Lined legal blue rules",
-    swatch: "#f4f8fc",
-    border: "border-sky-300/60",
-    defaultEmoji: "💙",
-  },
-  {
-    id: "plain",
-    label: "Warm Neutral",
-    desc: "Creamy editorial paper tone",
-    swatch: "#f5f0e6",
-    border: "border-stone-300/60",
-    defaultEmoji: "❤️",
-  },
-];
-
-const QUICK_EMOJI_CHOICES = [
-  "👍",
-  "❤️",
-  "🔥",
-  "😂",
-  "🚀",
-  "🎉",
-  "☕",
-  "💙",
-  "🙌",
-  "💯",
-  "⚡",
-  "👋",
-];
+const BG_OPTIONS = CHAT_THEME_PRESETS;
 
 function getThemeDefaultEmoji(themeId: string): string {
-  return BG_OPTIONS.find((o) => o.id === themeId)?.defaultEmoji || "👍";
+  return getChatThemeDefaultEmoji(themeId);
 }
 
 function isSingleQuickEmoji(text: string): boolean {
-  const trimmed = (text || "").trim();
-  if (!trimmed || trimmed.length > 8) return false;
-  return QUICK_EMOJI_CHOICES.includes(trimmed);
+  return isPremiumEmojiText(text);
 }
 
 const CHAT_REACTIONS = [
@@ -173,14 +131,8 @@ function normalizeReactions(raw: Record<string, number> | undefined): Record<str
   return normalized;
 }
 
-function ReactionIcon({ emo, size = 12 }: { emo: string; size?: number }) {
-  if (emo === "❤️" || emo === "heart") return <GIconHeart size={size} className="text-rose-500" />;
-  if (emo === "👍" || emo === "thumbsup") return <GIconThumbsUp size={size} className="text-sky-400" />;
-  if (emo === "🔥" || emo === "flame") return <GIconFlame size={size} className="text-orange-500" />;
-  if (emo === "🚀" || emo === "rocket") return <GIconRocket size={size} className="text-purple-400" />;
-  if (emo === "⚡" || emo === "zap") return <GIconThunderbolt size={size} className="text-yellow-400" />;
-  if (emo === "smile" || emo === "😂") return <GIconSmile size={size} className="text-amber-400" />;
-  return <GIconSmile size={size} className="text-amber-400" />;
+function ReactionIcon({ emo, size = 14 }: { emo: string; size?: number }) {
+  return <PremiumEmoji emoji={emo} size={size} />;
 }
 
 const ACK_TIMEOUT_MS = 6000;
@@ -212,19 +164,36 @@ function nameColor(name: string) {
 function BgPicker({
   current,
   quickEmoji,
+  customTheme,
   onPick,
+  onUpdateCustom,
   onPickEmoji,
   onClose,
 }: {
   current: string;
   quickEmoji: string;
+  customTheme: CustomChatThemeConfig;
   onPick: (id: string) => void;
+  onUpdateCustom: (next: CustomChatThemeConfig) => void;
   onPickEmoji: (emoji: string) => void;
   onClose: () => void;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const { systemSounds } = useOS();
+  const [tab, setTab] = useState<"presets" | "custom">(current === "custom" ? "custom" : "presets");
   useOutsideClick(ref, onClose);
+
+  const darkPresets = BG_OPTIONS.filter((o) => o.mode === "dark");
+  const lightPresets = BG_OPTIONS.filter((o) => o.mode === "light");
+
+  const updateCustomField = <K extends keyof CustomChatThemeConfig>(
+    key: K,
+    value: CustomChatThemeConfig[K]
+  ) => {
+    const next = { ...customTheme, [key]: value };
+    onUpdateCustom(next);
+    if (current !== "custom") onPick("custom");
+  };
 
   return (
     <motion.div
@@ -235,13 +204,13 @@ function BgPicker({
       transition={{ type: "spring", stiffness: 450, damping: 28 }}
       role="group"
       aria-label="Chat color theme and quick emoji"
-      className="absolute top-full right-0 mt-2 w-72 sm:w-80 z-[1300] bg-[#101524]/95 backdrop-blur-2xl rounded-2xl p-3 border border-white/15 shadow-[0_20px_50px_rgba(0,0,0,0.7)] text-white select-none"
+      className="absolute top-full right-0 mt-2 w-80 sm:w-[340px] max-h-[78vh] overflow-y-auto thin-scroll z-[1300] bg-[#101524]/96 backdrop-blur-2xl rounded-2xl p-3 border border-white/15 shadow-[0_20px_50px_rgba(0,0,0,0.75)] text-white select-none"
       onClick={(e) => e.stopPropagation()}
     >
       <div className="flex items-center justify-between pb-2 mb-2 border-b border-white/10">
         <div className="flex items-center gap-1.5">
-          <GIconSliders size={13} className="text-accent" />
-          <span className="text-xs font-semibold text-white/90">Theme &amp; Quick Emoji</span>
+          <GIconPalette size={13} className="text-accent" />
+          <span className="text-xs font-semibold text-white/95">Chat Themes &amp; Emoji</span>
         </div>
         <button
           type="button"
@@ -253,87 +222,304 @@ function BgPicker({
         </button>
       </div>
 
-      <div className="space-y-1">
-        {BG_OPTIONS.map((o) => {
-          const isSelected = current === o.id;
-          return (
-            <motion.button
-              key={o.id}
-              type="button"
-              whileHover={{ x: 2 }}
-              whileTap={{ scale: 0.98 }}
-              onClick={() => {
-                if (systemSounds) soundFx.playClick();
-                onPick(o.id);
-              }}
-              aria-pressed={isSelected}
-              className={`w-full flex items-center gap-2.5 p-2 rounded-xl transition-all cursor-pointer text-left ${
-                isSelected
-                  ? "bg-white/12 border border-white/20 shadow-sm"
-                  : "hover:bg-white/5 border border-transparent"
-              }`}
-            >
-              <div
-                className={`w-7 h-7 rounded-lg border ${o.border} shadow-sm shrink-0 flex items-center justify-center`}
-                style={{ background: o.swatch }}
-              >
-                {isSelected && (
-                  <span
-                    className={`w-2 h-2 rounded-full ${
-                      o.id === "ink" || o.id === "action" ? "bg-white" : "bg-black"
-                    }`}
-                  />
-                )}
-              </div>
-
-              <div className="flex-1 min-w-0">
-                <div className="text-xs font-medium text-white/95 flex items-center justify-between gap-1">
-                  <span className="truncate">{o.label}</span>
-                  <span className="flex items-center gap-1 shrink-0">
-                    <span className="text-sm leading-none" title={`Theme emoji: ${o.defaultEmoji}`}>
-                      {o.defaultEmoji}
-                    </span>
-                    {isSelected && <GIconCheck size={12} className="text-accent shrink-0" />}
-                  </span>
-                </div>
-                <div className="text-[10px] text-white/50 truncate leading-tight mt-0.5">
-                  {o.desc}
-                </div>
-              </div>
-            </motion.button>
-          );
-        })}
+      <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-white/5 border border-white/10 mb-2.5">
+        <button
+          type="button"
+          onClick={() => {
+            if (systemSounds) soundFx.playClick();
+            setTab("presets");
+          }}
+          className={`py-1.5 rounded-lg text-[11px] font-semibold transition cursor-pointer ${
+            tab === "presets"
+              ? "bg-accent text-accent-contrast shadow-sm"
+              : "text-white/65 hover:text-white hover:bg-white/5"
+          }`}
+        >
+          Presets ({BG_OPTIONS.length})
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            if (systemSounds) soundFx.playClick();
+            setTab("custom");
+            if (current !== "custom") onPick("custom");
+          }}
+          className={`py-1.5 rounded-lg text-[11px] font-semibold transition cursor-pointer flex items-center justify-center gap-1 ${
+            tab === "custom"
+              ? "bg-accent text-accent-contrast shadow-sm"
+              : "text-white/65 hover:text-white hover:bg-white/5"
+          }`}
+        >
+          <GIconSliders size={11} />
+          <span>Custom Theme</span>
+        </button>
       </div>
+
+      {tab === "presets" ? (
+        <div className="space-y-2.5">
+          <div>
+            <div className="text-[10px] font-semibold uppercase tracking-wider text-white/45 px-1 mb-1">
+              Dark Themes
+            </div>
+            <div className="space-y-1">
+              {darkPresets.map((o) => {
+                const isSelected = current === o.id;
+                return (
+                  <motion.button
+                    key={o.id}
+                    type="button"
+                    whileHover={{ x: 2 }}
+                    whileTap={{ scale: 0.98 }}
+                    onClick={() => {
+                      if (systemSounds) soundFx.playClick();
+                      onPick(o.id);
+                    }}
+                    aria-pressed={isSelected}
+                    className={`w-full flex items-center gap-2.5 p-1.5 rounded-xl transition-all cursor-pointer text-left ${
+                      isSelected
+                        ? "bg-white/12 border border-white/25 shadow-sm"
+                        : "hover:bg-white/5 border border-transparent"
+                    }`}
+                  >
+                    <div
+                      className={`w-7 h-7 rounded-lg border ${o.border} shadow-sm shrink-0 flex items-center justify-center relative overflow-hidden`}
+                      style={{ background: o.swatch }}
+                    >
+                      <span
+                        className="w-2.5 h-2.5 rounded-full ring-1 ring-white/40"
+                        style={{ background: o.accentSwatch }}
+                      />
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <div className="text-xs font-medium text-white/95 flex items-center justify-between gap-1">
+                        <span className="truncate">{o.label}</span>
+                        <span className="flex items-center gap-1.5 shrink-0">
+                          <PremiumEmoji emoji={o.defaultEmoji} size={15} />
+                          {isSelected && <GIconCheck size={12} className="text-accent shrink-0" />}
+                        </span>
+                      </div>
+                      <div className="text-[10px] text-white/50 truncate leading-tight mt-0.5">
+                        {o.desc}
+                      </div>
+                    </div>
+                  </motion.button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div>
+            <div className="text-[10px] font-semibold uppercase tracking-wider text-white/45 px-1 mb-1">
+              Light Themes
+            </div>
+            <div className="space-y-1">
+              {lightPresets.map((o) => {
+                const isSelected = current === o.id;
+                return (
+                  <motion.button
+                    key={o.id}
+                    type="button"
+                    whileHover={{ x: 2 }}
+                    whileTap={{ scale: 0.98 }}
+                    onClick={() => {
+                      if (systemSounds) soundFx.playClick();
+                      onPick(o.id);
+                    }}
+                    aria-pressed={isSelected}
+                    className={`w-full flex items-center gap-2.5 p-1.5 rounded-xl transition-all cursor-pointer text-left ${
+                      isSelected
+                        ? "bg-white/12 border border-white/25 shadow-sm"
+                        : "hover:bg-white/5 border border-transparent"
+                    }`}
+                  >
+                    <div
+                      className={`w-7 h-7 rounded-lg border ${o.border} shadow-sm shrink-0 flex items-center justify-center relative overflow-hidden`}
+                      style={{ background: o.swatch }}
+                    >
+                      <span
+                        className="w-2.5 h-2.5 rounded-full ring-1 ring-black/20"
+                        style={{ background: o.accentSwatch }}
+                      />
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <div className="text-xs font-medium text-white/95 flex items-center justify-between gap-1">
+                        <span className="truncate">{o.label}</span>
+                        <span className="flex items-center gap-1.5 shrink-0">
+                          <PremiumEmoji emoji={o.defaultEmoji} size={15} />
+                          {isSelected && <GIconCheck size={12} className="text-accent shrink-0" />}
+                        </span>
+                      </div>
+                      <div className="text-[10px] text-white/50 truncate leading-tight mt-0.5">
+                        {o.desc}
+                      </div>
+                    </div>
+                  </motion.button>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      ) : (
+        <div className="space-y-3 p-1">
+          <div className="grid grid-cols-2 gap-2">
+            <label className="flex flex-col gap-1 text-[10px] text-white/65">
+              <span>Background</span>
+              <div className="flex items-center gap-1.5 bg-white/5 border border-white/10 rounded-lg px-2 py-1">
+                <input
+                  type="color"
+                  value={customTheme.bg}
+                  onChange={(e) => updateCustomField("bg", e.target.value)}
+                  className="w-5 h-5 rounded cursor-pointer bg-transparent border-0 p-0"
+                />
+                <span className="font-mono text-[10px] text-white/85 uppercase">{customTheme.bg}</span>
+              </div>
+            </label>
+
+            <label className="flex flex-col gap-1 text-[10px] text-white/65">
+              <span>Accent &amp; Bubbles</span>
+              <div className="flex items-center gap-1.5 bg-white/5 border border-white/10 rounded-lg px-2 py-1">
+                <input
+                  type="color"
+                  value={customTheme.accent}
+                  onChange={(e) => updateCustomField("accent", e.target.value)}
+                  className="w-5 h-5 rounded cursor-pointer bg-transparent border-0 p-0"
+                />
+                <span className="font-mono text-[10px] text-white/85 uppercase">{customTheme.accent}</span>
+              </div>
+            </label>
+          </div>
+
+          <div className="flex items-center justify-between gap-2 bg-white/5 border border-white/10 rounded-xl px-2.5 py-2">
+            <label className="flex items-center gap-2 text-[11px] text-white/85 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={customTheme.useGradient}
+                onChange={(e) => updateCustomField("useGradient", e.target.checked)}
+                className="accent-accent rounded cursor-pointer"
+              />
+              <span>Gradient blend</span>
+            </label>
+            {customTheme.useGradient && (
+              <div className="flex items-center gap-1.5">
+                <input
+                  type="color"
+                  value={customTheme.bgEnd}
+                  onChange={(e) => updateCustomField("bgEnd", e.target.value)}
+                  className="w-5 h-5 rounded cursor-pointer bg-transparent border-0 p-0"
+                />
+                <span className="font-mono text-[10px] text-white/75 uppercase">{customTheme.bgEnd}</span>
+              </div>
+            )}
+          </div>
+
+          <div>
+            <div className="text-[10px] text-white/60 mb-1">Background Pattern</div>
+            <div className="grid grid-cols-4 gap-1">
+              {(["none", "dots", "grid", "lines"] as ChatPatternType[]).map((pat) => (
+                <button
+                  key={pat}
+                  type="button"
+                  onClick={() => updateCustomField("pattern", pat)}
+                  className={`py-1 rounded-lg text-[10px] font-medium capitalize transition cursor-pointer ${
+                    customTheme.pattern === pat
+                      ? "bg-accent text-accent-contrast"
+                      : "bg-white/5 text-white/65 hover:bg-white/10 hover:text-white"
+                  }`}
+                >
+                  {pat}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div>
+            <div className="text-[10px] text-white/60 mb-1">Text Contrast Mode</div>
+            <div className="grid grid-cols-3 gap-1">
+              {(["auto", "light", "dark"] as const).map((mode) => (
+                <button
+                  key={mode}
+                  type="button"
+                  onClick={() => updateCustomField("surfaceMode", mode)}
+                  className={`py-1 rounded-lg text-[10px] font-medium capitalize transition cursor-pointer ${
+                    customTheme.surfaceMode === mode
+                      ? "bg-accent text-accent-contrast"
+                      : "bg-white/5 text-white/65 hover:bg-white/10 hover:text-white"
+                  }`}
+                >
+                  {mode}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div>
+            <div className="text-[10px] text-white/60 mb-1">Custom Wallpaper URL (optional)</div>
+            <div className="flex items-center gap-1.5">
+              <input
+                type="url"
+                value={customTheme.bgImageUrl}
+                onChange={(e) => updateCustomField("bgImageUrl", e.target.value)}
+                placeholder="https://images.unsplash.com/..."
+                className="flex-1 min-w-0 bg-white/5 border border-white/10 rounded-lg px-2 py-1.5 text-[11px] text-white placeholder-white/35 outline-none focus:border-accent"
+              />
+              {customTheme.bgImageUrl && (
+                <button
+                  type="button"
+                  onClick={() => updateCustomField("bgImageUrl", "")}
+                  className="p-1.5 rounded-lg bg-white/5 hover:bg-white/15 text-white/60 hover:text-white cursor-pointer"
+                  title="Clear image URL"
+                >
+                  <GIconClose size={11} />
+                </button>
+              )}
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => {
+              onUpdateCustom(DEFAULT_CUSTOM_CHAT_THEME);
+              onPick("custom");
+            }}
+            className="w-full py-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-[10px] text-white/70 hover:text-white transition cursor-pointer"
+          >
+            Reset Custom Theme
+          </button>
+        </div>
+      )}
 
       <div className="mt-2.5 pt-2.5 border-t border-white/10">
         <div className="flex items-center justify-between mb-1.5 px-0.5">
           <span className="text-[10px] font-semibold uppercase tracking-wider text-white/55">
             Quick Emoji Button
           </span>
-          <span className="text-[10px] font-mono text-white/45">Active: {quickEmoji}</span>
+          <span className="inline-flex items-center gap-1 text-[10px] font-mono text-white/50">
+            Active: <PremiumEmoji emoji={quickEmoji} size={14} />
+          </span>
         </div>
         <div className="grid grid-cols-6 gap-1">
-          {QUICK_EMOJI_CHOICES.map((emo) => {
-            const active = quickEmoji === emo;
+          {PREMIUM_QUICK_EMOJIS.map((item) => {
+            const active = quickEmoji === item.unicode;
             return (
               <motion.button
-                key={emo}
+                key={item.key}
                 type="button"
                 whileHover={{ scale: 1.14 }}
                 whileTap={{ scale: 0.9 }}
                 onClick={() => {
                   if (systemSounds) soundFx.playPop();
-                  onPickEmoji(emo);
+                  onPickEmoji(item.unicode);
                 }}
-                aria-label={`Set quick emoji to ${emo}`}
+                aria-label={`Set quick emoji to ${item.label}`}
+                title={item.label}
                 aria-pressed={active}
-                className={`h-8 rounded-lg flex items-center justify-center text-base leading-none transition cursor-pointer ${
+                className={`h-8 rounded-lg flex items-center justify-center transition cursor-pointer ${
                   active
                     ? "bg-accent/25 border border-accent/60 ring-1 ring-accent/40 shadow-sm"
                     : "bg-white/5 hover:bg-white/12 border border-transparent"
                 }`}
               >
-                {emo}
+                <PremiumEmoji emoji={item.unicode} size={18} />
               </motion.button>
             );
           })}
@@ -459,6 +645,15 @@ export default function Chats() {
   const [typingName, setTypingName] = useState<string | null>(null);
   const [bgPickerOpen, setBgPickerOpen] = useState(false);
   const [emojiPickerOpen, setEmojiPickerOpen] = useState(false);
+  const [customTheme, setCustomTheme] = useState<CustomChatThemeConfig>(() => loadCustomChatTheme());
+  const { style: themeStyle, isLight: isLightTheme } = useMemo(
+    () => resolveChatThemeStyle(chatBg, customTheme),
+    [chatBg, customTheme]
+  );
+  const handleUpdateCustomTheme = useCallback((next: CustomChatThemeConfig) => {
+    setCustomTheme(next);
+    saveCustomChatTheme(next);
+  }, []);
   const [quickEmoji, setQuickEmoji] = useState<string>(() => {
     try {
       const saved = localStorage.getItem("os_chat_quick_emoji");
@@ -1302,9 +1497,15 @@ export default function Chats() {
     notify("Chat Exported", "Downloaded conversation transcript.", "success");
   };
 
+  const adminBadgeClass = isLightTheme
+    ? "px-1.5 py-0.2 rounded bg-amber-100 text-amber-800 border border-amber-400/70 text-[9px] font-mono font-bold uppercase tracking-wider shrink-0"
+    : "px-1.5 py-0.2 rounded bg-amber-500/20 text-amber-300 border border-amber-400/35 text-[9px] font-mono font-bold uppercase tracking-wider shrink-0";
+
   return (
     <div
       data-chat-bg={chatBg}
+      data-chat-light={isLightTheme ? "true" : "false"}
+      style={themeStyle}
       className={`flex flex-col h-full chat-surface chat-theme--${chatBg} relative select-none`}
     >
       <div className="chat-topbar chat-header flex items-center justify-between px-3.5 py-2.5 border-b border-[var(--chat-border)] bg-[var(--chat-panel)] gap-2 shrink-0 sticky top-0 z-20 shadow-sm">
@@ -1313,10 +1514,12 @@ export default function Chats() {
           <span
             className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-medium border ${
               connected
-                ? "bg-accent/15 text-accent border-accent/30"
+                ? "bg-[var(--chat-accent)]/15 text-[var(--chat-accent)] border-[var(--chat-accent)]/35"
                 : connecting
-                ? "bg-amber-500/15 text-amber-300 border-amber-500/30 animate-pulse"
-                : "bg-white/10 text-white/50 border-white/15"
+                ? isLightTheme
+                  ? "bg-amber-100 text-amber-800 border-amber-400/60 animate-pulse"
+                  : "bg-amber-500/15 text-amber-300 border-amber-500/30 animate-pulse"
+                : "bg-[var(--chat-bg)] text-[var(--chat-muted)] border-[var(--chat-border)]"
             }`}
           >
             {connected ? "Active" : connecting ? "Connecting…" : "Offline"}
@@ -1473,7 +1676,9 @@ export default function Chats() {
                 <BgPicker
                   current={chatBg}
                   quickEmoji={quickEmoji}
+                  customTheme={customTheme}
                   onPick={handleThemePick}
+                  onUpdateCustom={handleUpdateCustomTheme}
                   onPickEmoji={handleQuickEmojiPick}
                   onClose={() => setBgPickerOpen(false)}
                 />
@@ -1521,7 +1726,7 @@ export default function Chats() {
         </div>
       )}
 
-      <div className="flex items-center gap-1.5 px-3 sm:px-4 py-1.5 border-b border-white/10 bg-black/20 overflow-x-auto no-scrollbar shrink-0">
+      <div className="flex items-center gap-1.5 px-3 sm:px-4 py-1.5 border-b border-[var(--chat-border)] bg-[var(--chat-panel)] overflow-x-auto no-scrollbar shrink-0">
         {CHAT_CHANNELS.map((ch) => {
           const count = messages.filter((m) => (m.channel || "general") === ch.id && !m.removed).length;
           const active = activeChannel === ch.id;
@@ -1533,13 +1738,19 @@ export default function Chats() {
               title={ch.desc}
               className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-medium whitespace-nowrap transition cursor-pointer border ${
                 active
-                  ? "bg-accent/20 text-accent border-accent/35"
-                  : "bg-white/[0.03] text-white/60 border-white/5 hover:bg-white/10 hover:text-white"
+                  ? "bg-[var(--chat-accent)]/15 text-[var(--chat-accent)] border-[var(--chat-accent)]/40 font-semibold"
+                  : "bg-[var(--chat-bg)]/70 text-[var(--chat-muted)] border-[var(--chat-border)] hover:text-[var(--chat-text)] hover:border-[var(--chat-accent)]/35"
               }`}
             >
               <span>{ch.label}</span>
               {count > 0 && (
-                <span className="text-[9px] font-mono px-1.5 py-0.2 rounded-full bg-white/10 text-white/70">
+                <span
+                  className={`text-[9px] font-mono px-1.5 py-0.2 rounded-full ${
+                    active
+                      ? "bg-[var(--chat-accent)]/20 text-[var(--chat-accent)]"
+                      : "bg-[var(--chat-panel)] text-[var(--chat-muted)] border border-[var(--chat-border)]"
+                  }`}
+                >
                   {count}
                 </span>
               )}
@@ -1644,11 +1855,11 @@ export default function Chats() {
             <div key={m.id || m.tempId} className={`w-full flex flex-col ${rowSpacingClass}`}>
               {isNewDay && (
                 <div className="w-full my-3 sm:my-3.5 flex items-center justify-center select-none" role="separator">
-                  <div className="h-px flex-1 bg-white/10" />
-                  <span className="px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-white/5 border border-white/10 text-[var(--chat-muted)] mx-2.5 shadow-xs">
+                  <div className="h-px flex-1 bg-[var(--chat-border)]" />
+                  <span className="px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-[var(--chat-panel)] border border-[var(--chat-border)] text-[var(--chat-muted)] mx-2.5 shadow-xs">
                     {msgDateInfo.dateLabel}
                   </span>
-                  <div className="h-px flex-1 bg-white/10" />
+                  <div className="h-px flex-1 bg-[var(--chat-border)]" />
                 </div>
               )}
 
@@ -1682,7 +1893,7 @@ export default function Chats() {
                       {isSelf ? (isOwner ? formatUsername(m.name || ADMIN_DISPLAY_NAME) : "You") : formatUsername(m.name)}
                     </span>
                     {m.isOwner && (
-                      <span className="px-1.5 py-0.2 rounded bg-amber-500/20 text-amber-300 border border-amber-400/35 text-[9px] font-mono font-bold uppercase tracking-wider">
+                      <span className={adminBadgeClass}>
                         Admin
                       </span>
                     )}
@@ -1710,10 +1921,10 @@ export default function Chats() {
                     return (
                       <div className={`max-w-[84%] sm:max-w-[74%] mb-1 ${isSelf ? "pr-[38px]" : "pl-[38px]"}`}>
                         <div
-                          className="text-[11px] px-2.5 py-1.5 rounded-xl border border-dashed border-white/15 bg-white/[0.03] text-white/45 flex items-center gap-1.5 max-w-full select-none text-left"
+                          className="text-[11px] px-2.5 py-1.5 rounded-xl border border-dashed border-[var(--chat-border)] bg-[var(--chat-panel)]/75 text-[var(--chat-muted)] flex items-center gap-1.5 max-w-full select-none text-left"
                           title="This message was removed"
                         >
-                          <GIconRotateLeft size={11} className="opacity-50 shrink-0" />
+                          <GIconRotateLeft size={11} className="opacity-70 shrink-0" />
                           <span className="italic truncate">Removed message</span>
                         </div>
                       </div>
@@ -1758,11 +1969,7 @@ export default function Chats() {
 
                   {m.removed ? (
                     <div
-                      className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-2xl text-xs sm:text-[13px] border border-dashed select-none transition-all text-left ${
-                        isSelf
-                          ? "bg-white/[0.04] text-white/45 border-white/20"
-                          : "bg-white/[0.02] text-white/45 border-white/15"
-                      }`}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-2xl text-xs sm:text-[13px] border border-dashed select-none transition-all text-left bg-[var(--chat-panel)]/75 text-[var(--chat-muted)] border-[var(--chat-border)]"
                     >
                       <span className="italic">
                         {isSelf ? "You removed a message" : `${formatUsername(m.name)} removed a message`}
@@ -1842,7 +2049,6 @@ export default function Chats() {
                               </span>
                             )}
                             {CHAT_REACTIONS.map((r, rIdx) => {
-                              const IconComp = r.Icon;
                               const isMyCurrentReaction = myReactionOnMsg === r.id;
                               const isDisabled = hasAlreadyReacted && !isMyCurrentReaction;
 
@@ -1882,7 +2088,7 @@ export default function Chats() {
                                       : `React with ${r.label}`
                                   }
                                 >
-                                  <IconComp size={16} className={isMyCurrentReaction ? "text-accent" : r.color} />
+                                  <PremiumEmoji emoji={r.id} size={18} />
                                   <span className="absolute -top-7 opacity-0 group-hover/emo:opacity-100 transition-opacity bg-black/90 text-[10px] text-white font-medium px-1.5 py-0.5 rounded shadow pointer-events-none whitespace-nowrap">
                                     {isMyCurrentReaction ? `Remove ${r.label}` : isDisabled ? "Already reacted" : r.label}
                                   </span>
@@ -1918,7 +2124,6 @@ export default function Chats() {
                             const reactionDef =
                               CHAT_REACTIONS.find((r) => r.id === b.emoji || r.id === UNICODE_TO_KEY[b.emoji]) ||
                               CHAT_REACTIONS[0];
-                            const BurstIcon = reactionDef.Icon;
 
                             return (
                               <motion.div
@@ -1935,8 +2140,8 @@ export default function Chats() {
                                 className="absolute pointer-events-none z-50 flex items-center justify-center -top-2 left-1/2 -translate-x-1/2"
                               >
                                 <div className="relative flex items-center justify-center">
-                                  <div className={`w-11 h-11 rounded-full flex items-center justify-center bg-black/60 backdrop-blur-md shadow-2xl border border-white/25 ${reactionDef.color}`}>
-                                    <BurstIcon size={24} />
+                                  <div className="w-11 h-11 rounded-full flex items-center justify-center bg-black/60 backdrop-blur-md shadow-2xl border border-white/25">
+                                    <PremiumEmoji emoji={reactionDef.id} size={26} />
                                   </div>
                                   <div className="absolute inset-0 rounded-full bg-accent/40 blur-md animate-ping" />
                                 </div>
@@ -1980,7 +2185,9 @@ export default function Chats() {
                         title="Hold on mobile or double-click to react"
                       >
                         {isSingleQuickEmoji(m.text) ? (
-                          <span className="inline-block drop-shadow-sm">{m.text.trim()}</span>
+                          <span className="inline-flex items-center justify-center drop-shadow-md">
+                            <PremiumEmoji emoji={m.text.trim()} size={Math.round(38 * textScale)} />
+                          </span>
                         ) : (
                           <SafeChatMarkdown text={m.text} />
                         )}
@@ -2008,8 +2215,8 @@ export default function Chats() {
                           }}
                           className={`inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded-full border backdrop-blur-md shadow-sm transition cursor-pointer ${
                             isMyBadge
-                              ? "border-accent/80 bg-accent/20 text-accent font-semibold"
-                              : "border-white/15 bg-[#1b2438]/90 text-white/90 hover:border-accent/40"
+                              ? "border-[var(--chat-accent)]/70 bg-[var(--chat-accent)]/15 text-[var(--chat-accent)] font-semibold"
+                              : "border-[var(--chat-border)] bg-[var(--chat-panel)] text-[var(--chat-text)] hover:border-[var(--chat-accent)]/50"
                           }`}
                           title={`Reacted ${count} time(s). ${isMyBadge ? "(Your reaction)" : "Click to react!"}`}
                         >
@@ -2054,12 +2261,12 @@ export default function Chats() {
             >
               {typingName?.[0]?.toUpperCase() || "?"}
             </div>
-            <div className="bg-white/10 backdrop-blur-md rounded-2xl rounded-bl-[5px] px-3.5 py-2.5 flex items-center gap-1.5 border border-white/10 shadow-sm">
-              <span className="w-1.5 h-1.5 rounded-full bg-accent animate-bounce" style={{ animationDelay: "0ms" }} />
-              <span className="w-1.5 h-1.5 rounded-full bg-accent animate-bounce" style={{ animationDelay: "150ms" }} />
-              <span className="w-1.5 h-1.5 rounded-full bg-accent animate-bounce" style={{ animationDelay: "300ms" }} />
+            <div className="bg-[var(--chat-incoming)] backdrop-blur-md rounded-2xl rounded-bl-[5px] px-3.5 py-2.5 flex items-center gap-1.5 border border-[var(--chat-border)] shadow-sm">
+              <span className="w-1.5 h-1.5 rounded-full bg-[var(--chat-accent)] animate-bounce" style={{ animationDelay: "0ms" }} />
+              <span className="w-1.5 h-1.5 rounded-full bg-[var(--chat-accent)] animate-bounce" style={{ animationDelay: "150ms" }} />
+              <span className="w-1.5 h-1.5 rounded-full bg-[var(--chat-accent)] animate-bounce" style={{ animationDelay: "300ms" }} />
             </div>
-            <span className="text-[11px] text-white/40 pb-1 italic">{formatUsername(typingName)} is typing…</span>
+            <span className="text-[11px] text-[var(--chat-muted)] pb-1 italic">{formatUsername(typingName)} is typing…</span>
           </motion.div>
         )}
       </div>
@@ -2122,7 +2329,7 @@ export default function Chats() {
               type="button"
               onClick={() => setEditingName(false)}
               aria-label="Cancel editing"
-              className="chat-icon-button shrink-0 text-white/50 hover:text-white"
+              className="chat-icon-button shrink-0 text-[var(--chat-muted)] hover:text-[var(--chat-text)]"
               title="Cancel"
             >
               <GIconClose size={14} />
@@ -2134,7 +2341,7 @@ export default function Chats() {
               setDraftName(name);
               setEditingName(true);
             }}
-            className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-xs sm:text-sm text-[var(--chat-muted)] hover:text-[var(--chat-text)] hover:bg-white/5 transition cursor-pointer truncate"
+            className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-xs sm:text-sm text-[var(--chat-muted)] hover:text-[var(--chat-text)] hover:bg-[var(--chat-bg)] transition cursor-pointer truncate"
             title={`Click to change name (${name})`}
           >
             <GIconPencil size={13} className="shrink-0 text-[var(--chat-accent)]" />
@@ -2145,7 +2352,7 @@ export default function Chats() {
                 : formatUsername(name || "guest")}
             </span>
             {isOwner && (
-              <span className="px-1.5 py-0.2 rounded bg-amber-500/20 text-amber-300 border border-amber-400/35 text-[9px] font-mono font-bold uppercase tracking-wider shrink-0">
+              <span className={adminBadgeClass}>
                 Admin
               </span>
             )}
@@ -2243,24 +2450,26 @@ export default function Chats() {
                       </button>
                     </div>
                     <div className="grid grid-cols-6 gap-1">
-                      {QUICK_EMOJI_CHOICES.map((emo) => {
-                        const active = quickEmoji === emo;
+                      {PREMIUM_QUICK_EMOJIS.map((item) => {
+                        const active = quickEmoji === item.unicode;
                         return (
                           <button
-                            key={emo}
+                            key={item.key}
                             type="button"
                             onClick={() => {
-                              handleQuickEmojiPick(emo);
+                              handleQuickEmojiPick(item.unicode);
                               soundFx.playPop();
                               setEmojiPickerOpen(false);
                             }}
-                            className={`h-8 rounded-lg flex items-center justify-center text-base leading-none transition cursor-pointer ${
+                            title={item.label}
+                            aria-label={`Set quick emoji to ${item.label}`}
+                            className={`h-8 rounded-lg flex items-center justify-center transition cursor-pointer ${
                               active
                                 ? "bg-accent/25 border border-accent/60 ring-1 ring-accent/40"
                                 : "bg-white/5 hover:bg-white/15 border border-transparent"
                             }`}
                           >
-                            {emo}
+                            <PremiumEmoji emoji={item.unicode} size={18} />
                           </button>
                         );
                       })}
@@ -2304,11 +2513,11 @@ export default function Chats() {
                   soundFx.playClick();
                   setEmojiPickerOpen((o) => !o);
                 }}
-                className="inline-flex h-11 w-11 items-center justify-center rounded-xl bg-accent/15 hover:bg-accent/28 border border-accent/35 hover:border-accent/70 shadow-sm hover:shadow-md hover:shadow-accent/20 transition-colors cursor-pointer shrink-0 text-[21px] leading-none"
+                className="inline-flex h-11 w-11 items-center justify-center rounded-xl bg-[var(--chat-accent)]/15 hover:bg-[var(--chat-accent)]/25 border border-[var(--chat-accent)]/35 hover:border-[var(--chat-accent)]/70 shadow-sm hover:shadow-md transition-colors cursor-pointer shrink-0"
                 title={`Send ${quickEmoji} (Right-click or tap smile to change)`}
                 aria-label={`Send ${quickEmoji}`}
               >
-                <span className="select-none">{quickEmoji}</span>
+                <PremiumEmoji emoji={quickEmoji} size={23} />
               </motion.button>
             </div>
           ) : (

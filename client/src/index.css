@@ -161,6 +161,8 @@ body {
   --chat-send-text: #ffffff;
   background-color: var(--chat-bg);
   background-image: var(--chat-bg-pattern, none);
+  background-size: var(--chat-bg-size, auto);
+  background-position: center;
   color: var(--chat-text);
   font-family: "Inter", ui-sans-serif, system-ui, sans-serif;
   transition: background-color 0.25s ease, color 0.25s ease;
