@@ -826,6 +826,8 @@ export default function DesktopAppsGrid({ isMobile: isMobileProp }: DesktopAppsG
                 }`}
               >
                 <div
+                  data-snow-surface="icon"
+                  data-snow-id={`icon-${item.id}`}
                   className={`relative ${iconBoxSize} flex items-center justify-center transition-all duration-200 border ${
                     isTarget
                       ? "ring-2 ring-[#0091ff] border-[#0091ff] shadow-[0_0_22px_rgba(0,145,255,0.7)] scale-110 bg-[#0091ff]/20"
