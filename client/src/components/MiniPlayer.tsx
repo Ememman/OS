@@ -41,6 +41,8 @@ export default function MiniPlayer() {
     <div
       role="region"
       aria-label="Floating Music Player"
+      data-snow-surface="widget"
+      data-snow-id="mini-player"
       className={`fixed ${bottomClearance} left-1/2 -translate-x-1/2 z-[850] glass rounded-2xl border border-white/15 shadow-2xl pl-2.5 pr-2.5 py-2 flex items-center gap-2 sm:gap-2.5 backdrop-blur-xl transition-all duration-200 max-w-[calc(100vw-24px)] select-none`}
     >
       <button

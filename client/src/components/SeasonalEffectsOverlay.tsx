@@ -27,6 +27,22 @@ interface SnowDust {
   maxLife: number;
 }
 
+type SnowSurfaceKind = "widget" | "icon" | "dock";
+
+interface SnowLedge {
+  id: string;
+  kind: SnowSurfaceKind;
+  x: number;
+  y: number;
+  width: number;
+  elemHeight: number;
+  step: number;
+  cols: number;
+  target: Float32Array;
+  current: Float32Array;
+  visible: boolean;
+}
+
 interface FireworkRocket {
   x: number;
   y: number;
@@ -128,6 +144,36 @@ function buildTargetSnowbank(count: number): Float32Array {
   return arr;
 }
 
+function hashSeed(str: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < str.length; i++) {
+    h ^= str.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return (h >>> 0) / 4294967295;
+}
+
+function buildLedgeProfile(cols: number, kind: SnowSurfaceKind, seed: number): Float32Array {
+  const arr = new Float32Array(cols);
+  const phaseA = seed * Math.PI * 2;
+  const phaseB = (seed * 7.31) % (Math.PI * 2);
+
+  // Keep icon caps subtle so they never engorge or hide app icons
+  const basePeak = kind === "icon" ? 5.2 : kind === "dock" ? 6.2 : 10.5;
+  const waveAmp = kind === "icon" ? 1.4 : kind === "dock" ? 2.1 : 3.4;
+
+  for (let i = 0; i < cols; i++) {
+    const t = cols <= 1 ? 0.5 : i / (cols - 1);
+    // Smooth rounded taper at both ends to hug rounded corners naturally
+    const edgeTaper = Math.pow(Math.sin(t * Math.PI), kind === "icon" ? 0.65 : 0.48);
+    const wave =
+      Math.sin(t * Math.PI * (kind === "icon" ? 2.2 : 3.6) + phaseA) * waveAmp +
+      Math.cos(t * Math.PI * (kind === "icon" ? 4.4 : 7.2) + phaseB) * (waveAmp * 0.42);
+    arr[i] = Math.max(0, (basePeak + wave) * edgeTaper);
+  }
+  return arr;
+}
+
 export default function SeasonalEffectsOverlay() {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const seasonalEffectMode = useOS((s) => s.seasonalEffectMode);
@@ -197,6 +243,88 @@ export default function SeasonalEffectsOverlay() {
         currentBank[i] = targetBank[i] * 0.75;
       }
 
+      // Tracked snow ledges on widgets, desktop app icons, and bottom dock
+      const ledgeMap = new Map<string, SnowLedge>();
+
+      const isPointOccludedByWindow = (px: number, py: number, kind: SnowSurfaceKind): boolean => {
+        if (kind === "dock") return false;
+        const activeWins = useOS.getState().windows;
+        for (let i = 0; i < activeWins.length; i++) {
+          const w = activeWins[i];
+          if (w.minimized) continue;
+          if (w.maximized) return true;
+          if (px >= w.x && px <= w.x + w.w && py >= w.y && py <= w.y + w.h) {
+            return true;
+          }
+        }
+        return false;
+      };
+
+      const syncLedges = () => {
+        const nodes = document.querySelectorAll<HTMLElement>("[data-snow-surface]");
+        const seen = new Set<string>();
+
+        nodes.forEach((el, idx) => {
+          const rawKind = el.dataset.snowSurface;
+          if (rawKind !== "widget" && rawKind !== "icon" && rawKind !== "dock") return;
+          const kind: SnowSurfaceKind = rawKind;
+          const rect = el.getBoundingClientRect();
+
+          // Ignore collapsed, invisible, or offscreen elements
+          if (rect.width < 20 || rect.height < 20) return;
+          if (rect.bottom < 0 || rect.top > height || rect.right < 0 || rect.left > width) return;
+
+          const id = el.dataset.snowId || `${kind}-${idx}`;
+          seen.add(id);
+
+          // Inset slightly on rounded corners; icons get a tighter inset so snow stays crisp and never engorges them
+          const insetX = kind === "icon" ? Math.min(5, rect.width * 0.1) : Math.min(8, rect.width * 0.04);
+          const ledgeX = rect.left + insetX;
+          const ledgeW = Math.max(12, rect.width - insetX * 2);
+          const ledgeY = rect.top;
+          const step = kind === "icon" ? 4 : 5;
+          const cols = Math.max(6, Math.ceil(ledgeW / step) + 1);
+          const occluded = isPointOccludedByWindow(rect.left + rect.width * 0.5, rect.top + 4, kind);
+
+          const existing = ledgeMap.get(id);
+          if (existing && existing.cols === cols && existing.kind === kind) {
+            existing.x = ledgeX;
+            existing.y = ledgeY;
+            existing.width = ledgeW;
+            existing.elemHeight = rect.height;
+            existing.visible = !occluded;
+          } else {
+            const seed = hashSeed(id);
+            const target = buildLedgeProfile(cols, kind, seed);
+            const current = new Float32Array(cols);
+            for (let i = 0; i < cols; i++) {
+              current[i] = target[i] * 0.82;
+            }
+            ledgeMap.set(id, {
+              id,
+              kind,
+              x: ledgeX,
+              y: ledgeY,
+              width: ledgeW,
+              elemHeight: rect.height,
+              step,
+              cols,
+              target,
+              current,
+              visible: !occluded,
+            });
+          }
+        });
+
+        for (const key of ledgeMap.keys()) {
+          if (!seen.has(key)) ledgeMap.delete(key);
+        }
+      };
+
+      syncLedges();
+      const ledgeSyncInterval = window.setInterval(syncLedges, 260);
+      window.addEventListener("scroll", syncLedges, { capture: true, passive: true });
+
       const pointer = { x: -9999, y: -9999, prevX: -9999, prevY: -9999, active: false };
 
       const onResizeSnow = () => {
@@ -211,6 +339,7 @@ export default function SeasonalEffectsOverlay() {
         bankCols = nextCols;
         targetBank = nextTarget;
         currentBank = nextCurrent;
+        syncLedges();
       };
 
       const onPointerMove = (e: PointerEvent) => {
@@ -275,13 +404,65 @@ export default function SeasonalEffectsOverlay() {
           }
         }
 
-        // Gently re-accumulate snowbank over time as snow falls
+        // 1b. Erase snow stuck on widgets, icons, and dock where cursor points/sweeps
+        if (pointer.active) {
+          ledgeMap.forEach((ledge) => {
+            if (!ledge.visible) return;
+            const eraseR = ledge.kind === "icon" ? 42 : 58;
+            if (
+              pointer.x < ledge.x - eraseR ||
+              pointer.x > ledge.x + ledge.width + eraseR ||
+              pointer.y < ledge.y - eraseR - 14 ||
+              pointer.y > ledge.y + eraseR
+            ) {
+              return;
+            }
+
+            const startCol = Math.max(0, Math.floor((pointer.x - eraseR - ledge.x) / ledge.step));
+            const endCol = Math.min(ledge.cols - 1, Math.ceil((pointer.x + eraseR - ledge.x) / ledge.step));
+
+            for (let i = startCol; i <= endCol; i++) {
+              const colX = ledge.x + i * ledge.step;
+              const topY = ledge.y - ledge.current[i] * 0.5;
+              const dist = Math.hypot(colX - pointer.x, topY - pointer.y);
+              if (dist < eraseR && ledge.current[i] > 0.15) {
+                const strength = 1 - dist / eraseR;
+                const removed = Math.min(ledge.current[i], strength * strength * 4.5);
+                ledge.current[i] = Math.max(0, ledge.current[i] - removed);
+
+                if (removed > 0.35 && dust.length < 110 && Math.random() < 0.32) {
+                  const vxBase = Math.max(-2.6, Math.min(2.6, (pointer.x - pointer.prevX) * 0.12));
+                  dust.push({
+                    x: colX + (Math.random() - 0.5) * 6,
+                    y: topY + Math.random() * 3,
+                    vx: vxBase + (Math.random() - 0.5) * 1.4,
+                    vy: -0.5 - Math.random() * 1.5,
+                    r: 0.9 + Math.random() * 1.4,
+                    life: 0,
+                    maxLife: 20 + Math.random() * 18,
+                  });
+                }
+              }
+            }
+          });
+        }
+
+        // Gently re-accumulate snowbank & widget/icon snow caps over time as snow falls
         if (!reduceMotion && frame % 3 === 0) {
           for (let i = 0; i < bankCols; i++) {
             if (currentBank[i] < targetBank[i]) {
               currentBank[i] = Math.min(targetBank[i], currentBank[i] + 0.025);
             }
           }
+          ledgeMap.forEach((ledge) => {
+            if (!ledge.visible) return;
+            const rate = ledge.kind === "icon" ? 0.014 : 0.02;
+            for (let i = 0; i < ledge.cols; i++) {
+              if (ledge.current[i] < ledge.target[i]) {
+                ledge.current[i] = Math.min(ledge.target[i], ledge.current[i] + rate);
+              }
+            }
+          });
         }
 
         // 2. Update & draw falling snowflakes (erased when cursor points over them)
@@ -321,6 +502,29 @@ export default function SeasonalEffectsOverlay() {
 
             if (f.x < -12) f.x = width + 10;
             if (f.x > width + 12) f.x = -10;
+
+            // Check if snowflake lands on a widget, icon, or dock snow ledge
+            let landedOnLedge = false;
+            if (f.y > 24 && f.y < height - 16) {
+              for (const ledge of ledgeMap.values()) {
+                if (!ledge.visible) continue;
+                if (f.x >= ledge.x && f.x <= ledge.x + ledge.width) {
+                  const col = Math.max(0, Math.min(ledge.cols - 1, Math.round((f.x - ledge.x) / ledge.step)));
+                  const surfaceY = ledge.y - ledge.current[col] * 0.65;
+                  if (f.y >= surfaceY && f.y <= surfaceY + f.speedY + 3.5) {
+                    if (ledge.current[col] < ledge.target[col]) {
+                      ledge.current[col] = Math.min(ledge.target[col], ledge.current[col] + 0.25);
+                    }
+                    landedOnLedge = true;
+                    break;
+                  }
+                }
+              }
+            }
+            if (landedOnLedge) {
+              flakes[i] = createSnowflake(width, height, false, speedScale);
+              continue;
+            }
 
             const col = Math.max(0, Math.min(bankCols - 1, Math.round(f.x / SNOWBANK_STEP)));
             const landingY = height - currentBank[col];
@@ -377,7 +581,61 @@ export default function SeasonalEffectsOverlay() {
           ctx.fill();
         }
 
-        // 4. Draw soft Claude-style bottom snowbank drift
+        // 4a. Draw snow caps stuck on widgets, desktop app icons (subtle), and dock
+        ledgeMap.forEach((ledge) => {
+          if (!ledge.visible) return;
+          let maxH = 0;
+          for (let i = 0; i < ledge.cols; i++) {
+            if (ledge.current[i] > maxH) maxH = ledge.current[i];
+          }
+          if (maxH < 0.35) return;
+
+          // Keep overhang subtle: icons get a delicate top cap that never engorges the glyph
+          const overhang = ledge.kind === "icon" ? 2.2 : ledge.kind === "dock" ? 2.5 : 4.2;
+          const riseScale = ledge.kind === "icon" ? 0.72 : 0.85;
+          const rightX = ledge.x + ledge.width;
+
+          ctx.save();
+          ctx.beginPath();
+          // Bottom lip resting cleanly along the top rim of the widget/icon
+          ctx.moveTo(ledge.x, ledge.y + 1);
+          // Organic wavy top snow crest
+          for (let i = 0; i < ledge.cols - 1; i++) {
+            const xCurr = Math.min(rightX, ledge.x + i * ledge.step);
+            const yCurr = ledge.y - ledge.current[i] * riseScale;
+            const xNext = Math.min(rightX, ledge.x + (i + 1) * ledge.step);
+            const yNext = ledge.y - ledge.current[i + 1] * riseScale;
+            const midX = (xCurr + xNext) * 0.5;
+            const midY = (yCurr + yNext) * 0.5;
+            if (i === 0) {
+              ctx.lineTo(xCurr, yCurr);
+            }
+            ctx.quadraticCurveTo(xCurr, yCurr, midX, midY);
+          }
+          ctx.lineTo(rightX, ledge.y - ledge.current[ledge.cols - 1] * riseScale);
+          // Soft gently scalloped underside clinging to the top edge
+          ctx.lineTo(rightX, ledge.y + 1);
+          for (let i = ledge.cols - 1; i >= 0; i--) {
+            const xCurr = Math.min(rightX, ledge.x + i * ledge.step);
+            const ratio = ledge.target[i] > 0.01 ? ledge.current[i] / ledge.target[i] : 0;
+            const dip = overhang * ratio * (0.65 + 0.35 * Math.sin(i * 0.9));
+            ctx.lineTo(xCurr, ledge.y + dip);
+          }
+          ctx.closePath();
+
+          const capGrad = ctx.createLinearGradient(0, ledge.y - maxH, 0, ledge.y + overhang);
+          capGrad.addColorStop(0, "rgba(255, 255, 255, 0.96)");
+          capGrad.addColorStop(0.65, "rgba(236, 246, 255, 0.92)");
+          capGrad.addColorStop(1, "rgba(203, 224, 245, 0.86)");
+          ctx.fillStyle = capGrad;
+          ctx.shadowColor = "rgba(15, 23, 42, 0.28)";
+          ctx.shadowBlur = ledge.kind === "icon" ? 3 : 6;
+          ctx.shadowOffsetY = 1.5;
+          ctx.fill();
+          ctx.restore();
+        });
+
+        // 4b. Draw soft Claude-style bottom snowbank drift
         ctx.save();
         ctx.beginPath();
         ctx.moveTo(0, height);
@@ -412,10 +670,12 @@ export default function SeasonalEffectsOverlay() {
 
       return () => {
         cancelAnimationFrame(animId);
+        window.clearInterval(ledgeSyncInterval);
         document.removeEventListener("visibilitychange", onVisibilityChange);
         window.removeEventListener("resize", onResizeSnow);
         window.removeEventListener("pointermove", onPointerMove);
         window.removeEventListener("pointerleave", onPointerLeave);
+        window.removeEventListener("scroll", syncLedges, { capture: true });
       };
     }
 

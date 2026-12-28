@@ -44,6 +44,8 @@ export default function DesktopIcon({ icon: Icon, label, onOpen, onContextMenu, 
       }`}
     >
       <div
+        data-snow-surface="icon"
+        data-snow-id={`dicon-${label}`}
         className={`w-11 h-11 sm:w-12 sm:h-12 rounded-2xl flex items-center justify-center transition-all duration-200 border ${
           selected
             ? "bg-white/25 border-accent shadow-lg shadow-accent/25"
