@@ -456,11 +456,11 @@ export default function App() {
                 } left-0 right-0 bottom-0 overflow-y-auto overscroll-contain thin-scroll px-3 pt-2 pb-28 flex flex-col items-center gap-4 z-[15] pointer-events-auto`}
                 style={{ touchAction: "pan-y" }}
               >
-                <div className="reveal w-full flex justify-center" style={{ animationDelay: "120ms" }}><PhotoWidget /></div>
-                <div className="reveal w-full flex justify-center" style={{ animationDelay: "150ms" }}><WeatherWidget /></div>
-                <div className="reveal w-full flex justify-center" style={{ animationDelay: "180ms" }}><ClockWidget /></div>
-                <div className="reveal w-full flex justify-center" style={{ animationDelay: "210ms" }}><AgendaWidget /></div>
-                <div className="reveal w-full flex justify-center" style={{ animationDelay: "240ms" }}><NoteWidget /></div>
+                <div className="reveal w-full flex justify-center" style={{ animationDelay: "120ms" }}><div data-snow-surface="widget" data-snow-id="m-photo"><PhotoWidget /></div></div>
+                <div className="reveal w-full flex justify-center" style={{ animationDelay: "150ms" }}><div data-snow-surface="widget" data-snow-id="m-weather"><WeatherWidget /></div></div>
+                <div className="reveal w-full flex justify-center" style={{ animationDelay: "180ms" }}><div data-snow-surface="widget" data-snow-id="m-clock"><ClockWidget /></div></div>
+                <div className="reveal w-full flex justify-center" style={{ animationDelay: "210ms" }}><div data-snow-surface="widget" data-snow-id="m-agenda"><AgendaWidget /></div></div>
+                <div className="reveal w-full flex justify-center" style={{ animationDelay: "240ms" }}><div data-snow-surface="widget" data-snow-id="m-note"><NoteWidget /></div></div>
                 <div className="reveal w-full flex justify-center" style={{ animationDelay: "270ms" }}><ShortcutTiles /></div>
                 <div className="h-20 shrink-0 w-full" aria-hidden="true" />
               </div>
@@ -485,9 +485,9 @@ export default function App() {
                   data-widget-column="left"
                   className={`absolute top-36 ${macDockLeft ? "left-24" : "left-6"} flex flex-col gap-4 max-h-[calc(100vh-160px)] overflow-y-auto overscroll-contain thin-scroll pr-1 pb-20 pointer-events-auto z-[15]`}
                 >
-                  <div className="reveal" style={{ animationDelay: "140ms" }}><PhotoWidget /></div>
+                  <div className="reveal" style={{ animationDelay: "140ms" }} data-snow-surface="widget" data-snow-id="w-photo"><PhotoWidget /></div>
                   <div className="reveal" style={{ animationDelay: "190ms" }}><ShortcutTiles /></div>
-                  <div className="reveal" style={{ animationDelay: "240ms" }}><NoteWidget /></div>
+                  <div className="reveal" style={{ animationDelay: "240ms" }} data-snow-surface="widget" data-snow-id="w-note"><NoteWidget /></div>
                 </div>
 
                 <div
@@ -495,9 +495,9 @@ export default function App() {
                   data-widget-column="right"
                   className={`absolute top-12 ${macDockRight ? "right-24" : "right-6"} flex flex-col gap-4 items-end max-h-[calc(100vh-100px)] overflow-y-auto overscroll-contain thin-scroll pl-1 pb-20 pointer-events-auto z-[15]`}
                 >
-                  <div className="reveal" style={{ animationDelay: "170ms" }}><WeatherWidget /></div>
-                  <div className="reveal" style={{ animationDelay: "220ms" }}><ClockWidget /></div>
-                  <div className="reveal" style={{ animationDelay: "270ms" }}><AgendaWidget /></div>
+                  <div className="reveal" style={{ animationDelay: "170ms" }} data-snow-surface="widget" data-snow-id="w-weather"><WeatherWidget /></div>
+                  <div className="reveal" style={{ animationDelay: "220ms" }} data-snow-surface="widget" data-snow-id="w-clock"><ClockWidget /></div>
+                  <div className="reveal" style={{ animationDelay: "270ms" }} data-snow-surface="widget" data-snow-id="w-agenda"><AgendaWidget /></div>
                 </div>
               </>
             )}

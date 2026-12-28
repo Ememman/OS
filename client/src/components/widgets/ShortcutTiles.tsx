@@ -21,6 +21,8 @@ export default function ShortcutTiles() {
       {TILES.map((t) => (
         <button
           key={t.app}
+          data-snow-surface="widget"
+          data-snow-id={`tile-${t.app}`}
           onClick={() => openApp(t.app)}
           className="rounded-xl px-3 py-2.5 flex flex-col justify-between shadow-lg text-left hover:brightness-110 active:scale-95 transition-all group"
           style={{ background: `linear-gradient(160deg, ${t.from}, ${t.to})` }}

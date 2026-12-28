@@ -277,6 +277,8 @@ export default function Dock() {
         }`}
       >
         <motion.div
+          data-snow-surface={!vertical && isDockVisible ? "dock" : undefined}
+          data-snow-id="mac-dock"
           initial={{ y: 20, opacity: 0 }}
           animate={{
             y: !isDockVisible
