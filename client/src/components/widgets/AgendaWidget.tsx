@@ -18,7 +18,7 @@ export default function AgendaWidget() {
   }, []);
 
   return (
-    <div className="relative shrink-0 w-full max-w-[280px] sm:max-w-none md:w-56 mx-auto transition-all">
+    <div className="relative shrink-0 w-full max-w-70 sm:max-w-none md:w-56 mx-auto transition-all">
       {expanded ? (
         <div className="w-full">
           <CalendarWidget onBack={() => setExpanded(false)} />

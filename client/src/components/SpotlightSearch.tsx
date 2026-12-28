@@ -318,7 +318,7 @@ export default function SpotlightSearch() {
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           transition={{ duration: 0.16 }}
-          className="fixed inset-0 z-[1500] bg-black/65 backdrop-blur-md flex items-start justify-center pt-8 sm:pt-[18vh] px-3 sm:px-4"
+          className="fixed inset-0 z-1500 bg-black/65 backdrop-blur-md flex items-start justify-center pt-8 sm:pt-[18vh] px-3 sm:px-4"
           onClick={closeSpotlight}
         >
           <motion.div
@@ -329,7 +329,7 @@ export default function SpotlightSearch() {
             className="w-full max-w-xl glass rounded-2xl border border-white/15 focus-within:border-[#0091ff] focus-within:ring-2 focus-within:ring-[#0091ff]/40 focus-within:shadow-[0_0_24px_rgba(0,145,255,0.3)] shadow-2xl overflow-hidden flex flex-col origin-top transition-all duration-150"
             onClick={(e) => e.stopPropagation()}
           >
-        <div className="flex items-center gap-3 px-4 py-3 border-b border-white/10 bg-white/5 focus-within:bg-white/[0.08] transition-all">
+        <div className="flex items-center gap-3 px-4 py-3 border-b border-white/10 bg-white/5 focus-within:bg-white/8 transition-all">
           {aiMode ? (
             <GIconSparkles size={18} className="text-amber-400 shrink-0" />
           ) : (
@@ -428,7 +428,7 @@ export default function SpotlightSearch() {
 
             {aiResult && (
               <div className="space-y-3">
-                <div className="p-3.5 rounded-xl bg-white/[0.04] border border-white/10 space-y-2">
+                <div className="p-3.5 rounded-xl bg-white/4 border border-white/10 space-y-2">
                   <div className="flex items-center justify-between text-[10px] font-mono text-white/45">
                     <span>
                       {aiResult.mode === "ai"
@@ -456,7 +456,7 @@ export default function SpotlightSearch() {
                           closeSpotlight();
                           openApp(m.type === "project" ? "library" : "resume");
                         }}
-                        className="w-full text-left p-2.5 rounded-xl bg-white/[0.03] hover:bg-white/[0.08] border border-white/10 transition cursor-pointer"
+                        className="w-full text-left p-2.5 rounded-xl bg-white/3 hover:bg-white/8 border border-white/10 transition cursor-pointer"
                       >
                         <div className="text-xs font-semibold text-white">{m.title}</div>
                         <div className="text-[11px] text-white/60 line-clamp-2">{m.summary}</div>

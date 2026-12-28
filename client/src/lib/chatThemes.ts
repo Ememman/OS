@@ -1,7 +1,5 @@
 import type { CSSProperties } from "react";
 
-export type ChatPatternType = "none" | "dots" | "grid" | "lines";
-
 export interface ChatThemePreset {
   id: string;
   label: string;
@@ -10,52 +8,34 @@ export interface ChatThemePreset {
   swatch: string;
   accentSwatch: string;
   border: string;
-  defaultEmoji: string;
+  defaultReaction: string;
   vars: Record<string, string>;
 }
 
-export interface CustomChatThemeConfig {
-  bg: string;
-  bgEnd: string;
-  useGradient: boolean;
-  accent: string;
-  pattern: ChatPatternType;
-  surfaceMode: "auto" | "light" | "dark";
-  bgImageUrl: string;
-}
-
-export const CUSTOM_CHAT_THEME_STORAGE_KEY = "os_chat_custom_theme_v1";
-
-export const DEFAULT_CUSTOM_CHAT_THEME: CustomChatThemeConfig = {
-  bg: "#131826",
-  bgEnd: "#1e1b4b",
-  useGradient: true,
-  accent: "#6366f1",
-  pattern: "dots",
-  surfaceMode: "auto",
-  bgImageUrl: "",
-};
-
+/**
+ * 10 curated gradient chat themes (5 Dark Gradients + 5 Light Gradients).
+ */
 export const CHAT_THEME_PRESETS: ChatThemePreset[] = [
-  // Dark themes
+  // ── 5 Dark Gradient Themes ────────────────────────────────────────────────
   {
     id: "ink",
-    label: "Midnight Dark",
-    desc: "Deep OLED night mode",
+    label: "Midnight Indigo",
+    desc: "Deep obsidian to indigo twilight",
     mode: "dark",
-    swatch: "#0d1117",
+    swatch: "linear-gradient(135deg, #0b1020, #171e38)",
     accentSwatch: "#3fb950",
-    border: "border-slate-700",
-    defaultEmoji: "👍",
+    border: "border-indigo-500/40",
+    defaultReaction: "thumbsup",
     vars: {
-      "--chat-bg": "#0d1117",
-      "--chat-bg-pattern": "radial-gradient(rgba(255, 255, 255, 0.08) 1px, transparent 1px)",
-      "--chat-bg-size": "12px 12px",
-      "--chat-panel": "#161b22",
-      "--chat-text": "#f0f6fc",
-      "--chat-muted": "#8b949e",
-      "--chat-border": "#30363d",
-      "--chat-incoming": "#21262d",
+      "--chat-bg": "#0b1020",
+      "--chat-bg-pattern":
+        "radial-gradient(rgba(255, 255, 255, 0.06) 1px, transparent 1px), linear-gradient(145deg, #0b1020 0%, #111932 52%, #171f3b 100%)",
+      "--chat-bg-size": "14px 14px, 100% 100%",
+      "--chat-panel": "#13192b",
+      "--chat-text": "#f1f5f9",
+      "--chat-muted": "#94a3b8",
+      "--chat-border": "#26314d",
+      "--chat-incoming": "#1c2540",
       "--chat-own": "#14533c",
       "--chat-own-text": "#ecfdf5",
       "--chat-accent": "#3fb950",
@@ -65,22 +45,23 @@ export const CHAT_THEME_PRESETS: ChatThemePreset[] = [
   },
   {
     id: "action",
-    label: "Evening Slate",
-    desc: "Graphite ink & sky tone",
+    label: "Ocean Slate",
+    desc: "Abyssal navy to sapphire dusk",
     mode: "dark",
-    swatch: "#151d28",
+    swatch: "linear-gradient(135deg, #0c1829, #1b365d)",
     accentSwatch: "#38bdf8",
-    border: "border-slate-600",
-    defaultEmoji: "🔥",
+    border: "border-sky-500/45",
+    defaultReaction: "flame",
     vars: {
-      "--chat-bg": "#151d28",
-      "--chat-bg-pattern": "radial-gradient(rgba(56, 189, 248, 0.09) 1px, transparent 1px)",
-      "--chat-bg-size": "14px 14px",
-      "--chat-panel": "#1e293b",
+      "--chat-bg": "#0e1b2d",
+      "--chat-bg-pattern":
+        "radial-gradient(rgba(56, 189, 248, 0.08) 1px, transparent 1px), linear-gradient(145deg, #0c1829 0%, #142742 55%, #1b365d 100%)",
+      "--chat-bg-size": "16px 16px, 100% 100%",
+      "--chat-panel": "#152338",
       "--chat-text": "#f8fafc",
       "--chat-muted": "#94a3b8",
-      "--chat-border": "#334155",
-      "--chat-incoming": "#283548",
+      "--chat-border": "#293d5a",
+      "--chat-incoming": "#1e304a",
       "--chat-own": "#1d4ed8",
       "--chat-own-text": "#eff6ff",
       "--chat-accent": "#38bdf8",
@@ -90,23 +71,23 @@ export const CHAT_THEME_PRESETS: ChatThemePreset[] = [
   },
   {
     id: "aurora",
-    label: "Aurora Dusk",
-    desc: "Nordic teal & deep night",
+    label: "Aurora Borealis",
+    desc: "Nordic pine & glowing teal mist",
     mode: "dark",
-    swatch: "linear-gradient(135deg, #07131e, #0d2b2e)",
+    swatch: "linear-gradient(135deg, #06151e, #0d3b38)",
     accentSwatch: "#2dd4bf",
-    border: "border-teal-700/60",
-    defaultEmoji: "✨",
+    border: "border-teal-500/45",
+    defaultReaction: "star",
     vars: {
-      "--chat-bg": "#08151f",
+      "--chat-bg": "#07151f",
       "--chat-bg-pattern":
-        "radial-gradient(circle at 20% 20%, rgba(45, 212, 191, 0.14), transparent 48%), radial-gradient(circle at 80% 75%, rgba(56, 189, 248, 0.12), transparent 50%)",
-      "--chat-bg-size": "100% 100%",
-      "--chat-panel": "#0f202c",
+        "radial-gradient(circle at 18% 18%, rgba(45, 212, 191, 0.16), transparent 46%), radial-gradient(circle at 82% 78%, rgba(56, 189, 248, 0.14), transparent 50%), linear-gradient(145deg, #06151e 0%, #0a252d 55%, #0d3636 100%)",
+      "--chat-bg-size": "100% 100%, 100% 100%, 100% 100%",
+      "--chat-panel": "#0d1f2b",
       "--chat-text": "#ecfeff",
       "--chat-muted": "#8fb7c4",
-      "--chat-border": "#1e3a4a",
-      "--chat-incoming": "#152b3a",
+      "--chat-border": "#1d3b4a",
+      "--chat-incoming": "#142c3b",
       "--chat-own": "#0f766e",
       "--chat-own-text": "#f0fdfa",
       "--chat-accent": "#2dd4bf",
@@ -117,22 +98,22 @@ export const CHAT_THEME_PRESETS: ChatThemePreset[] = [
   {
     id: "cyber",
     label: "Cyber Violet",
-    desc: "Electric plum & neon grid",
+    desc: "Velvet plum to electric amethyst",
     mode: "dark",
-    swatch: "linear-gradient(135deg, #160c28, #2b124c)",
+    swatch: "linear-gradient(135deg, #160b29, #36135e)",
     accentSwatch: "#c084fc",
     border: "border-purple-500/50",
-    defaultEmoji: "🚀",
+    defaultReaction: "rocket",
     vars: {
-      "--chat-bg": "#140b24",
+      "--chat-bg": "#150b26",
       "--chat-bg-pattern":
-        "linear-gradient(rgba(192, 132, 252, 0.06) 1px, transparent 1px), linear-gradient(90deg, rgba(192, 132, 252, 0.06) 1px, transparent 1px)",
-      "--chat-bg-size": "22px 22px",
-      "--chat-panel": "#1d1233",
+        "radial-gradient(circle at 80% 15%, rgba(232, 121, 249, 0.12), transparent 45%), linear-gradient(145deg, #140a24 0%, #22103d 55%, #321557 100%)",
+      "--chat-bg-size": "100% 100%, 100% 100%",
+      "--chat-panel": "#1d1133",
       "--chat-text": "#faf5ff",
-      "--chat-muted": "#b8a5d6",
-      "--chat-border": "#362259",
-      "--chat-incoming": "#261842",
+      "--chat-muted": "#bca7db",
+      "--chat-border": "#38235e",
+      "--chat-incoming": "#271745",
       "--chat-own": "#7e22ce",
       "--chat-own-text": "#faf5ff",
       "--chat-accent": "#c084fc",
@@ -143,21 +124,22 @@ export const CHAT_THEME_PRESETS: ChatThemePreset[] = [
   {
     id: "obsidian",
     label: "Obsidian Gold",
-    desc: "Charcoal & warm champagne",
+    desc: "Smoked charcoal to warm bronze",
     mode: "dark",
-    swatch: "linear-gradient(135deg, #121110, #262118)",
+    swatch: "linear-gradient(135deg, #12100e, #2f2414)",
     accentSwatch: "#f59e0b",
-    border: "border-amber-600/50",
-    defaultEmoji: "👑",
+    border: "border-amber-500/50",
+    defaultReaction: "trophy",
     vars: {
-      "--chat-bg": "#121110",
-      "--chat-bg-pattern": "radial-gradient(rgba(251, 191, 36, 0.08) 1px, transparent 1px)",
-      "--chat-bg-size": "14px 14px",
-      "--chat-panel": "#1b1916",
+      "--chat-bg": "#13110e",
+      "--chat-bg-pattern":
+        "radial-gradient(circle at 75% 20%, rgba(251, 191, 36, 0.12), transparent 48%), linear-gradient(145deg, #12100e 0%, #1e1913 55%, #2b2216 100%)",
+      "--chat-bg-size": "100% 100%, 100% 100%",
+      "--chat-panel": "#1b1814",
       "--chat-text": "#fefce8",
-      "--chat-muted": "#a8a29e",
-      "--chat-border": "#332e26",
-      "--chat-incoming": "#24201b",
+      "--chat-muted": "#b0a79b",
+      "--chat-border": "#362e23",
+      "--chat-incoming": "#252019",
       "--chat-own": "#92400e",
       "--chat-own-text": "#fef3c7",
       "--chat-accent": "#fbbf24",
@@ -166,24 +148,25 @@ export const CHAT_THEME_PRESETS: ChatThemePreset[] = [
     },
   },
 
-  // Light themes
+  // ── 5 Light Gradient Themes ───────────────────────────────────────────────
   {
     id: "halftone",
     label: "Soft Paper",
-    desc: "Vintage newsprint halftone",
+    desc: "Warm ivory to linen mist",
     mode: "light",
-    swatch: "#f4f1ea",
+    swatch: "linear-gradient(135deg, #f8f5ee, #ebe4d5)",
     accentSwatch: "#176b55",
-    border: "border-stone-400/50",
-    defaultEmoji: "☕",
+    border: "border-stone-400/55",
+    defaultReaction: "thumbsup",
     vars: {
       "--chat-bg": "#f4f1ea",
-      "--chat-bg-pattern": "radial-gradient(rgba(0, 0, 0, 0.08) 1px, transparent 1px)",
-      "--chat-bg-size": "10px 10px",
+      "--chat-bg-pattern":
+        "radial-gradient(rgba(0, 0, 0, 0.055) 1px, transparent 1px), linear-gradient(145deg, #faf8f2 0%, #f3efe6 55%, #ebe4d6 100%)",
+      "--chat-bg-size": "12px 12px, 100% 100%",
       "--chat-panel": "#ffffff",
       "--chat-text": "#17212b",
-      "--chat-muted": "#52606e",
-      "--chat-border": "#d8d4c9",
+      "--chat-muted": "#4f5e6c",
+      "--chat-border": "#d6d1c6",
       "--chat-incoming": "#ffffff",
       "--chat-own": "#d8f3e8",
       "--chat-own-text": "#173d30",
@@ -194,72 +177,74 @@ export const CHAT_THEME_PRESETS: ChatThemePreset[] = [
   },
   {
     id: "notebook",
-    label: "Notebook",
-    desc: "Lined legal blue rules",
+    label: "Sky Frost",
+    desc: "Crisp glacier white to pastel azure",
     mode: "light",
-    swatch: "#f4f8fc",
+    swatch: "linear-gradient(135deg, #f5f9ff, #dcebff)",
     accentSwatch: "#2563eb",
-    border: "border-sky-300/60",
-    defaultEmoji: "💙",
+    border: "border-sky-400/60",
+    defaultReaction: "heart",
     vars: {
-      "--chat-bg": "#f4f8fc",
+      "--chat-bg": "#eef5ff",
       "--chat-bg-pattern":
-        "repeating-linear-gradient(#f4f8fc 0 27px, rgba(59, 130, 246, 0.16) 27px 28px), linear-gradient(90deg, transparent 0 38px, rgba(239, 68, 68, 0.22) 38px 39px, transparent 39px)",
-      "--chat-bg-size": "100% 28px, 100% 100%",
+        "radial-gradient(circle at 85% 15%, rgba(56, 189, 248, 0.14), transparent 45%), linear-gradient(145deg, #f7fbff 0%, #edf4ff 55%, #e0ecff 100%)",
+      "--chat-bg-size": "100% 100%, 100% 100%",
       "--chat-panel": "#ffffff",
-      "--chat-text": "#102136",
-      "--chat-muted": "#4b6482",
-      "--chat-border": "#c8d8e6",
+      "--chat-text": "#0f2036",
+      "--chat-muted": "#48617d",
+      "--chat-border": "#c5d7ea",
       "--chat-incoming": "#ffffff",
       "--chat-own": "#dbeafe",
       "--chat-own-text": "#1e3a8a",
       "--chat-accent": "#2563eb",
-      "--chat-send-bg": "#214f7c",
+      "--chat-send-bg": "#1d4ed8",
       "--chat-send-text": "#ffffff",
     },
   },
   {
     id: "plain",
-    label: "Warm Neutral",
-    desc: "Creamy editorial paper",
+    label: "Sunset Sand",
+    desc: "Creamy peach to golden oat",
     mode: "light",
-    swatch: "#f5f0e6",
-    accentSwatch: "#785a3c",
-    border: "border-stone-300/60",
-    defaultEmoji: "❤️",
+    swatch: "linear-gradient(135deg, #fff7ed, #f5e2c8)",
+    accentSwatch: "#b45309",
+    border: "border-amber-300/70",
+    defaultReaction: "flame",
     vars: {
-      "--chat-bg": "#f5f0e6",
-      "--chat-bg-pattern": "none",
-      "--chat-bg-size": "auto",
-      "--chat-panel": "#fcfaf6",
-      "--chat-text": "#2a241e",
-      "--chat-muted": "#665c51",
-      "--chat-border": "#ded7c9",
+      "--chat-bg": "#f8efe4",
+      "--chat-bg-pattern":
+        "radial-gradient(circle at 20% 80%, rgba(251, 146, 60, 0.12), transparent 50%), linear-gradient(145deg, #fffaf3 0%, #f9efe2 55%, #f3e2ce 100%)",
+      "--chat-bg-size": "100% 100%, 100% 100%",
+      "--chat-panel": "#fffdf9",
+      "--chat-text": "#2c2016",
+      "--chat-muted": "#6a5746",
+      "--chat-border": "#e2d4c1",
       "--chat-incoming": "#ffffff",
-      "--chat-own": "#ede4d5",
-      "--chat-own-text": "#3d2b1f",
-      "--chat-accent": "#785a3c",
-      "--chat-send-bg": "#785a3c",
+      "--chat-own": "#ffedd5",
+      "--chat-own-text": "#7c2d12",
+      "--chat-accent": "#b45309",
+      "--chat-send-bg": "#b45309",
       "--chat-send-text": "#ffffff",
     },
   },
   {
     id: "sakura",
     label: "Sakura Bloom",
-    desc: "Soft blush & rose petals",
+    desc: "Blush petal to soft rose mist",
     mode: "light",
-    swatch: "linear-gradient(135deg, #fff1f2, #fce7f3)",
+    swatch: "linear-gradient(135deg, #fff1f5, #fbd5e5)",
     accentSwatch: "#db2777",
     border: "border-pink-300/70",
-    defaultEmoji: "❤️",
+    defaultReaction: "heart",
     vars: {
-      "--chat-bg": "#fdf2f5",
-      "--chat-bg-pattern": "radial-gradient(rgba(219, 39, 119, 0.09) 1px, transparent 1px)",
-      "--chat-bg-size": "12px 12px",
+      "--chat-bg": "#fdf0f5",
+      "--chat-bg-pattern":
+        "radial-gradient(circle at 80% 20%, rgba(244, 114, 182, 0.14), transparent 48%), linear-gradient(145deg, #fff5f8 0%, #fcebf2 55%, #f8dce9 100%)",
+      "--chat-bg-size": "100% 100%, 100% 100%",
       "--chat-panel": "#ffffff",
       "--chat-text": "#3b1325",
-      "--chat-muted": "#7d4a60",
-      "--chat-border": "#f3d0dc",
+      "--chat-muted": "#77475d",
+      "--chat-border": "#f0cada",
       "--chat-incoming": "#ffffff",
       "--chat-own": "#fce7f3",
       "--chat-own-text": "#831843",
@@ -270,21 +255,22 @@ export const CHAT_THEME_PRESETS: ChatThemePreset[] = [
   },
   {
     id: "matcha",
-    label: "Matcha Latte",
-    desc: "Botanical sage & oat milk",
+    label: "Matcha Sage",
+    desc: "Oat milk to botanical sage mist",
     mode: "light",
-    swatch: "linear-gradient(135deg, #f3f7f0, #e6f0e2)",
+    swatch: "linear-gradient(135deg, #f4f9f1, #d9edd3)",
     accentSwatch: "#15803d",
     border: "border-emerald-300/70",
-    defaultEmoji: "✨",
+    defaultReaction: "star",
     vars: {
-      "--chat-bg": "#f2f6ef",
-      "--chat-bg-pattern": "radial-gradient(rgba(21, 128, 61, 0.08) 1px, transparent 1px)",
-      "--chat-bg-size": "12px 12px",
-      "--chat-panel": "#fafcf8",
-      "--chat-text": "#172a1d",
-      "--chat-muted": "#4b6653",
-      "--chat-border": "#d2dfd0",
+      "--chat-bg": "#eff6ec",
+      "--chat-bg-pattern":
+        "radial-gradient(circle at 22% 20%, rgba(52, 211, 153, 0.13), transparent 48%), linear-gradient(145deg, #f7fbf5 0%, #edf5ea 55%, #dfecd9 100%)",
+      "--chat-bg-size": "100% 100%, 100% 100%",
+      "--chat-panel": "#fbfdf9",
+      "--chat-text": "#162a1c",
+      "--chat-muted": "#496552",
+      "--chat-border": "#cddfcc",
       "--chat-incoming": "#ffffff",
       "--chat-own": "#dcfce7",
       "--chat-own-text": "#14532d",
@@ -295,144 +281,19 @@ export const CHAT_THEME_PRESETS: ChatThemePreset[] = [
   },
 ];
 
-function parseHexRgb(hex: string): [number, number, number] {
-  const clean = (hex || "#131826").replace("#", "").trim();
-  const full =
-    clean.length === 3
-      ? clean
-          .split("")
-          .map((c) => c + c)
-          .join("")
-      : clean.padEnd(6, "0").slice(0, 6);
-  const num = parseInt(full, 16);
-  if (Number.isNaN(num)) return [19, 24, 38];
-  return [(num >> 16) & 255, (num >> 8) & 255, num & 255];
+export function resolveChatThemePreset(themeId: string): ChatThemePreset {
+  return CHAT_THEME_PRESETS.find((t) => t.id === themeId) || CHAT_THEME_PRESETS[0];
 }
 
-function relativeLuminance(hex: string): number {
-  const [r, g, b] = parseHexRgb(hex).map((v) => {
-    const s = v / 255;
-    return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
-  });
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
-}
-
-function mixHex(hexA: string, hexB: string, ratio: number): string {
-  const [r1, g1, b1] = parseHexRgb(hexA);
-  const [r2, g2, b2] = parseHexRgb(hexB);
-  const r = Math.round(r1 + (r2 - r1) * ratio);
-  const g = Math.round(g1 + (g2 - g1) * ratio);
-  const b = Math.round(b1 + (b2 - b1) * ratio);
-  return `#${[r, g, b].map((v) => Math.max(0, Math.min(255, v)).toString(16).padStart(2, "0")).join("")}`;
-}
-
-export function loadCustomChatTheme(): CustomChatThemeConfig {
-  if (typeof window === "undefined") return DEFAULT_CUSTOM_CHAT_THEME;
-  try {
-    const raw = localStorage.getItem(CUSTOM_CHAT_THEME_STORAGE_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      return { ...DEFAULT_CUSTOM_CHAT_THEME, ...parsed };
-    }
-  } catch {}
-  return DEFAULT_CUSTOM_CHAT_THEME;
-}
-
-export function saveCustomChatTheme(cfg: CustomChatThemeConfig): void {
-  if (typeof window === "undefined") return;
-  try {
-    localStorage.setItem(CUSTOM_CHAT_THEME_STORAGE_KEY, JSON.stringify(cfg));
-  } catch {}
-}
-
-export function isLightChatTheme(themeId: string, customCfg?: CustomChatThemeConfig): boolean {
-  if (themeId === "custom") {
-    const cfg = customCfg || loadCustomChatTheme();
-    if (cfg.surfaceMode === "light") return true;
-    if (cfg.surfaceMode === "dark") return false;
-    return relativeLuminance(cfg.bg) > 0.42;
-  }
-  const preset = CHAT_THEME_PRESETS.find((t) => t.id === themeId);
-  return preset ? preset.mode === "light" : false;
-}
-
-export function getChatThemeDefaultEmoji(themeId: string): string {
-  if (themeId === "custom") return "✨";
-  return CHAT_THEME_PRESETS.find((t) => t.id === themeId)?.defaultEmoji || "👍";
-}
-
-export function resolveChatThemeStyle(
-  themeId: string,
-  customCfg: CustomChatThemeConfig
-): { style: CSSProperties; isLight: boolean } {
-  if (themeId !== "custom") {
-    const preset = CHAT_THEME_PRESETS.find((t) => t.id === themeId) || CHAT_THEME_PRESETS[0];
-    return {
-      style: preset.vars as CSSProperties,
-      isLight: preset.mode === "light",
-    };
-  }
-
-  const isLight = isLightChatTheme("custom", customCfg);
-  const accent = customCfg.accent || "#6366f1";
-  const accentLum = relativeLuminance(accent);
-  const sendText = accentLum > 0.52 ? "#0f172a" : "#ffffff";
-
-  const dotColor = isLight ? "rgba(15, 23, 42, 0.09)" : "rgba(255, 255, 255, 0.09)";
-  const lineColor = isLight ? "rgba(15, 23, 42, 0.08)" : "rgba(255, 255, 255, 0.07)";
-
-  let patternLayer = "";
-  let patternSize = "auto";
-  if (customCfg.pattern === "dots") {
-    patternLayer = `radial-gradient(${dotColor} 1px, transparent 1px)`;
-    patternSize = "12px 12px";
-  } else if (customCfg.pattern === "grid") {
-    patternLayer = `linear-gradient(${lineColor} 1px, transparent 1px), linear-gradient(90deg, ${lineColor} 1px, transparent 1px)`;
-    patternSize = "22px 22px";
-  } else if (customCfg.pattern === "lines") {
-    patternLayer = `repeating-linear-gradient(transparent 0 26px, ${lineColor} 26px 27px)`;
-    patternSize = "100% 27px";
-  }
-
-  const layers: string[] = [];
-  const sizes: string[] = [];
-  if (patternLayer) {
-    layers.push(patternLayer);
-    sizes.push(patternSize);
-  }
-  const safeUrl = (customCfg.bgImageUrl || "").trim();
-  if (safeUrl && /^https?:\/\//i.test(safeUrl)) {
-    const scrim = isLight ? "rgba(255,255,255,0.68)" : "rgba(10,14,24,0.62)";
-    layers.push(`linear-gradient(${scrim}, ${scrim})`);
-    sizes.push("cover");
-    layers.push(`url("${safeUrl.replace(/"/g, "%22")}")`);
-    sizes.push("cover");
-  } else if (customCfg.useGradient && customCfg.bgEnd) {
-    layers.push(`linear-gradient(145deg, ${customCfg.bg}, ${customCfg.bgEnd})`);
-    sizes.push("100% 100%");
-  }
-
-  const panel = isLight ? mixHex(customCfg.bg, "#ffffff", 0.78) : mixHex(customCfg.bg, "#ffffff", 0.06);
-  const border = isLight ? mixHex(customCfg.bg, "#0f172a", 0.16) : mixHex(customCfg.bg, "#ffffff", 0.16);
-  const incoming = isLight ? "#ffffff" : mixHex(customCfg.bg, "#ffffff", 0.12);
-  const own = isLight ? mixHex(accent, "#ffffff", 0.76) : mixHex(accent, "#090d16", 0.35);
-  const ownText = isLight ? mixHex(accent, "#0f172a", 0.62) : "#f8fafc";
-
-  const vars: Record<string, string> = {
-    "--chat-bg": customCfg.bg,
-    "--chat-bg-pattern": layers.length > 0 ? layers.join(", ") : "none",
-    "--chat-bg-size": sizes.length > 0 ? sizes.join(", ") : "auto",
-    "--chat-panel": panel,
-    "--chat-text": isLight ? "#111827" : "#f8fafc",
-    "--chat-muted": isLight ? "#4b5563" : "#94a3b8",
-    "--chat-border": border,
-    "--chat-incoming": incoming,
-    "--chat-own": own,
-    "--chat-own-text": ownText,
-    "--chat-accent": accent,
-    "--chat-send-bg": accent,
-    "--chat-send-text": sendText,
+export function resolveChatThemeStyle(themeId: string): {
+  preset: ChatThemePreset;
+  style: CSSProperties;
+  isLight: boolean;
+} {
+  const preset = resolveChatThemePreset(themeId);
+  return {
+    preset,
+    style: preset.vars as CSSProperties,
+    isLight: preset.mode === "light",
   };
-
-  return { style: vars as CSSProperties, isLight };
 }
