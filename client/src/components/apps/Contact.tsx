@@ -20,7 +20,6 @@ import {
   CraftCheckbox,
   ErrorShake,
   IconSwap,
-  ShimmerText,
   SuccessCheck,
   TextReveal,
   TextStateSwap,
@@ -229,7 +228,7 @@ export default function Contact() {
         <h2 className="text-base sm:text-lg font-semibold text-white">
           <TextReveal>Message Received!</TextReveal>
         </h2>
-        <p className="text-xs sm:text-sm text-white/75 max-w-md mx-auto break-words">{sentConfirmation}</p>
+        <p className="text-xs sm:text-sm text-white/75 max-w-md mx-auto wrap-break-word">{sentConfirmation}</p>
         <button
           type="button"
           onClick={() => setSentConfirmation("")}
@@ -241,8 +240,8 @@ export default function Contact() {
     ) : (
       <form
         onSubmit={handleSubmit}
-        className={`space-y-4 rounded-2xl bg-white/[0.03] border border-white/10 ${
-          isCompact ? "p-3.5" : isWide ? "p-6" : "p-4 sm:p-5"
+        className={`flex flex-col space-y-4 rounded-2xl bg-white/3 border border-white/10 ${
+          isWide ? "h-full p-6" : isCompact ? "p-3.5" : "p-4 sm:p-5"
         }`}
       >
         <div className="flex items-center justify-between gap-2 flex-wrap">
@@ -310,19 +309,21 @@ export default function Contact() {
           />
         </div>
 
-        <div className="space-y-1 min-w-0">
+        <div className="space-y-1 min-w-0 flex-1 flex flex-col">
           <div className="flex items-center justify-between">
             <label className="text-[11px] text-white/60 font-medium">Message</label>
             <span className="text-[10px] text-white/35 font-mono">{message.length} / 1500</span>
           </div>
           <textarea
             required
-            rows={isCompact ? 3 : isWide ? 6 : 4}
+            rows={isCompact ? 3 : isWide ? 7 : 4}
             maxLength={1500}
             value={message}
             onChange={(e) => setMessage(e.target.value)}
             placeholder="Share details about your freelance or part-time project, timeline, or collaboration idea..."
-            className="w-full min-w-0 px-3 py-2.5 rounded-xl bg-black/30 border border-white/10 text-xs sm:text-sm text-white placeholder-white/30 outline-none focus:border-accent resize-none"
+            className={`w-full min-w-0 px-3 py-2.5 rounded-xl bg-black/30 border border-white/10 text-xs sm:text-sm text-white placeholder-white/30 outline-none focus:border-accent resize-none ${
+              isWide ? "flex-1 min-h-40" : ""
+            }`}
           />
         </div>
 
@@ -342,7 +343,7 @@ export default function Contact() {
 
         {errorMsg && (
           <ErrorShake shakeKey={errorShakeKey}>
-            <div className="p-2.5 rounded-xl bg-rose-500/10 border border-rose-500/30 text-xs text-rose-300 break-words">
+            <div className="p-2.5 rounded-xl bg-rose-500/10 border border-rose-500/30 text-xs text-rose-300 wrap-break-word">
               {errorMsg}
             </div>
           </ErrorShake>
@@ -373,12 +374,12 @@ export default function Contact() {
     <div
       ref={containerRef}
       className={`h-full w-full overflow-y-auto overflow-x-hidden thin-scroll bg-[#0a0d14] text-white ${
-        isCompact ? "p-3" : isWide ? "p-6 lg:p-8" : "p-4 sm:p-6"
+        isCompact ? "p-3" : isWide ? "p-5 lg:p-6" : "p-4 sm:p-5"
       }`}
     >
-      <div className={`${isWide ? "max-w-6xl space-y-6" : "max-w-2xl space-y-4"} mx-auto min-w-0`}>
+      <div className={`w-full min-h-full flex flex-col min-w-0 ${isWide ? "gap-5" : "gap-4"}`}>
         <div
-          className={`flex gap-3 pb-4 border-b border-white/10 ${
+          className={`flex gap-3 pb-4 border-b border-white/10 shrink-0 ${
             isNarrow ? "flex-col items-start" : "flex-row items-center justify-between"
           }`}
         >
@@ -387,12 +388,10 @@ export default function Contact() {
               <GIconMail size={20} />
             </div>
             <div className="min-w-0">
-              <h1 className={`font-display font-bold tracking-tight truncate ${isCompact ? "text-base" : isWide ? "text-2xl" : "text-lg sm:text-xl"}`}>
-                <TextReveal>
-                  <ShimmerText>Contact &amp; Hire Me</ShimmerText>
-                </TextReveal>
+              <h1 className={`font-display font-bold tracking-tight text-white truncate ${isCompact ? "text-base" : isWide ? "text-xl sm:text-2xl" : "text-lg sm:text-xl"}`}>
+                Contact &amp; Hire Me
               </h1>
-              <p className="text-[11px] sm:text-xs text-white/55 break-words">
+              <p className="text-[11px] sm:text-xs text-white/55 wrap-break-word">
                 Direct inbox to James Emmanuel Mendoza · {availability.location}
               </p>
             </div>
@@ -410,9 +409,9 @@ export default function Contact() {
         </div>
 
         {isWide ? (
-          <div className="grid grid-cols-[minmax(300px,380px)_minmax(0,1fr)] gap-6 items-start">
-            <div className="space-y-4 min-w-0">
-              <div className="p-5 rounded-2xl bg-white/[0.03] border border-white/10 space-y-4">
+          <div className="grid grid-cols-[minmax(320px,34%)_minmax(0,1fr)] gap-5 lg:gap-6 items-stretch flex-1 min-h-0">
+            <div className="flex flex-col gap-4 min-w-0">
+              <div className="p-5 rounded-2xl bg-white/3 border border-white/10 space-y-4">
                 <div className="space-y-1">
                   <div className="text-[10px] font-mono uppercase tracking-wider text-accent font-semibold">
                     Availability &amp; Engagement
@@ -444,7 +443,7 @@ export default function Contact() {
                     {COLLABORATION_AREAS.map((area) => (
                       <span
                         key={area}
-                        className="px-2.5 py-1 rounded-lg bg-white/[0.05] border border-white/10 text-[11px] text-white/75"
+                        className="px-2.5 py-1 rounded-lg bg-white/5 border border-white/10 text-[11px] text-white/75"
                       >
                         {area}
                       </span>
@@ -461,7 +460,7 @@ export default function Contact() {
                 <button
                   type="button"
                   onClick={handleCopyEmail}
-                  className="w-full flex items-center justify-between gap-2.5 p-3.5 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/10 transition cursor-pointer text-left min-w-0"
+                  className="w-full flex items-center justify-between gap-2.5 p-3.5 rounded-xl bg-white/4 hover:bg-white/8 border border-white/10 transition cursor-pointer text-left min-w-0"
                 >
                   <div className="flex items-center gap-2.5 min-w-0 flex-1">
                     <GIconMail size={16} className="text-accent shrink-0" />
@@ -485,7 +484,7 @@ export default function Contact() {
                   <button
                     type="button"
                     onClick={() => openApp("resume")}
-                    className="flex items-center gap-2.5 p-3 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/10 transition cursor-pointer text-left min-w-0"
+                    className="flex items-center gap-2.5 p-3 rounded-xl bg-white/4 hover:bg-white/8 border border-white/10 transition cursor-pointer text-left min-w-0"
                   >
                     <GIconResume size={16} className="text-sky-400 shrink-0" />
                     <div className="min-w-0 flex-1">
@@ -497,7 +496,7 @@ export default function Contact() {
                   <button
                     type="button"
                     onClick={() => openApp("library")}
-                    className="flex items-center gap-2.5 p-3 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/10 transition cursor-pointer text-left min-w-0"
+                    className="flex items-center gap-2.5 p-3 rounded-xl bg-white/4 hover:bg-white/8 border border-white/10 transition cursor-pointer text-left min-w-0"
                   >
                     <GIconLibrary size={16} className="text-teal-400 shrink-0" />
                     <div className="min-w-0 flex-1">
@@ -511,7 +510,7 @@ export default function Contact() {
                   href="https://github.com/Ememman"
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="w-full flex items-center justify-between gap-2.5 p-3 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/10 transition text-left min-w-0"
+                  className="w-full flex items-center justify-between gap-2.5 p-3 rounded-xl bg-white/4 hover:bg-white/8 border border-white/10 transition text-left min-w-0"
                 >
                   <div className="flex items-center gap-2.5 min-w-0 flex-1">
                     <GIconGithub size={16} className="text-white/80 shrink-0" />
@@ -525,7 +524,7 @@ export default function Contact() {
               </div>
             </div>
 
-            <div className="min-w-0">{renderInquiryPanel()}</div>
+            <div className="min-w-0 h-full">{renderInquiryPanel()}</div>
           </div>
         ) : (
           <>
@@ -537,7 +536,7 @@ export default function Contact() {
               <button
                 type="button"
                 onClick={handleCopyEmail}
-                className={`flex items-center justify-between gap-2 p-3 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/10 transition cursor-pointer text-left min-w-0 ${
+                className={`flex items-center justify-between gap-2 p-3 rounded-xl bg-white/4 hover:bg-white/8 border border-white/10 transition cursor-pointer text-left min-w-0 ${
                   !isCompact && isNarrow ? "col-span-2" : ""
                 }`}
               >
@@ -555,7 +554,7 @@ export default function Contact() {
               <button
                 type="button"
                 onClick={() => openApp("resume")}
-                className="flex items-center gap-2.5 p-3 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/10 transition cursor-pointer text-left min-w-0"
+                className="flex items-center gap-2.5 p-3 rounded-xl bg-white/4 hover:bg-white/8 border border-white/10 transition cursor-pointer text-left min-w-0"
               >
                 <GIconResume size={16} className="text-sky-400 shrink-0" />
                 <div className="min-w-0 flex-1">
@@ -567,7 +566,7 @@ export default function Contact() {
               <button
                 type="button"
                 onClick={() => openApp("library")}
-                className="flex items-center gap-2.5 p-3 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/10 transition cursor-pointer text-left min-w-0"
+                className="flex items-center gap-2.5 p-3 rounded-xl bg-white/4 hover:bg-white/8 border border-white/10 transition cursor-pointer text-left min-w-0"
               >
                 <GIconLibrary size={16} className="text-teal-400 shrink-0" />
                 <div className="min-w-0 flex-1">
