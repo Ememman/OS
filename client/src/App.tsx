@@ -6,6 +6,7 @@ import { applyCustomCursorToDoc } from "./lib/customCursor";
 import { consumePendingReopenApp, lazyWithRetry } from "./lib/chunkRecovery";
 import { useIsMobile, useIsTablet } from "./lib/useMediaQuery";
 import Wallpaper from "./components/Wallpaper";
+import SeasonalEffectsOverlay from "./components/SeasonalEffectsOverlay";
 import MenuBar from "./components/MenuBar";
 import Dock from "./components/Dock";
 import WinTaskbar from "./components/win/WinTaskbar";
@@ -420,6 +421,7 @@ export default function App() {
       className={`relative w-screen h-screen overflow-hidden ${reduceMotion ? "reduced-motion" : ""}`}
     >
       <Wallpaper />
+      <SeasonalEffectsOverlay />
       <GlobalAudioPlayer />
 
       {isLiveShowActive && <LiveShowWallpaper onClose={stopLiveShow} />}
