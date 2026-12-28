@@ -4,6 +4,11 @@ import { useOS } from "../store/useOS";
 import { usePlayer } from "../store/usePlayer";
 import { soundFx } from "../lib/soundFx";
 import {
+  getSeasonalModeLabel,
+  resolveActiveSeasonalEffect,
+  type SeasonalEffectMode,
+} from "../lib/seasonalEffects";
+import {
   GIconVolume,
   GIconVolumeMute,
   GIconSignal,
@@ -28,6 +33,8 @@ export default function ControlCenter() {
     setGlassAlpha,
     particlesEnabled,
     toggleParticles,
+    seasonalEffectMode,
+    setSeasonalEffectMode,
     widgetsVisible,
     toggleWidgets,
     reduceMotion,
@@ -204,6 +211,47 @@ export default function ControlCenter() {
               {themeMode === "night" ? "Night" : "Dark"}
             </span>
           </button>
+        </div>
+
+        <div className="p-2.5 rounded-2xl bg-white/5 border border-white/10 space-y-2">
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-medium text-white/80 flex items-center gap-1.5">
+              <span aria-hidden="true">❄</span> Seasonal Effects
+            </span>
+            <span className="text-[10px] font-mono text-accent">
+              {getSeasonalModeLabel(seasonalEffectMode, resolveActiveSeasonalEffect(seasonalEffectMode))}
+            </span>
+          </div>
+          <div className="grid grid-cols-5 gap-1">
+            {(
+              [
+                { id: "auto", label: "Auto" },
+                { id: "snow", label: "Snow" },
+                { id: "new-year", label: "NY" },
+                { id: "chinese-new-year", label: "CNY" },
+                { id: "off", label: "Off" },
+              ] as Array<{ id: SeasonalEffectMode; label: string }>
+            ).map((opt) => {
+              const active = seasonalEffectMode === opt.id;
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => {
+                    setSeasonalEffectMode(opt.id);
+                    if (systemSounds) soundFx.playClick();
+                  }}
+                  className={`py-1 rounded-lg text-[10px] font-medium transition cursor-pointer ${
+                    active
+                      ? "bg-accent text-accent-contrast shadow-sm"
+                      : "bg-white/5 text-white/60 hover:bg-white/10 hover:text-white"
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              );
+            })}
+          </div>
         </div>
 
         <div className="p-3 rounded-2xl bg-white/5 border border-white/10 space-y-3">

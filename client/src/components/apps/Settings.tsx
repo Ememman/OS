@@ -1,5 +1,11 @@
 import { useState, useRef, useEffect } from "react";
 import { useOS, type LiveShowParticleMode } from "../../store/useOS";
+import {
+  getSeasonalModeLabel,
+  resolveActiveSeasonalEffect,
+  SEASONAL_EFFECT_META,
+  type SeasonalEffectMode,
+} from "../../lib/seasonalEffects";
 import type { DockPosition, OSMode } from "../../types/os";
 import {
   GIconCheck,
@@ -136,6 +142,8 @@ export default function Settings() {
     toggleMotion,
     particlesEnabled,
     toggleParticles,
+    seasonalEffectMode,
+    setSeasonalEffectMode,
     osMode,
     setOsMode,
     dockPosition,
@@ -973,6 +981,57 @@ export default function Settings() {
                     <div className="text-[11px] font-semibold truncate">{item.label}</div>
                     <div className="text-[9px] text-white/40 truncate leading-tight mt-0.5">{item.desc}</div>
                   </div>
+                </button>
+              );
+            })}
+          </div>
+        </section>
+      )}
+
+      {matchesFilter("appearance", ["seasonal", "holiday", "snow", "christmas", "december", "new year", "chinese new year", "lunar", "fireworks"]) && (
+        <section className="space-y-2">
+          <GroupHeader
+            icon={GIconStar}
+            label="Seasonal Holiday Effects"
+            rightElement={
+              <span className="text-[10px] font-mono text-accent">
+                {getSeasonalModeLabel(seasonalEffectMode, resolveActiveSeasonalEffect(seasonalEffectMode))}
+              </span>
+            }
+          />
+          <p className="text-[10px] sm:text-[11px] text-white/45 leading-relaxed">
+            Automatically plays December snow (point your cursor on the snow to clear/erase it), New Year fireworks (Dec 30 – Jan 2), and Chinese New Year fireworks. You can also preview any effect anytime.
+          </p>
+          <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+            {(
+              [
+                { id: "auto", label: "Auto", desc: "By calendar date", badge: "AUTO" },
+                { id: "snow", label: "Snow", desc: SEASONAL_EFFECT_META.snow.schedule, badge: "❄" },
+                { id: "new-year", label: "New Year", desc: SEASONAL_EFFECT_META["new-year"].schedule, badge: "🎆" },
+                { id: "chinese-new-year", label: "Chinese NY", desc: SEASONAL_EFFECT_META["chinese-new-year"].schedule, badge: "🏮" },
+                { id: "off", label: "Off", desc: "Disabled", badge: "OFF" },
+              ] as Array<{ id: SeasonalEffectMode; label: string; desc: string; badge: string }>
+            ).map((item) => {
+              const active = seasonalEffectMode === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => {
+                    setSeasonalEffectMode(item.id);
+                    if (systemSounds) soundFx.playClick();
+                  }}
+                  className={`flex flex-col items-start gap-1 p-2.5 rounded-xl border text-left transition cursor-pointer ${
+                    active
+                      ? "bg-accent/18 border-accent/60 text-white shadow-sm"
+                      : "bg-white/[0.03] border-white/10 text-white/75 hover:bg-white/[0.07] hover:border-white/20"
+                  }`}
+                >
+                  <div className="flex items-center justify-between w-full">
+                    <span className="text-[11px] font-semibold truncate">{item.label}</span>
+                    <span className="text-[10px] font-mono text-white/50">{item.badge}</span>
+                  </div>
+                  <span className="text-[9px] text-white/40 truncate w-full">{item.desc}</span>
                 </button>
               );
             })}

@@ -20,6 +20,7 @@ import {
   type HarmonizedPalette,
 } from "../lib/colorHarmonizer";
 import { DARK_NATURE_SCENES } from "../data/darkNatureScenes";
+import { type SeasonalEffectMode } from "../lib/seasonalEffects";
 
 export type LiveShowParticleMode = "fireflies" | "stars" | "embers" | "off";
 export type NotificationVariant = ToastVariant;
@@ -146,6 +147,9 @@ interface OSState {
   setLockScreenLiveShow: (enabled: boolean) => void;
   particlesEnabled: boolean;
   toggleParticles: () => void;
+  seasonalEffectMode: SeasonalEffectMode;
+  setSeasonalEffectMode: (mode: SeasonalEffectMode) => void;
+  cycleSeasonalEffectMode: () => void;
   widgetsVisible: boolean;
   toggleWidgets: () => void;
   dynamicIslandEnabled: boolean;
@@ -683,6 +687,20 @@ export const useOS = create<OSState>((set, get) => ({
     }
     set({ particlesEnabled: next });
   },
+  seasonalEffectMode:
+    typeof window !== "undefined"
+      ? ((localStorage.getItem("os_seasonal_effect_mode") as SeasonalEffectMode) || "auto")
+      : "auto",
+  setSeasonalEffectMode: (mode: SeasonalEffectMode) => {
+    localStorage.setItem("os_seasonal_effect_mode", mode);
+    set({ seasonalEffectMode: mode });
+  },
+  cycleSeasonalEffectMode: () => {
+    const order: SeasonalEffectMode[] = ["auto", "snow", "new-year", "chinese-new-year", "off"];
+    const current = get().seasonalEffectMode;
+    const next = order[(order.indexOf(current) + 1) % order.length];
+    get().setSeasonalEffectMode(next);
+  },
   widgetsVisible: localStorage.getItem("os_widgets") !== "off",
   toggleWidgets: () => {
     const next = !get().widgetsVisible;
@@ -817,7 +835,7 @@ export const useOS = create<OSState>((set, get) => ({
   togglePowerDialog: () => set((s) => ({ powerDialogOpen: !s.powerDialogOpen })),
 
   resetDefaults: () => {
-    ["os_accent", "os_theme_mode", "os_cursor_style", "os_wallpaper", "os_motion", "os_photo", "os_weather_loc", "os_chat_sound", "os_reminders_items", "os_reminders_done", "os_compact", "os_dock_position", "os_chat_bg", "os_glass_alpha", "os_widgets", "os_chat_text_scale", "os_night_shift", "os_window_indicators", "os_dock_apps_order", "os_persist_dock_order", "os_liveshow_enabled", "os_liveshow_timeout", "os_live_wallpaper_scene", "os_live_wallpaper_autocycle", "os_lockscreen_liveshow", "os_show_desktop_apps", "os_show_header_buttons", "os_show_dock", "os_desktop_icon_size", "os_auto_arrange_icons"].forEach((k) =>
+    ["os_accent", "os_theme_mode", "os_cursor_style", "os_wallpaper", "os_motion", "os_photo", "os_weather_loc", "os_chat_sound", "os_reminders_items", "os_reminders_done", "os_compact", "os_dock_position", "os_chat_bg", "os_glass_alpha", "os_widgets", "os_chat_text_scale", "os_night_shift", "os_window_indicators", "os_dock_apps_order", "os_persist_dock_order", "os_liveshow_enabled", "os_liveshow_timeout", "os_live_wallpaper_scene", "os_live_wallpaper_autocycle", "os_lockscreen_liveshow", "os_show_desktop_apps", "os_show_header_buttons", "os_show_dock", "os_desktop_icon_size", "os_auto_arrange_icons", "os_seasonal_effect_mode"].forEach((k) =>
       localStorage.removeItem(k)
     );
     try {
