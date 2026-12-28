@@ -6,6 +6,8 @@ import { soundFx } from "../lib/soundFx";
 import {
   getSeasonalModeLabel,
   resolveActiveSeasonalEffect,
+  SEASONAL_EFFECT_META,
+  SEASONAL_EFFECT_ORDER,
   type SeasonalEffectMode,
 } from "../lib/seasonalEffects";
 import {
@@ -21,6 +23,7 @@ import {
   GIconLayoutCells,
   GIconClose,
   GIconMoon,
+  GIconStar,
 } from "./icons/GravityIcons";
 
 export default function ControlCenter() {
@@ -214,23 +217,25 @@ export default function ControlCenter() {
         </div>
 
         <div className="p-2.5 rounded-2xl bg-white/5 border border-white/10 space-y-2">
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-medium text-white/80 flex items-center gap-1.5">
-              <span aria-hidden="true">❄</span> Seasonal Effects
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[11px] font-medium text-white/85 flex items-center gap-1.5 shrink-0">
+              <GIconStar size={12} className="text-accent" /> PH Seasonal FX
             </span>
-            <span className="text-[10px] font-mono text-accent">
+            <span className="text-[10px] font-mono text-accent truncate">
               {getSeasonalModeLabel(seasonalEffectMode, resolveActiveSeasonalEffect(seasonalEffectMode))}
             </span>
           </div>
-          <div className="grid grid-cols-5 gap-1">
+          <div className="flex items-center gap-1 overflow-x-auto no-scrollbar pb-0.5">
             {(
               [
                 { id: "auto", label: "Auto" },
-                { id: "snow", label: "Snow" },
-                { id: "new-year", label: "NY" },
-                { id: "chinese-new-year", label: "CNY" },
+                ...SEASONAL_EFFECT_ORDER.map((id) => ({
+                  id,
+                  label: SEASONAL_EFFECT_META[id].shortLabel,
+                  dot: SEASONAL_EFFECT_META[id].accentHex,
+                })),
                 { id: "off", label: "Off" },
-              ] as Array<{ id: SeasonalEffectMode; label: string }>
+              ] as Array<{ id: SeasonalEffectMode; label: string; dot?: string }>
             ).map((opt) => {
               const active = seasonalEffectMode === opt.id;
               return (
@@ -241,12 +246,18 @@ export default function ControlCenter() {
                     setSeasonalEffectMode(opt.id);
                     if (systemSounds) soundFx.playClick();
                   }}
-                  className={`py-1 rounded-lg text-[10px] font-medium transition cursor-pointer ${
+                  className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[10px] font-medium whitespace-nowrap shrink-0 transition cursor-pointer ${
                     active
                       ? "bg-accent text-accent-contrast shadow-sm"
-                      : "bg-white/5 text-white/60 hover:bg-white/10 hover:text-white"
+                      : "bg-white/5 text-white/65 hover:bg-white/10 hover:text-white"
                   }`}
                 >
+                  {opt.dot && (
+                    <span
+                      className="w-1.5 h-1.5 rounded-full shrink-0"
+                      style={{ backgroundColor: active ? "currentColor" : opt.dot }}
+                    />
+                  )}
                   {opt.label}
                 </button>
               );

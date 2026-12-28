@@ -1,11 +1,14 @@
 import { useState, useRef, useEffect } from "react";
 import { useOS, type LiveShowParticleMode } from "../../store/useOS";
 import {
+  detectSeasonalOccasion,
   getSeasonalModeLabel,
   resolveActiveSeasonalEffect,
   SEASONAL_EFFECT_META,
+  SEASONAL_EFFECT_ORDER,
   type SeasonalEffectMode,
 } from "../../lib/seasonalEffects";
+import { getUpcomingPhilippineOccasions } from "../../data/philippineOccasions";
 import type { DockPosition, OSMode } from "../../types/os";
 import {
   GIconCheck,
@@ -988,29 +991,68 @@ export default function Settings() {
         </section>
       )}
 
-      {matchesFilter("appearance", ["seasonal", "holiday", "snow", "christmas", "december", "new year", "chinese new year", "lunar", "fireworks"]) && (
-        <section className="space-y-2">
+      {matchesFilter("appearance", ["seasonal", "holiday", "philippines", "occasion", "snow", "christmas", "december", "new year", "chinese new year", "lunar", "fireworks", "valentine", "independence", "sinulog", "undas", "halloween", "buwan ng wika", "holy week", "pride", "earth day", "rizal"]) && (() => {
+        const { occasion: todayOccasion } = detectSeasonalOccasion();
+        const upcomingOccasions = getUpcomingPhilippineOccasions(new Date(), 6);
+        return (
+        <section className="space-y-3">
           <GroupHeader
             icon={GIconStar}
-            label="Seasonal Holiday Effects"
+            label="Philippine Seasonal & Occasion Effects"
             rightElement={
-              <span className="text-[10px] font-mono text-accent">
+              <span className="text-[10px] font-mono text-accent truncate max-w-44">
                 {getSeasonalModeLabel(seasonalEffectMode, resolveActiveSeasonalEffect(seasonalEffectMode))}
               </span>
             }
           />
           <p className="text-[10px] sm:text-[11px] text-white/45 leading-relaxed">
-            Automatically plays December snow (point your cursor on the snow to clear/erase it), New Year fireworks (Dec 30 – Jan 2), and Chinese New Year fireworks. You can also preview any effect anytime.
+            Automatically adapts your desktop atmosphere to the Philippine Events &amp; Occasions Calendar — including Christmas snow (cursor-erasable), New Year &amp; Chinese New Year fireworks, national holidays, fiestas, Holy Week, Undas, and month-long observances.
           </p>
-          <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+
+          {todayOccasion && (
+            <div className="p-2.5 rounded-xl bg-white/4 border border-white/10 flex flex-wrap items-center justify-between gap-2">
+              <div className="min-w-0">
+                <div className="flex items-center gap-1.5">
+                  <span
+                    className="w-2 h-2 rounded-full shrink-0"
+                    style={{ backgroundColor: SEASONAL_EFFECT_META[todayOccasion.effect].accentHex }}
+                  />
+                  <span className="text-[11px] font-semibold text-white truncate">
+                    Today: {todayOccasion.name}
+                  </span>
+                  {todayOccasion.holidayType && (
+                    <span className="px-1.5 py-0.5 rounded bg-accent/20 text-accent text-[9px] font-mono font-semibold shrink-0">
+                      {todayOccasion.holidayType}
+                    </span>
+                  )}
+                </div>
+                <p className="text-[10px] text-white/50 mt-0.5 leading-snug">{todayOccasion.description}</p>
+              </div>
+              <div className="flex flex-wrap gap-1">
+                {todayOccasion.categories.slice(0, 3).map((cat) => (
+                  <span
+                    key={cat}
+                    className="px-1.5 py-0.5 rounded-md bg-white/6 border border-white/10 text-[8px] font-mono uppercase tracking-wider text-white/60"
+                  >
+                    {cat.replace("_", " ")}
+                  </span>
+                ))}
+              </div>
+            </div>
+          )}
+
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
             {(
               [
-                { id: "auto", label: "Auto", desc: "By calendar date", badge: "AUTO" },
-                { id: "snow", label: "Snow", desc: SEASONAL_EFFECT_META.snow.schedule, badge: "❄" },
-                { id: "new-year", label: "New Year", desc: SEASONAL_EFFECT_META["new-year"].schedule, badge: "🎆" },
-                { id: "chinese-new-year", label: "Chinese NY", desc: SEASONAL_EFFECT_META["chinese-new-year"].schedule, badge: "🏮" },
-                { id: "off", label: "Off", desc: "Disabled", badge: "OFF" },
-              ] as Array<{ id: SeasonalEffectMode; label: string; desc: string; badge: string }>
+                { id: "auto", label: "Auto (PH Calendar)", desc: "Matches today's occasion", dot: "#38bdf8" },
+                ...SEASONAL_EFFECT_ORDER.map((id) => ({
+                  id,
+                  label: SEASONAL_EFFECT_META[id].label,
+                  desc: SEASONAL_EFFECT_META[id].schedule,
+                  dot: SEASONAL_EFFECT_META[id].accentHex,
+                })),
+                { id: "off", label: "Off", desc: "Disable seasonal effects", dot: "#64748b" },
+              ] as Array<{ id: SeasonalEffectMode; label: string; desc: string; dot: string }>
             ).map((item) => {
               const active = seasonalEffectMode === item.id;
               return (
@@ -1024,20 +1066,54 @@ export default function Settings() {
                   className={`flex flex-col items-start gap-1 p-2.5 rounded-xl border text-left transition cursor-pointer ${
                     active
                       ? "bg-accent/18 border-accent/60 text-white shadow-sm"
-                      : "bg-white/[0.03] border-white/10 text-white/75 hover:bg-white/[0.07] hover:border-white/20"
+                      : "bg-white/3 border-white/10 text-white/75 hover:bg-white/7 hover:border-white/20"
                   }`}
                 >
-                  <div className="flex items-center justify-between w-full">
+                  <div className="flex items-center justify-between w-full gap-1.5">
                     <span className="text-[11px] font-semibold truncate">{item.label}</span>
-                    <span className="text-[10px] font-mono text-white/50">{item.badge}</span>
+                    <span
+                      className="w-2 h-2 rounded-full shrink-0 ring-1 ring-white/25"
+                      style={{ backgroundColor: item.dot }}
+                    />
                   </div>
-                  <span className="text-[9px] text-white/40 truncate w-full">{item.desc}</span>
+                  <span className="text-[9px] text-white/45 truncate w-full">{item.desc}</span>
                 </button>
               );
             })}
           </div>
+
+          <div className="space-y-1.5 pt-1">
+            <div className="text-[10px] font-semibold uppercase tracking-wider text-white/45">
+              Upcoming Philippine Occasions (Click to Preview)
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+              {upcomingOccasions.map((occ) => (
+                <button
+                  key={occ.id}
+                  type="button"
+                  onClick={() => {
+                    setSeasonalEffectMode(occ.effect);
+                    if (systemSounds) soundFx.playClick();
+                  }}
+                  className="flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl bg-white/3 hover:bg-white/8 border border-white/8 text-left transition cursor-pointer"
+                >
+                  <div className="min-w-0">
+                    <div className="text-[11px] font-medium text-white/90 truncate">{occ.name}</div>
+                    <div className="text-[9px] text-white/45 truncate">
+                      {occ.dateLabel} · {SEASONAL_EFFECT_META[occ.effect].label}
+                    </div>
+                  </div>
+                  <span
+                    className="w-2 h-2 rounded-full shrink-0"
+                    style={{ backgroundColor: SEASONAL_EFFECT_META[occ.effect].accentHex }}
+                  />
+                </button>
+              ))}
+            </div>
+          </div>
         </section>
-      )}
+        );
+      })()}
 
       {!isMobile && osMode === "mac" && matchesFilter("appearance", ["dock position", "dock", "bottom", "left", "right"]) && (
         <section className="hidden sm:block space-y-2">

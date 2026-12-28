@@ -680,6 +680,7 @@ export default function SeasonalEffectsOverlay() {
     }
 
     // ─── FIREWORKS MODES (NEW YEAR & CHINESE NEW YEAR) ───────────────────────
+    if (activeEffect === "new-year" || activeEffect === "chinese-new-year") {
     const isCNY = activeEffect === "chinese-new-year";
     const palette = isCNY ? CNY_PALETTE : NEW_YEAR_PALETTE;
     const rockets: FireworkRocket[] = [];
@@ -988,6 +989,283 @@ export default function SeasonalEffectsOverlay() {
       window.removeEventListener("resize", resize);
       window.removeEventListener("click", onDesktopClick);
     };
+    }
+
+    // ─── PHILIPPINE OCCASION AMBIENT MODES ───────────────────────────────────
+    interface OccasionParticle {
+      x: number;
+      y: number;
+      vx: number;
+      vy: number;
+      size: number;
+      rot: number;
+      rotSpeed: number;
+      swayPhase: number;
+      swaySpeed: number;
+      swayAmp: number;
+      alpha: number;
+      color: string;
+      variant: number;
+      pulseSpeed: number;
+    }
+
+    const PALETTES: Record<string, string[]> = {
+      patriotic: ["#0038a8", "#ce1126", "#fcd116", "#ffffff"],
+      hearts: ["#fb7185", "#f43f5e", "#fda4af", "#e11d48", "#fecdd3"],
+      petals: ["#f9a8d4", "#f472b6", "#fbcfe8", "#fde68a", "#ffffff", "#fda4af"],
+      confetti: ["#38bdf8", "#f43f5e", "#facc15", "#34d399", "#a855f7", "#fb923c"],
+      sacred: ["#fde68a", "#fbbf24", "#fef3c7", "#ffffff"],
+      nature: ["#34d399", "#10b981", "#86efac", "#4ade80", "#a7f3d0"],
+      pride: ["#ef4444", "#f97316", "#facc15", "#22c55e", "#3b82f6", "#a855f7"],
+      spooky: ["#a855f7", "#f97316", "#7e22ce", "#fb923c", "#c084fc"],
+      candles: ["#fbbf24", "#f59e0b", "#fde68a", "#fb923c"],
+    };
+
+    const colors = PALETTES[activeEffect] || PALETTES.confetti;
+    const speedScale = reduceMotion ? 0.22 : isMobile ? 0.78 : 1;
+    const risesUp =
+      activeEffect === "hearts" ||
+      activeEffect === "sacred" ||
+      activeEffect === "pride" ||
+      activeEffect === "candles";
+
+    const countBase =
+      activeEffect === "candles" || activeEffect === "sacred" || activeEffect === "pride"
+        ? isMobile ? 22 : 46
+        : activeEffect === "spooky"
+          ? isMobile ? 20 : 38
+          : isMobile ? 32 : 68;
+
+    const spawnOccasionParticle = (randomY: boolean): OccasionParticle => {
+      const size =
+        activeEffect === "hearts"
+          ? 6 + Math.random() * 7
+          : activeEffect === "petals" || activeEffect === "nature"
+            ? 5 + Math.random() * 6
+            : activeEffect === "confetti" || activeEffect === "patriotic"
+              ? 4.5 + Math.random() * 5.5
+              : activeEffect === "spooky"
+                ? 5 + Math.random() * 6.5
+                : activeEffect === "candles"
+                  ? 4 + Math.random() * 4.5
+                  : 3 + Math.random() * 5;
+
+      const baseSpeed =
+        activeEffect === "sacred" || activeEffect === "candles" || activeEffect === "pride"
+          ? 0.28 + Math.random() * 0.45
+          : activeEffect === "hearts"
+            ? 0.45 + Math.random() * 0.7
+            : activeEffect === "spooky"
+              ? 0.35 + Math.random() * 0.55
+              : 0.65 + Math.random() * 1.15;
+
+      return {
+        x: Math.random() * width,
+        y: randomY ? Math.random() * height : risesUp ? height + 20 + Math.random() * 40 : -20 - Math.random() * 40,
+        vx:
+          activeEffect === "petals" || activeEffect === "nature"
+            ? (0.25 + Math.random() * 0.55) * speedScale
+            : (Math.random() - 0.5) * 0.35 * speedScale,
+        vy: (risesUp ? -baseSpeed : baseSpeed) * speedScale,
+        size,
+        rot: Math.random() * Math.PI * 2,
+        rotSpeed: (Math.random() - 0.5) * 0.05 * speedScale,
+        swayPhase: Math.random() * Math.PI * 2,
+        swaySpeed: 0.012 + Math.random() * 0.02,
+        swayAmp: activeEffect === "candles" || activeEffect === "sacred" ? 0.25 : 0.45 + Math.random() * 0.65,
+        alpha: 0.38 + Math.random() * 0.48,
+        color: colors[Math.floor(Math.random() * colors.length)],
+        variant: Math.floor(Math.random() * 3),
+        pulseSpeed: 0.03 + Math.random() * 0.04,
+      };
+    };
+
+    const items: OccasionParticle[] = Array.from({ length: countBase }, () => spawnOccasionParticle(true));
+
+    const pointer = { x: -9999, y: -9999, active: false };
+    const onPointerMoveOcc = (e: PointerEvent) => {
+      pointer.x = e.clientX;
+      pointer.y = e.clientY;
+      pointer.active = true;
+    };
+    const onPointerLeaveOcc = () => {
+      pointer.active = false;
+      pointer.x = -9999;
+      pointer.y = -9999;
+    };
+
+    window.addEventListener("resize", resize, { passive: true });
+    window.addEventListener("pointermove", onPointerMoveOcc, { passive: true });
+    window.addEventListener("pointerleave", onPointerLeaveOcc, { passive: true });
+
+    let frame = 0;
+    const renderOccasion = () => {
+      if (isHidden) {
+        animId = requestAnimationFrame(renderOccasion);
+        return;
+      }
+
+      frame++;
+      ctx.clearRect(0, 0, width, height);
+
+      for (let i = 0; i < items.length; i++) {
+        const p = items[i];
+        p.x += p.vx + Math.sin(frame * p.swaySpeed + p.swayPhase) * p.swayAmp;
+        p.y += p.vy;
+        p.rot += p.rotSpeed;
+
+        // Gentle cursor dispersion so elements never obstruct what the user points at
+        if (pointer.active && !reduceMotion) {
+          const dx = p.x - pointer.x;
+          const dy = p.y - pointer.y;
+          const distSq = dx * dx + dy * dy;
+          if (distSq < 72 * 72 && distSq > 1) {
+            const dist = Math.sqrt(distSq);
+            const push = (1 - dist / 72) * 1.4;
+            p.x += (dx / dist) * push;
+            p.y += (dy / dist) * push;
+          }
+        }
+
+        if (risesUp && p.y < -30) {
+          items[i] = spawnOccasionParticle(false);
+          continue;
+        }
+        if (!risesUp && p.y > height + 30) {
+          items[i] = spawnOccasionParticle(false);
+          continue;
+        }
+        if (p.x < -30) p.x = width + 24;
+        if (p.x > width + 30) p.x = -24;
+
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        const pulse = 0.85 + 0.15 * Math.sin(frame * p.pulseSpeed + p.swayPhase);
+        ctx.globalAlpha = Math.max(0.1, Math.min(0.92, p.alpha * pulse));
+
+        if (activeEffect === "hearts") {
+          ctx.rotate(Math.sin(frame * p.swaySpeed + p.swayPhase) * 0.22);
+          const s = p.size * 0.55;
+          ctx.fillStyle = p.color;
+          ctx.beginPath();
+          ctx.moveTo(0, s * 0.7);
+          ctx.bezierCurveTo(-s * 1.4, -s * 0.35, -s * 0.8, -s * 1.45, 0, -s * 0.55);
+          ctx.bezierCurveTo(s * 0.8, -s * 1.45, s * 1.4, -s * 0.35, 0, s * 0.7);
+          ctx.fill();
+        } else if (activeEffect === "petals" || activeEffect === "nature") {
+          ctx.rotate(p.rot);
+          ctx.scale(1, 0.55 + 0.45 * Math.abs(Math.cos(frame * 0.04 + p.swayPhase)));
+          ctx.fillStyle = p.color;
+          ctx.beginPath();
+          ctx.ellipse(0, 0, p.size, p.size * 0.52, 0, 0, Math.PI * 2);
+          ctx.fill();
+          if (activeEffect === "nature") {
+            ctx.strokeStyle = "rgba(255,255,255,0.35)";
+            ctx.lineWidth = 0.7;
+            ctx.beginPath();
+            ctx.moveTo(-p.size * 0.7, 0);
+            ctx.lineTo(p.size * 0.7, 0);
+            ctx.stroke();
+          }
+        } else if (activeEffect === "confetti" || activeEffect === "patriotic") {
+          if (activeEffect === "patriotic" && p.color === "#fcd116" && p.variant === 0) {
+            // 8-ray Philippine sun mote
+            const glow = ctx.createRadialGradient(0, 0, 0, 0, 0, p.size * 2.2);
+            glow.addColorStop(0, "rgba(252, 209, 22, 0.95)");
+            glow.addColorStop(1, "rgba(252, 209, 22, 0)");
+            ctx.fillStyle = glow;
+            ctx.beginPath();
+            ctx.arc(0, 0, p.size * 2.2, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.strokeStyle = "rgba(254, 240, 138, 0.85)";
+            ctx.lineWidth = 1;
+            for (let r = 0; r < 8; r++) {
+              const ang = (Math.PI * 2 * r) / 8 + p.rot * 0.5;
+              ctx.beginPath();
+              ctx.moveTo(0, 0);
+              ctx.lineTo(Math.cos(ang) * p.size * 1.4, Math.sin(ang) * p.size * 1.4);
+              ctx.stroke();
+            }
+          } else {
+            ctx.rotate(p.rot);
+            const flip = 0.35 + 0.65 * Math.abs(Math.cos(frame * 0.06 + p.swayPhase));
+            ctx.fillStyle = p.color;
+            ctx.fillRect(-p.size * 0.65, -p.size * 0.3 * flip, p.size * 1.3, p.size * 0.6 * flip);
+          }
+        } else if (activeEffect === "candles") {
+          // Warm flickering candlelight halo + teardrop flame
+          const flicker = 0.88 + 0.12 * Math.sin(frame * 0.18 + p.swayPhase);
+          const halo = ctx.createRadialGradient(0, 0, 0, 0, 0, p.size * 4.2 * flicker);
+          halo.addColorStop(0, "rgba(254, 243, 199, 0.92)");
+          halo.addColorStop(0.35, "rgba(245, 158, 11, 0.42)");
+          halo.addColorStop(1, "rgba(217, 119, 6, 0)");
+          ctx.fillStyle = halo;
+          ctx.beginPath();
+          ctx.arc(0, 0, p.size * 4.2 * flicker, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.fillStyle = "#fffbeb";
+          ctx.beginPath();
+          ctx.moveTo(0, -p.size * 1.15);
+          ctx.quadraticCurveTo(p.size * 0.58, 0, 0, p.size * 0.72);
+          ctx.quadraticCurveTo(-p.size * 0.58, 0, 0, -p.size * 1.15);
+          ctx.fill();
+        } else if (activeEffect === "spooky") {
+          if (p.variant === 0) {
+            // Subtle flapping bat silhouette
+            const flap = Math.sin(frame * 0.16 + p.swayPhase) * p.size * 0.55;
+            ctx.fillStyle = "rgba(30, 20, 48, 0.82)";
+            ctx.strokeStyle = "rgba(192, 132, 252, 0.35)";
+            ctx.lineWidth = 0.7;
+            ctx.beginPath();
+            ctx.moveTo(0, 0);
+            ctx.quadraticCurveTo(-p.size * 0.7, -p.size * 0.7 + flap, -p.size * 1.4, flap);
+            ctx.quadraticCurveTo(-p.size * 0.6, p.size * 0.35, 0, p.size * 0.25);
+            ctx.quadraticCurveTo(p.size * 0.6, p.size * 0.35, p.size * 1.4, flap);
+            ctx.quadraticCurveTo(p.size * 0.7, -p.size * 0.7 + flap, 0, 0);
+            ctx.fill();
+            ctx.stroke();
+          } else {
+            const wisp = ctx.createRadialGradient(0, 0, 0, 0, 0, p.size * 2.8);
+            wisp.addColorStop(0, p.color);
+            wisp.addColorStop(1, "rgba(0,0,0,0)");
+            ctx.fillStyle = wisp;
+            ctx.beginPath();
+            ctx.arc(0, 0, p.size * 2.8, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        } else {
+          // Sacred golden light & Pride prismatic orbs
+          const orb = ctx.createRadialGradient(0, 0, 0, 0, 0, p.size * 3.4);
+          orb.addColorStop(0, p.color);
+          orb.addColorStop(0.55, `${p.color}55`);
+          orb.addColorStop(1, "rgba(0,0,0,0)");
+          ctx.fillStyle = orb;
+          ctx.beginPath();
+          ctx.arc(0, 0, p.size * 3.4, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.fillStyle = "rgba(255,255,255,0.82)";
+          ctx.beginPath();
+          ctx.arc(0, 0, Math.max(1, p.size * 0.38), 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        ctx.restore();
+      }
+
+      animId = requestAnimationFrame(renderOccasion);
+    };
+
+    animId = requestAnimationFrame(renderOccasion);
+
+    return () => {
+      cancelAnimationFrame(animId);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+      window.removeEventListener("resize", resize);
+      window.removeEventListener("pointermove", onPointerMoveOcc);
+      window.removeEventListener("pointerleave", onPointerLeaveOcc);
+    };
   }, [activeEffect, reduceMotion]);
 
   if (!activeEffect) return null;
@@ -997,7 +1275,7 @@ export default function SeasonalEffectsOverlay() {
       ref={canvasRef}
       aria-hidden="true"
       data-seasonal-effect={activeEffect}
-      className="pointer-events-none fixed inset-0 z-[950]"
+      className="pointer-events-none fixed inset-0 z-950"
       style={{ touchAction: "none" }}
     />
   );
