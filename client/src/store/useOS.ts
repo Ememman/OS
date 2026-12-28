@@ -20,7 +20,7 @@ import {
   type HarmonizedPalette,
 } from "../lib/colorHarmonizer";
 import { DARK_NATURE_SCENES } from "../data/darkNatureScenes";
-import { type SeasonalEffectMode } from "../lib/seasonalEffects";
+import { SEASONAL_EFFECT_ORDER, type SeasonalEffectMode } from "../lib/seasonalEffects";
 
 export type LiveShowParticleMode = "fireflies" | "stars" | "embers" | "off";
 export type NotificationVariant = ToastVariant;
@@ -696,7 +696,7 @@ export const useOS = create<OSState>((set, get) => ({
     set({ seasonalEffectMode: mode });
   },
   cycleSeasonalEffectMode: () => {
-    const order: SeasonalEffectMode[] = ["auto", "snow", "new-year", "chinese-new-year", "off"];
+    const order: SeasonalEffectMode[] = ["auto", ...SEASONAL_EFFECT_ORDER, "off"];
     const current = get().seasonalEffectMode;
     const next = order[(order.indexOf(current) + 1) % order.length];
     get().setSeasonalEffectMode(next);
